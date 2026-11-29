@@ -381,9 +381,20 @@ def render(
                 "agent network panel is not visible in the Agent/Goal workspace: "
                 f"mode={bridge.mode} page={window.property('activePage')} panel={panel_state}"
             )
+        network_items = []
+        pending_network_items = [panel]
+        while pending_network_items:
+            item = pending_network_items.pop()
+            if item is None:
+                continue
+            network_items.append(item)
+            pending_network_items.extend(item.childItems())
+        network_named_items = {
+            item.objectName(): item for item in network_items if item.objectName()
+        }
         for key in ("flow", "tasks", "graph"):
-            button = window.findChild(QObject, f"agentNetworkTab_{key}")
-            content = window.findChild(QQuickItem, f"agentNetwork{key.title()}")
+            button = network_named_items.get(f"agentNetworkTab_{key}")
+            content = network_named_items.get(f"agentNetwork{key.title()}")
             invoked = button is not None and bool(QMetaObject.invokeMethod(
                 button, "click", Qt.ConnectionType.DirectConnection
             ))
