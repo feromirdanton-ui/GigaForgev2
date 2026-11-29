@@ -4,10 +4,34 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    objectName: "overviewPage"
     property var host
     property var dashboardPanelOrder: bridge.dashboardPanelOrder
     readonly property bool compactTaskLayout: width < 980 || root.host.height < 820
-    readonly property bool hasTaskContext: bridge.running || bridge.lastSteps.length > 0
+    readonly property bool taskMode: bridge.mode === "agent" || bridge.mode === "goal"
+    readonly property bool hasChatContext: bridge.mode === "chat" && root.host.hasCurrentTask
+    readonly property var latestTaskReport: {
+        const events = bridge.events
+        for (let i = events.length - 1; i >= 0; i--) {
+            const row = events[i] || ({})
+            const data = row.data || ({})
+            if (row.kind === "say" && data.completion_report === true
+                    && root.host.isTaskReport(data))
+                return data
+        }
+        return null
+    }
+    readonly property bool hasTaskProgress: root.taskMode
+        && (bridge.running || bridge.lastSteps.length > 0)
+    readonly property bool hasTaskContext: root.taskMode
+        && (root.hasTaskProgress || root.latestTaskReport !== null)
+    readonly property var latestTaskFiles: bridge.mode !== "chat"
+        && latestTaskReport && latestTaskReport.accepted
+        ? (latestTaskReport.files || []) : []
+    readonly property bool hasLatestTaskFiles: latestTaskFiles.length > 0
+    readonly property var taskParticipants: taskMode
+        ? root.host.contextActiveAgents.slice(0, 4) : []
+    property var firstTaskArtifactButton: null
 
     clip: true
 
@@ -35,7 +59,7 @@ Item {
 
         ColumnLayout {
             width: overviewScroll.availableWidth
-            spacing: 12 * root.host.densityScale
+            spacing: (root.compactTaskLayout ? 8 : 12) * root.host.densityScale
 
             // ── текущая задача ───────────────────────────────
             Component {
@@ -43,13 +67,14 @@ Item {
             GlassCard {
                 anchors.fill: parent
                 Layout.fillWidth: true
-                Layout.preferredHeight: root.hasTaskContext
-                    ? (root.compactTaskLayout ? 204 : 224)
-                    : (root.compactTaskLayout ? 146 : 162)
+                Layout.preferredHeight: root.hasTaskProgress
+                    ? (root.compactTaskLayout ? 164 : 224)
+                    : (root.compactTaskLayout ? 128 : 162)
                 inset: 0
                 glass: true
                 glassTint: themeTokens.mintGlass
-                accent: bridge.running ? themeTokens.aqua
+                accent: bridge.mode === "chat" ? themeTokens.primary
+                      : bridge.running ? themeTokens.aqua
                       : (root.host.displayProgressPercent >= 100 ? themeTokens.mintDeep : themeTokens.primary)
 
                 ColumnLayout {
@@ -65,11 +90,17 @@ Item {
                             Layout.fillWidth: true
                             spacing: 3 * root.host.densityScale
                             Text {
-                                text: bridge.running
-                                    ? root.host.tr("ТЕКУЩАЯ РАБОТА", "CURRENT WORK")
-                                    : root.hasTaskContext
-                                        ? root.host.tr("ПОСЛЕДНИЙ ЗАПУСК", "LATEST RUN")
-                                        : root.host.tr("ГОТОВО К СТАРТУ", "READY TO START")
+                                text: bridge.mode === "chat"
+                                    ? (root.hasChatContext
+                                        ? root.host.tr("ТЕКУЩИЙ ДИАЛОГ", "CURRENT CHAT")
+                                        : root.host.tr("НОВЫЙ ДИАЛОГ", "NEW CHAT"))
+                                    : bridge.running
+                                        ? root.host.tr("ТЕКУЩАЯ РАБОТА", "CURRENT WORK")
+                                        : root.latestTaskReport !== null
+                                            ? root.host.tr("ПОСЛЕДНЯЯ ЗАДАЧА", "LATEST TASK")
+                                            : root.hasTaskContext
+                                            ? root.host.tr("ПОСЛЕДНИЙ ЗАПУСК", "LATEST RUN")
+                                            : root.host.tr("ГОТОВО К СТАРТУ", "READY TO START")
                                 color: themeTokens.ink2
                                 font.family: themeTokens.mono
                                 font.pixelSize: Math.round(10 * root.host.textScale)
@@ -107,20 +138,31 @@ Item {
                         }
 
                         Rectangle {
-                            readonly property bool good: !bridge.running && root.host.displayProgressPercent >= 100
+                            readonly property bool good: root.taskMode && !bridge.running
+                                && (root.host.displayProgressPercent >= 100
+                                    || (root.latestTaskReport !== null && root.latestTaskReport.accepted))
                             Layout.preferredHeight: 22
                             Layout.preferredWidth: stateLabel.implicitWidth + 16
                             radius: themeTokens.radiusControl
-                            color: bridge.running ? themeTokens.aquaTint : (good ? themeTokens.mintDeep : themeTokens.surface3)
-                            border.color: bridge.running ? "#BFE0E7" : (good ? themeTokens.mintDeep : themeTokens.line)
+                            color: bridge.mode === "chat" ? themeTokens.primaryTint
+                                : bridge.running ? themeTokens.aquaTint
+                                : (good ? themeTokens.mintDeep : themeTokens.surface3)
+                            border.color: bridge.mode === "chat" ? themeTokens.lineStrong
+                                : bridge.running ? "#BFE0E7"
+                                : (good ? themeTokens.mintDeep : themeTokens.line)
                             border.width: 1
                             Text {
                                 id: stateLabel
                                 anchors.centerIn: parent
-                                text: bridge.running ? root.host.tr("ИДЁТ ВЫПОЛНЕНИЕ", "RUNNING")
-                                      : (root.host.displayProgressPercent >= 100 ? root.host.tr("ЗАВЕРШЕНО", "COMPLETED")
+                                text: bridge.mode === "chat" ? root.host.tr("ДИАЛОГ", "CHAT")
+                                      : bridge.running ? root.host.tr("ИДЁТ ВЫПОЛНЕНИЕ", "RUNNING")
+                                      : (root.host.displayProgressPercent >= 100
+                                            || (root.latestTaskReport !== null && root.latestTaskReport.accepted)
+                                            ? root.host.tr("ЗАВЕРШЕНО", "COMPLETED")
                                       : root.host.tr("ОЖИДАНИЕ", "IDLE"))
-                                color: bridge.running ? themeTokens.aquaInk : (root.host.displayProgressPercent >= 100 ? themeTokens.actionInk : themeTokens.ink3)
+                                color: bridge.mode === "chat" ? themeTokens.primaryDeep
+                                    : bridge.running ? themeTokens.aquaInk
+                                    : (parent.good ? themeTokens.actionInk : themeTokens.ink3)
                                 font.family: themeTokens.mono
                                 font.pixelSize: Math.round(10 * root.host.textScale)
                                 font.letterSpacing: 0.8
@@ -128,7 +170,7 @@ Item {
                         }
                         Button {
                             objectName: "overviewOpenRunButton"
-                            visible: bridge.running || bridge.lastSteps.length > 0
+                            visible: root.hasTaskProgress
                             text: root.host.tr("Ход запуска", "View run")
                             onClicked: root.host.navigateTo("orchestrate", false)
                             background: Rectangle {
@@ -150,10 +192,10 @@ Item {
                     }
 
                     Text {
-                        visible: !root.hasTaskContext
+                        visible: !root.hasTaskContext && !root.hasChatContext && bridge.mode !== "chat"
                         text: root.host.tr(
-                            "Опишите задачу внизу — GigaForge спланирует работу, внесёт изменения и покажет результат.",
-                            "Describe a task below. GigaForge will plan the work, make changes and show the result."
+                            "Опишите задачу или выберите быстрый старт ниже.",
+                            "Describe a task or choose a quick start below."
                         )
                         color: themeTokens.ink2
                         font.family: themeTokens.text
@@ -165,11 +207,156 @@ Item {
                         Layout.topMargin: 8 * root.host.densityScale
                     }
 
+                    RowLayout {
+                        visible: !root.hasTaskContext && !root.hasChatContext && bridge.mode !== "chat"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34 * root.host.densityScale
+                        Layout.topMargin: 10 * root.host.densityScale
+                        spacing: 6 * root.host.densityScale
+                        Repeater {
+                            model: [
+                                {
+                                    titleRu: "Карта проекта",
+                                    titleEn: "Project map",
+                                    promptRu: "Изучи структуру проекта: выдели ключевые модули, точки входа и связи между ними. Ничего не изменяй; подготовь краткую карту с путями к файлам.",
+                                    promptEn: "Explore the project structure: identify key modules, entry points, and how they connect. Do not change anything; prepare a concise map with file paths.",
+                                    tone: themeTokens.cobalt
+                                },
+                                {
+                                    titleRu: "Проверить изменения",
+                                    titleEn: "Review changes",
+                                    promptRu: "Проведи обзор текущих изменений проекта. Найди возможные ошибки и риски, укажи файлы и строки. Ничего не изменяй.",
+                                    promptEn: "Review the current project changes. Identify possible bugs and risks with file and line references. Do not modify files.",
+                                    tone: themeTokens.amber
+                                },
+                                {
+                                    titleRu: "План улучшений",
+                                    titleEn: "Improvement plan",
+                                    promptRu: "Проанализируй проект и составь приоритетный план улучшений с обоснованием. Ничего не изменяй.",
+                                    promptEn: "Analyze the project and create a prioritized improvement plan with rationale. Do not modify anything.",
+                                    tone: themeTokens.lilac
+                                }
+                            ]
+                            delegate: Button {
+                                id: suggestedTaskButton
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 34 * root.host.densityScale
+                                Accessible.name: root.host.tr("Подготовить задачу: ", "Prepare task: ")
+                                    + (root.host.lang === "en" ? modelData.titleEn : modelData.titleRu)
+                                ToolTip.visible: hovered
+                                ToolTip.text: root.host.lang === "en" ? modelData.promptEn : modelData.promptRu
+                                ToolTip.delay: 650
+                                onClicked: root.host.prepareSuggestedTask(
+                                    root.host.lang === "en" ? modelData.promptEn : modelData.promptRu)
+                                background: Rectangle {
+                                    radius: themeTokens.radiusPill
+                                    color: suggestedTaskButton.hovered ? themeTokens.surface3 : themeTokens.surface2
+                                    border.color: suggestedTaskButton.hovered ? themeTokens.lineStrong : themeTokens.lineSoft
+                                    Behavior on color {
+                                        ColorAnimation { duration: bridge.motionEnabled ? 140 : 0; easing.type: Easing.OutCubic }
+                                    }
+                                }
+                                contentItem: RowLayout {
+                                    spacing: 7 * root.host.densityScale
+                                    Rectangle {
+                                        Layout.preferredWidth: 7
+                                        Layout.preferredHeight: 7
+                                        radius: themeTokens.radiusPill
+                                        color: modelData.tone
+                                    }
+                                    Text {
+                                        text: root.host.lang === "en" ? modelData.titleEn : modelData.titleRu
+                                        color: suggestedTaskButton.hovered ? themeTokens.ink : themeTokens.ink2
+                                        font.family: themeTokens.text
+                                        font.pixelSize: Math.round(9.5 * root.host.textScale)
+                                        font.bold: suggestedTaskButton.hovered
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        text: "↗"
+                                        color: themeTokens.ink4
+                                        font.pixelSize: Math.round(9 * root.host.textScale)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Button {
+                        id: continueChatButton
+                        objectName: "overviewContinueChatButton"
+                        visible: bridge.mode === "chat"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34 * root.host.densityScale
+                        Layout.topMargin: 9 * root.host.densityScale
+                        text: root.hasChatContext
+                            ? root.host.tr("Продолжить диалог", "Continue conversation")
+                            : root.host.tr("Открыть чат", "Open chat")
+                        Accessible.name: text
+                        onClicked: root.host.navigateTo("forge", true)
+                        background: Rectangle {
+                            radius: themeTokens.radiusPill
+                            color: parent.hovered ? themeTokens.primary : themeTokens.primaryTint
+                            border.color: themeTokens.lineStrong
+                            Behavior on color {
+                                ColorAnimation { duration: bridge.motionEnabled ? 150 : 0; easing.type: Easing.OutCubic }
+                            }
+                        }
+                        contentItem: RowLayout {
+                            spacing: 7
+                            SmartIcon {
+                                Layout.preferredWidth: 17
+                                Layout.preferredHeight: 17
+                                kind: "chat"
+                                selected: true
+                                accent: themeTokens.primaryDeep
+                                ring: "transparent"
+                            }
+                            Text {
+                                text: continueChatButton.text
+                                color: themeTokens.primaryDeep
+                                font.family: themeTokens.text
+                                font.pixelSize: Math.round(9.5 * root.host.textScale)
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+                            Text { text: "→"; color: themeTokens.primaryDeep; font.pixelSize: 11 }
+                        }
+                    }
+
+                    Button {
+                        id: openLatestReportButton
+                        objectName: "overviewOpenLatestReportButton"
+                        visible: root.taskMode && root.latestTaskReport !== null && !root.hasTaskProgress
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 32 * root.host.densityScale
+                        Layout.topMargin: 9 * root.host.densityScale
+                        text: root.host.tr("Открыть отчёт задачи", "Open task report")
+                        Accessible.name: text
+                        onClicked: root.host.navigateTo("forge", false)
+                        background: Rectangle {
+                            radius: themeTokens.radiusPill
+                            color: parent.hovered ? themeTokens.surface3 : themeTokens.surface2
+                            border.color: themeTokens.lineStrong
+                        }
+                        contentItem: Text {
+                            text: openLatestReportButton.text + "  →"
+                            color: themeTokens.primaryDeep
+                            font.family: themeTokens.text
+                            font.pixelSize: Math.round(9 * root.host.textScale)
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
                     Text {
                         text: root.host.displayStatusText
-                        visible: bridge.running
+                        visible: root.hasTaskProgress && (bridge.running
                             || ["failed", "cancelled"].indexOf(
-                                String(bridge.lastRunStatus || "").toLowerCase()) >= 0
+                                String(bridge.lastRunStatus || "").toLowerCase()) >= 0)
                         color: themeTokens.ink2
                         font.pixelSize: Math.round(12 * root.host.textScale)
                         wrapMode: Text.WordWrap
@@ -182,7 +369,7 @@ Item {
                     Item {
                         objectName: "overviewRunProgress"
                         Layout.fillWidth: true
-                        visible: bridge.running || bridge.lastSteps.length > 0
+                        visible: root.hasTaskProgress
                         Layout.preferredHeight: visible ? 22 : 0
                         Layout.topMargin: visible ? 6 * root.host.densityScale : 0
                         Rectangle {
@@ -219,103 +406,79 @@ Item {
             // ── двери сред ──────────────────────────────────
             Component {
                 id: environmentPanelComponent
-            RowLayout {
-                anchors.fill: parent
-                Layout.fillWidth: true
-                Layout.preferredHeight: 120
-                spacing: 16 * root.host.densityScale
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.rightMargin: 42 * root.host.densityScale
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: (root.compactTaskLayout ? 42 : 58) * root.host.densityScale
+                    spacing: 10 * root.host.densityScale
 
-                Repeater {
-                    model: [
-                        { key: "forge", title: "Chat", ru: "диалоги", en: "conversations",
-                          bodyRu: "История разговоров и проекты — в одном пространстве чата.",
-                          bodyEn: "Project folders and conversation history in one chat workspace.",
-                          footRu: bridge.chatSessions.length + " чатов · " + bridge.projectName,
-                          footEn: bridge.chatSessions.length + " chats · " + bridge.projectName,
-                          ready: true },
-                        { key: "explore", title: "Explore", ru: "глубокое исследование", en: "deep research",
-                          bodyRu: "Параллельные поиски, граф ссылок и сохраняемая библиотека источников.",
-                          bodyEn: "Parallel searches, a source-link graph and a saved knowledge library.",
-                          footRu: bridge.researchTopics.length + " поисков · " + bridge.researchLibrary.length + " источников",
-                          footEn: bridge.researchTopics.length + " searches · " + bridge.researchLibrary.length + " sources",
-                          ready: true },
-                        { key: "orchestrate", title: "Orchestrate", ru: "координация", en: "coordination",
-                          bodyRu: "Измеренные узлы, реальные участники и события выполнения.",
-                          bodyEn: "Measured nodes, live participants and execution events.",
-                          footRu: bridge.lastSteps.length + " узлов трассы · "
-                              + bridge.events.length
-                              + " событий выполнения",
-                          footEn: bridge.lastSteps.length + " trace nodes · "
-                              + bridge.events.length
-                              + " runtime events",
-                          ready: true }
-                    ]
-                    delegate: GlassCard {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        inset: 0
-                        opacity: modelData.ready ? 1 : 0.62
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 14
-                            spacing: 0 * root.host.densityScale
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8 * root.host.densityScale
-                                Text {
-                                    text: modelData.title
-                                    color: themeTokens.ink
-                                    font.family: themeTokens.display
-                                    font.pixelSize: Math.round(14 * root.host.textScale)
-                                    font.bold: true
-                                }
-                                Text {
-                                    text: root.host.lang === "en" ? modelData.en : modelData.ru
-                                    color: themeTokens.ink4
-                                    font.family: themeTokens.mono
-                                    font.pixelSize: Math.round(10 * root.host.textScale)
-                                    font.letterSpacing: 1
-                                }
-                                Item { Layout.fillWidth: true }
-                                Rectangle {
-                                    width: 6
-                                    height: 6
-                                    radius: 3
-                                    color: modelData.key === "forge" ? themeTokens.mint
-                                          : modelData.key === "explore" ? themeTokens.aqua : themeTokens.amber
-                                }
-                            }
-                            Text {
-                                text: root.host.lang === "en" ? modelData.bodyEn : modelData.bodyRu
-                                color: themeTokens.ink2
-                                font.pixelSize: Math.round(10.5 * root.host.textScale)
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                                Layout.topMargin: 8 * root.host.densityScale
-                            }
-                            Item { Layout.fillHeight: true }
-                            Text {
-                                text: root.host.lang === "en" ? modelData.footEn : modelData.footRu
-                                color: themeTokens.ink4
-                                font.family: themeTokens.mono
-                                font.pixelSize: Math.round(10 * root.host.textScale)
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: modelData.ready
-                            cursorShape: modelData.ready ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    Repeater {
+                        model: [
+                            { key: "forge", titleRu: "Чат", titleEn: "Chat",
+                              detailRu: bridge.chatSessions.length + " диалогов",
+                              detailEn: bridge.chatSessions.length + " chats" },
+                            { key: "explore", titleRu: "Исследование", titleEn: "Explore",
+                              detailRu: bridge.researchLibrary.length + " источников",
+                              detailEn: bridge.researchLibrary.length + " sources" },
+                            { key: "orchestrate", titleRu: "Оркестрация", titleEn: "Orchestrate",
+                              detailRu: bridge.lastSteps.length + " узлов · " + bridge.events.length + " событий",
+                              detailEn: bridge.lastSteps.length + " nodes · " + bridge.events.length + " events" }
+                        ]
+                        delegate: Button {
+                            id: workspaceModeButton
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            readonly property bool selected: root.host.activePage === modelData.key
+                            objectName: "overviewMode_" + modelData.key
+                            Accessible.name: (root.host.lang === "en" ? modelData.titleEn : modelData.titleRu)
+                                + " · " + (root.host.lang === "en" ? modelData.detailEn : modelData.detailRu)
                             onClicked: root.host.navigateTo(modelData.key, false)
+
+                            background: Rectangle {
+                                radius: themeTokens.radiusPill
+                                color: workspaceModeButton.selected ? themeTokens.primaryTint
+                                    : workspaceModeButton.hovered ? themeTokens.surface2 : "transparent"
+                                border.color: workspaceModeButton.selected ? themeTokens.lineStrong : "transparent"
+                                Behavior on color {
+                                    ColorAnimation { duration: bridge.motionEnabled ? 150 : 0; easing.type: Easing.OutCubic }
+                                }
+                            }
+                            contentItem: RowLayout {
+                                spacing: 9 * root.host.densityScale
+                                Rectangle {
+                                    width: 8
+                                    height: width
+                                    radius: width / 2
+                                    color: modelData.key === "forge" ? themeTokens.primary
+                                        : modelData.key === "explore" ? themeTokens.cobalt : themeTokens.amber
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+                                    Text {
+                                        text: root.host.lang === "en" ? modelData.titleEn : modelData.titleRu
+                                        color: themeTokens.ink
+                                        font.family: themeTokens.display
+                                        font.pixelSize: Math.round(12.5 * root.host.textScale)
+                                        font.bold: workspaceModeButton.selected
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        text: root.host.lang === "en" ? modelData.detailEn : modelData.detailRu
+                                        color: themeTokens.ink3
+                                        font.family: themeTokens.mono
+                                        font.pixelSize: Math.round(8.5 * root.host.textScale)
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
             }
 
             // ── журнал и среда ──────────────────────────────
@@ -324,7 +487,7 @@ Item {
             RowLayout {
                 anchors.fill: parent
                 Layout.fillWidth: true
-                Layout.preferredHeight: 148
+                Layout.preferredHeight: root.host.height < 860 ? 104 : 148
                 spacing: 16 * root.host.densityScale
 
                 GlassCard {
@@ -333,7 +496,7 @@ Item {
                     inset: 0
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 14
+                        anchors.margins: root.host.height < 860 ? 8 : 14
                         spacing: 0 * root.host.densityScale
                         RowLayout {
                             Layout.fillWidth: true
@@ -347,7 +510,8 @@ Item {
                             }
                             Item { Layout.fillWidth: true }
                             Text {
-                                text: bridge.events.length
+                                text: root.host.recentActivity.length
+                                visible: root.host.recentActivity.length > 0
                                 color: themeTokens.ink4
                                 font.family: themeTokens.mono
                                 font.pixelSize: Math.round(10 * root.host.textScale)
@@ -359,12 +523,12 @@ Item {
                             Layout.topMargin: 4 * root.host.densityScale
                             clip: true
                             spacing: 0 * root.host.densityScale
-                            visible: bridge.events.length > 0
-                            model: bridge.events.slice(-4).reverse()
+                            visible: root.host.recentActivity.length > 0
+                            model: root.host.recentActivity.slice(0, root.host.height < 860 ? 3 : 4)
                             delegate: Item {
                                 required property var modelData
                                 width: ListView.view.width
-                                height: 24
+                                height: root.host.height < 860 ? 20 : 24
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -380,34 +544,46 @@ Item {
                                         height: 5
                                         radius: 3
                                         color: modelData.kind === "error" ? themeTokens.fail
+                                             : modelData.kind === "report" ? themeTokens.verified
                                              : modelData.kind === "tool" ? themeTokens.aqua
                                              : modelData.kind === "step" ? themeTokens.primary : themeTokens.ink4
                                     }
                                     Text {
-                                        text: String((modelData.data || {}).summary || modelData.text || "")
+                                        text: {
+                                            const data = modelData.data || ({})
+                                            const name = String(data.name || modelData.kind || "")
+                                            const summary = String(data.summary || "")
+                                            return summary.length > 0 ? name + " · " + summary : name
+                                        }
                                         color: themeTokens.ink2
                                         font.pixelSize: Math.round(10.5 * root.host.textScale)
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
                                     Text {
-                                        text: String(modelData.kind || "")
+                                        text: modelData.kind === "report" ? root.host.tr("отчёт", "report")
+                                            : modelData.kind === "error" ? root.host.tr("ошибка", "error")
+                                            : modelData.kind === "tool" ? root.host.tr("инструмент", "tool")
+                                            : root.host.tr("этап", "step")
                                         color: themeTokens.ink4
                                         font.family: themeTokens.mono
-                                        font.pixelSize: Math.round(10 * root.host.textScale)
+                                        font.pixelSize: Math.round(8.5 * root.host.textScale)
                                     }
                                 }
                             }
                         }
                         Text {
-                            visible: bridge.events.length === 0
-                            text: root.host.tr("События появятся после запуска задачи.\nЖурнал покажет шаги, инструменты и результат.", "Events appear after a task starts.\nThe log will show steps, tools and the result.")
+                            visible: root.host.recentActivity.length === 0
+                            text: root.host.tr(
+                                "Ключевые действия появятся после запуска задачи.",
+                                "Key actions will appear after a task starts."
+                            )
                             color: themeTokens.ink4
-                            font.pixelSize: Math.round(11 * root.host.textScale)
+                            font.pixelSize: Math.round(10.5 * root.host.textScale)
                             horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            verticalAlignment: Text.AlignVCenter
                         }
                     }
                 }
@@ -418,15 +594,107 @@ Item {
                     inset: 0
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 14
+                        anchors.margins: root.host.height < 860 ? 8 : 14
                         spacing: 0 * root.host.densityScale
                         Text {
-                            text: root.host.tr("СРЕДА", "ENVIRONMENT")
+                            text: root.hasLatestTaskFiles
+                                ? root.host.tr("ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ", "LATEST RESULTS")
+                                : root.host.tr("СРЕДА", "ENVIRONMENT")
                             color: themeTokens.ink3
                             font.family: themeTokens.mono
                             font.pixelSize: Math.round(10 * root.host.textScale)
                             font.letterSpacing: 1.4
                             Layout.bottomMargin: 4 * root.host.densityScale
+                        }
+                        RowLayout {
+                            visible: root.hasLatestTaskFiles
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 3 * root.host.densityScale
+                            Text {
+                                text: root.latestTaskReport
+                                    && root.latestTaskReport.verification_status === "passed"
+                                    ? root.host.tr("Проверено", "Verified")
+                                    : root.host.tr("Принято", "Accepted")
+                                color: themeTokens.verified
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(8.5 * root.host.textScale)
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: latestTaskFiles.length + root.host.tr(" файла", " files")
+                                color: themeTokens.ink4
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(8.5 * root.host.textScale)
+                            }
+                        }
+                        Repeater {
+                            model: root.latestTaskFiles.slice(0, root.host.height < 860 ? 1 : 3)
+                            delegate: Button {
+                                required property var modelData
+                                required property int index
+                                objectName: "overviewArtifact_" + index
+                                Component.onCompleted: {
+                                    if (index === 0)
+                                        root.firstTaskArtifactButton = this
+                                }
+                                Component.onDestruction: {
+                                    if (root.firstTaskArtifactButton === this)
+                                        root.firstTaskArtifactButton = null
+                                }
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 29 * root.host.densityScale
+                                enabled: !!modelData.path && !bridge.running
+                                Accessible.name: root.host.tr("Открыть файл ", "Open file ")
+                                    + String(modelData.path || "")
+                                ToolTip.visible: hovered
+                                ToolTip.text: String(modelData.path || "")
+                                ToolTip.delay: 500
+                                onClicked: {
+                                    bridge.requestOpenFile(String(modelData.path || ""), bridge.editorContents)
+                                    root.host.navigateTo("files", false)
+                                }
+                                background: Rectangle {
+                                    radius: themeTokens.radiusControl
+                                    color: parent.hovered ? themeTokens.surface2 : "transparent"
+                                    border.color: parent.hovered ? themeTokens.line : "transparent"
+                                }
+                                contentItem: RowLayout {
+                                    spacing: 6 * root.host.densityScale
+                                    FileTypeIcon {
+                                        path: String(modelData.path || "")
+                                        size: Math.round(18 * root.host.densityScale)
+                                    }
+                                    Text {
+                                        text: String(modelData.path || "")
+                                        color: themeTokens.ink2
+                                        font.family: themeTokens.mono
+                                        font.pixelSize: Math.round(8.5 * root.host.textScale)
+                                        elide: Text.ElideMiddle
+                                        Layout.fillWidth: true
+                                    }
+                                    Text {
+                                        visible: Number(modelData.added) > 0
+                                        text: "+" + Number(modelData.added)
+                                        color: themeTokens.mint
+                                        font.family: themeTokens.mono
+                                        font.pixelSize: Math.round(8 * root.host.textScale)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        visible: Number(modelData.removed) > 0
+                                        text: "−" + Number(modelData.removed)
+                                        color: themeTokens.fail
+                                        font.family: themeTokens.mono
+                                        font.pixelSize: Math.round(8 * root.host.textScale)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        text: "↗"
+                                        color: themeTokens.ink4
+                                        font.pixelSize: Math.round(9 * root.host.textScale)
+                                    }
+                                }
+                            }
                         }
                         Repeater {
                             model: [
@@ -438,6 +706,7 @@ Item {
                             ]
                             delegate: Item {
                                 required property var modelData
+                                visible: !root.hasLatestTaskFiles
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 20
                                 Rectangle {
@@ -482,10 +751,12 @@ Item {
                     property int orderIndex: index
                     Layout.fillWidth: true
                     Layout.preferredHeight: modelData === "task"
-                        ? (root.hasTaskContext
-                            ? (root.compactTaskLayout ? 280 : 312)
-                            : (root.compactTaskLayout ? 166 : 180))
-                        : modelData === "environments" ? 120 : 148
+                        ? (root.hasTaskProgress
+                            ? (root.compactTaskLayout ? 204 : 312)
+                            : (root.compactTaskLayout ? 136 : 180))
+                        : modelData === "environments"
+                            ? ((root.compactTaskLayout ? 42 : 58) * root.host.densityScale)
+                        : modelData === "activity" && root.host.height < 860 ? 104 : 148
                     opacity: panelDrag.active ? 0.88 : 1.0
 
                     Drag.active: panelDrag.active

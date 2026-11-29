@@ -61,6 +61,7 @@ from gigaforge.agents.react_tools import (
     ToolResult,
     WriteFileTool,
     _await_with_cancellation,
+    _clean_pattern,  # noqa: F401 - preserve the react import surface
     _remember_file_read,
     read_only_tool_error,
 )
@@ -517,7 +518,17 @@ class ReActRunner:
             # Pre-budget check. Phase = "react" (its own cap, not the planner's).
             est_in = (sum(len(m["content"]) for m in trajectory) + 2) // 3
             task_remaining = self._budgets.task_remaining_for(state.task_id)
-            max_tokens = min(self._react_out(), max(0, task_remaining - est_in))
+            output_remaining = getattr(self._budgets, "output_remaining", None)
+            phase_output_remaining = (
+                int(output_remaining(_REACT_PHASE))
+                if callable(output_remaining)
+                else self._react_out()
+            )
+            max_tokens = min(
+                self._react_out(),
+                phase_output_remaining,
+                max(0, task_remaining - est_in),
+            )
             if max_tokens <= 0:
                 result.finished = True
                 result.finish_reason = "budget_exceeded"

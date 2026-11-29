@@ -57,9 +57,8 @@ from .contracts import (
 )
 from .dag import CheckpointStore, DagExecutor, DagResult
 from .errors import CoreError, PipelineError
-from .fixloop import FixIteration, FixLoop, FixLoopResult
+from .fixloop import FixLoop, FixLoopResult
 from .metrics import MetricsCollector
-from ..harness.diff_parse import normalise_path, split_diff
 from .prompt import build_phase_prompt, extract_diff
 from .router import ModelRouter
 from .state import TaskState
@@ -72,6 +71,33 @@ from .strategies import (
     build_review_strategy,
 )
 from .trace import Tracer
+from .pipeline_helpers import (  # noqa: F401 - preserve pipeline's helper import surface
+    _added_function_definitions,
+    _allocate_subagent_budget,
+    _broken_anchors,
+    _citations_from,
+    _deterministic_summary,
+    _diff_path_hint,
+    _document_creation_diff,
+    _drop_hunks_for,
+    _fallback_summary,
+    _files_in_diff,
+    _keep_hunks_for,
+    _merge_focused_creation,
+    _merge_repaired_diff,
+    _original_goal,
+    _parse_plan,
+    _scoped_goal,
+    _summary_can_serve,
+    _task_kind_for,
+    _workspace_relative_path,
+)
+from .pipeline_envelopes import (  # noqa: F401 - preserve pipeline's helper import surface
+    _tool_envelope_issue,
+    _unwrap_call_envelope,
+    _unwrap_json_envelope,
+    _unwrap_text_envelope,
+)
 
 log = logging.getLogger(__name__)
 
@@ -87,6 +113,207 @@ NODE_ORDER: tuple[str, ...] = (
     "intake", "index", "slice", "cache", "plan",
     "act", "validate", "fix", "review", "settle", "summarize", "persist",
 )
+
+
+def _agent_action_display(action_record: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Reduce a ReAct tool call to safe, useful activity-feed metadata.
+
+    The raw action input for ``write_file`` and ``edit_file`` contains source
+    code; it must never be copied into the transcript. Likewise, private model
+    thoughts are deliberately not part of the display record.
+    """
+    name = str(action_record.get("action") or "").strip().lower()
+    if not name or name == "finish":
+        return None
+    raw_input = str(action_record.get("action_input") or "").strip()
+    observation = str(action_record.get("observation") or "").strip()
+    payload: Mapping[str, Any] = {}
+    if name in {"write_file", "edit_file"}:
+        try:
+            import json
+
+            parsed = json.loads(raw_input)
+            if isinstance(parsed, Mapping):
+                payload = parsed
+        except (TypeError, ValueError):
+            payload = {}
+
+    path = str(
+        payload.get("path") or payload.get("file") or payload.get("location")
+        or (raw_input if name in {"read_file", "read_structure"} else "")
+    ).strip().replace("\\", "/")
+    if not path and name in {"write_file", "edit_file"}:
+        match = re.match(r"^(?:created|updated)\s+(.+?)\s+\(", observation, re.IGNORECASE)
+        if match:
+            path = match.group(1).strip().replace("\\", "/")
+    if path and (
+        path.startswith("/") or ":" in path.split("/", 1)[0]
+        or any(part in {"", ".", ".."} for part in path.split("/"))
+    ):
+        path = ""
+
+    if name in {"write_file", "edit_file", "create_file", "edit_function"}:
+        action_type = "file_edit"
+        detail = observation[:360]
+    elif name in {"run_tests", "repl", "terminal", "run_command", "shell"}:
+        action_type = "terminal"
+        command = raw_input
+        if name == "run_tests":
+            command = "pytest" + (f" {raw_input}" if raw_input else "")
+        detail = observation[:700]
+    elif name == "think":
+        action_type = "thought"
+        detail = ""
+    else:
+        action_type = "tool"
+        if name in {"read_file", "read_structure"}:
+            detail = f"Read {path}" if path else "Read project structure"
+        elif name in {"grep", "web_search"}:
+            detail = raw_input[:240]
+        else:
+            detail = observation[:360]
+        command = ""
+
+    if action_type != "terminal":
+        command = ""
+    ok = bool(action_record.get("ok", True)) and not observation.upper().startswith("ERROR:")
+    return {
+        "action_type": action_type,
+        "action": name,
+        "path": path,
+        "command": command[:360],
+        "detail": detail,
+        "status": "succeeded" if ok else "failed",
+        "ok": ok,
+        "cached": bool(action_record.get("cached")),
+        "step_idx": int(action_record.get("step_idx") or 0),
+    }
+
+
+def _context_budget_for_task(budget_tokens: int) -> int | None:
+    """Limit repository context to one fifth of a finite task budget.
+
+    Passing the entire task cap to the slicer allowed context to crowd out the
+    plan, implementation, repairs, and review. Reserve most of the budget for
+    model work while keeping a useful source window; unbounded runs retain the
+    slicer's existing default.
+    """
+    total = max(0, int(budget_tokens or 0))
+    if not total:
+        return None
+    return max(1, min(12_000, total // 5))
+
+
+def _context_budget_for_run(budget_tokens: int, override: int | None) -> int | None:
+    """Use a caller's tighter context cap without changing the task token cap."""
+    if override is None:
+        return _context_budget_for_task(budget_tokens)
+    return max(1, int(override))
+
+
+def _repair_prompt_context(
+    prompt: str, current_source: str, *, max_context_chars: int = 3_600
+) -> str:
+    """Replace a repair prompt's stale large slice with a bounded current source."""
+    marker = "\n\n# Context slice\n"
+    head, separator, previous_context = prompt.partition(marker)
+    if separator:
+        prompt = head
+    source = str(current_source or "").strip()
+    title = "Current repository source for repair"
+    if not source and separator:
+        source = previous_context.strip()
+        title = "Relevant prior context (bounded)"
+    if source:
+        prompt = f"{prompt}\n\n# {title}\n{source[:max_context_chars]}"
+    return prompt
+
+
+def _repair_details_for_error(repair: Any) -> str:
+    """Render the useful validator diagnostics, including actual caller locations."""
+    details = list(getattr(repair, "apply_errors", []) or [])
+    if not details and getattr(repair, "parse_error", ""):
+        details = [str(repair.parse_error)]
+    if not details:
+        details.extend(
+            f"{getattr(item, 'code', 'validation')}: {getattr(item, 'message', '')}"
+            for item in (getattr(repair, "diagnostics", []) or [])[:5]
+        )
+    details.extend(
+        str(item.describe())
+        for item in (getattr(repair, "caller_breaks", []) or [])[:5]
+        if callable(getattr(item, "describe", None))
+    )
+    return "; ".join(str(item) for item in details[:5])
+
+
+def _repair_source_context(
+    repo_root: str | Path, material: str, *, max_chars: int = 3_600
+) -> str:
+    """Read the current file around the failed hunk named by validator output."""
+    path_match = re.search(
+        r"(?P<path>[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:py|pyi|js|jsx|ts|tsx|qml))"
+        r":\s+\[GF-FW-DIFF-\d+\]",
+        str(material or ""),
+    )
+    if not path_match:
+        return ""
+    try:
+        root = Path(repo_root).resolve()
+        target = (root / Path(path_match.group("path"))).resolve()
+        if target == root or root not in target.parents or not target.is_file():
+            return ""
+        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    if not lines:
+        return ""
+
+    hunk_match = re.search(
+        r"@@\s+-(\d+)(?:,\d+)?\s+\+\d+(?:,\d+)?\s+@@(?P<context>[^\r\n]*)",
+        material,
+    )
+    center = int(hunk_match.group(1)) if hunk_match else 1
+    symbol = re.search(
+        r"\b(?P<kind>async\s+def|def|class)\s+(?P<name>[A-Za-z_]\w*)",
+        hunk_match.group("context") if hunk_match else "",
+    )
+    symbol_names = [symbol.group("name")] if symbol else []
+    # A model may combine imports and a function edit into one hunk, leaving a
+    # non-symbol header such as ``if TYPE_CHECKING``. In that case, recover the
+    # target from function/class declarations inside the rejected diff body.
+    symbol_names.extend(
+        name
+        for _, name in re.findall(
+            r"(?m)^[ +\-]\s*(async\s+def|def|class)\s+([A-Za-z_]\w*)",
+            str(material or ""),
+        )
+        if name not in symbol_names
+    )
+    source_symbols: list[tuple[str, int]] = []
+    for name in symbol_names:
+        escaped = re.escape(name)
+        declaration = re.compile(
+            rf"^\s*(?:async\s+)?(?:def|class)\s+{escaped}\b"
+        )
+        source_symbols.extend(
+            (name, index + 1)
+            for index, line in enumerate(lines)
+            if declaration.search(line)
+        )
+    if source_symbols:
+        _, center = min(source_symbols, key=lambda item: abs(item[1] - center))
+    first = max(1, center - 12)
+    last = min(len(lines), center + 24)
+    output = [f"{path_match.group('path')} (current lines {first}-{last}):"]
+    used = len(output[0]) + 1
+    for number in range(first, last + 1):
+        row = f"{number}: {lines[number - 1][:180]}"
+        if used + len(row) + 1 > max_chars:
+            break
+        output.append(row)
+        used += len(row) + 1
+    return "\n".join(output)
 
 
 class RetryableFailure(CoreError):
@@ -190,6 +417,9 @@ class PipelineResult:
     #: that answered, tokens and latency.  This is the measured routing table —
     #: the policy compared against its own outcomes.
     routing: list[dict[str, Any]] = field(default_factory=list)
+    #: Last candidate the validator rejected. Kept apart from ``final_diff`` so
+    #: bounded outer repairs can revise it without mistaking it for accepted work.
+    rejected_diff: str = ""
 
     def __post_init__(self) -> None:
         if self.success and not self.accepted:
@@ -227,6 +457,7 @@ class PipelineResult:
             "calls": self.calls,
             "phase_usages": self.phase_usages,
             "diff_chars": len(self.final_diff or self.diff or ""),
+            "rejected_diff": self.rejected_diff,
             "contract_unmet": list(self.contract_unmet),
             "completeness": self.completeness,
             "summary": self.summary,
@@ -791,14 +1022,17 @@ class TaskPipeline:
         symbols: Sequence[str] = (),
         focus_paths: Sequence[str] = (),
         budget_tokens: int = 0,
+        context_budget_tokens: int | None = None,
         use_cache: bool = True,
         dry_run: bool = False,
         use_subagents: bool = False,
         react: bool = False,
+        task_kind_override: str = "",
         approve: Optional[Callable[[str], bool]] = None,
         resume: bool = False,
         max_fix_iterations: Optional[int] = None,
         conversation_context: str = "",
+        self_debug: bool = True,
         cancellation: Optional[CancellationToken] = None,
         worktree: Optional[str | Path] = None,
     ) -> PipelineResult:
@@ -832,10 +1066,13 @@ class TaskPipeline:
             return self._run_registered(
                 goal, run_id=run_id, files=files, symbols=symbols,
                 focus_paths=focus_paths, budget_tokens=budget_tokens,
+                context_budget_tokens=context_budget_tokens,
                 use_cache=use_cache, dry_run=dry_run, use_subagents=use_subagents,
-                react=react, approve=approve, resume=resume,
+                react=react, task_kind_override=task_kind_override,
+                approve=approve, resume=resume,
                 max_fix_iterations=max_fix_iterations, cancellation=token,
                 conversation_context=conversation_context,
+                self_debug=self_debug,
                 started_ms=started,
                 worktree=worktree,
             )
@@ -868,14 +1105,17 @@ class TaskPipeline:
         symbols: Sequence[str],
         focus_paths: Sequence[str],
         budget_tokens: int,
+        context_budget_tokens: int | None,
         use_cache: bool,
         dry_run: bool,
         use_subagents: bool,
         react: bool,
+        task_kind_override: str,
         approve: Optional[Callable[[str], bool]],
         resume: bool,
         max_fix_iterations: Optional[int],
         conversation_context: str,
+        self_debug: bool,
         cancellation: CancellationToken,
         started_ms: float,
         worktree: Optional[str | Path] = None,
@@ -925,11 +1165,14 @@ class TaskPipeline:
                 "symbols": list(symbols),
                 "focus_paths": list(focus_paths),
                 "budget_tokens": int(budget_tokens),
+                "context_budget_tokens": context_budget_tokens,
                 "use_cache": bool(use_cache),
                 "dry_run": bool(dry_run),
                 "max_fix_iterations": max_fix_iterations,
+                "self_debug": bool(self_debug),
                 "use_subagents": bool(use_subagents),
                 "react": bool(react),
+                "task_kind_override": str(task_kind_override or "").strip().lower(),
                 "approve": approve,
                 "conversation_context": conversation_context,
                 "worktree": str(worktree) if worktree else "",
@@ -1177,12 +1420,21 @@ class TaskPipeline:
             return {"slice": empty, "slice_hash": _NO_SLICE, "cache_key": key}
         files = tuple(ctx.extras.get("files") or ())
         symbols = tuple(ctx.extras.get("symbols") or ())
-        budget = int(ctx.extras.get("budget_tokens") or 0) or None
+        budget = _context_budget_for_run(
+            int(ctx.extras.get("budget_tokens") or 0),
+            ctx.extras.get("context_budget_tokens"),
+        )
         focus = tuple(ctx.extras.get("focus_paths") or ())
+        slice_goal = ctx.state.goal
+        conversation_context = str(
+            ctx.extras.get("conversation_context") or ""
+        ).strip()
+        if conversation_context:
+            slice_goal = f"{slice_goal}\n\n{conversation_context}"
 
         def attempt(file_seeds: Sequence[str]) -> Any:
             return self.firewall.slice(
-                ctx.state.goal,
+                slice_goal,
                 files=tuple(file_seeds),
                 symbols=symbols,
                 budget_tokens=budget,
@@ -1317,15 +1569,25 @@ class TaskPipeline:
                 return {"cache_hit": True, "cached_diff": diff}
         return {"cache_hit": False, "cached_diff": ""}
 
-    def _independent_subagent_files(self, goal: str) -> list[str]:
+    def _independent_subagent_files(
+        self, goal: str, *, task_kind_override: str = ""
+    ) -> list[str]:
         """Find explicit independent code targets that need no model planning."""
         from gigaforge.firewall.slicer_keywords import Extractor
-        from gigaforge.harness.task_kind import classify_task
+        from gigaforge.harness.task_kind import TaskKind, classify_task
 
         from .acceptance import allocate_work
 
         root = self._repo_root()
-        if not classify_task(goal, root).is_code:
+        override = str(task_kind_override or "").strip().lower()
+        if override == "code":
+            kind = TaskKind(kind="code", evidence="explicit caller override: code")
+        else:
+            kind = classify_task(goal, root)
+        mixed_targets = self._mixed_generation_targets(kind, require_absent=True)
+        if mixed_targets:
+            return mixed_targets
+        if not kind.is_code:
             return []
         config = getattr(getattr(self, "firewall", None), "config", None)
         paths = Extractor(config).extract(goal).paths
@@ -1347,6 +1609,42 @@ class TaskPipeline:
             ):
                 return []
         return named if len(allocate_work(goal, named, coordinated=False)) >= 2 else []
+
+    def _mixed_generation_targets(
+        self, kind: Any, *, require_absent: bool = False
+    ) -> list[str]:
+        """Return safe targets for a new artifact-plus-code deliverable.
+
+        Mixed edits stay coordinated. Planning can name the same files on a
+        later goal cycle; only subagent delegation requires absent paths so
+        worktrees never start from an untracked partial generation.
+        """
+        if (
+            getattr(kind, "kind", "") != "mixed"
+            or not getattr(kind, "artifact_paths", ())
+            or not getattr(kind, "code_paths", ())
+            or getattr(kind, "edit_paths", ())
+        ):
+            return []
+        root = self._repo_root()
+        targets: list[str] = []
+        for raw in [*kind.artifact_paths, *kind.code_paths]:
+            rel = _workspace_relative_path(raw, root)
+            if not rel or rel in targets:
+                return []
+            if require_absent and (root / rel).exists():
+                return []
+            lowered = rel.replace("\\", "/").lower()
+            name = lowered.rsplit("/", 1)[-1]
+            if (
+                name.startswith("test_")
+                or name.endswith("_test.py")
+                or "/tests/" in f"/{lowered}"
+                or "/test/" in f"/{lowered}"
+            ):
+                return []
+            targets.append(rel)
+        return targets if 2 <= len(targets) <= 3 else []
 
     def _subagent_symbol_owners(
         self, goal: str, paths: Sequence[str]
@@ -1508,9 +1806,20 @@ class TaskPipeline:
         cached = ctx.extras.get("task_kind_obj")
         if cached is not None:
             return cached
-        from gigaforge.harness.task_kind import classify_task
+        override = str(ctx.extras.get("task_kind_override") or "").strip().lower()
+        if override:
+            from gigaforge.harness.task_kind import TaskKind
 
-        kind = classify_task(_original_goal(ctx.state.goal), self._repo_root())
+            allowed = {
+                "code", "artifact", "artifact_edit", "mixed", "answer", "analysis", "document"
+            }
+            if override not in allowed:
+                raise PipelineError(f"unknown task kind override: {override}")
+            kind = TaskKind(kind=override, evidence=f"explicit caller override: {override}")
+        else:
+            from gigaforge.harness.task_kind import classify_task
+
+            kind = classify_task(_original_goal(ctx.state.goal), self._repo_root())
         ctx.extras["task_kind_obj"] = kind
         ctx.extras["task_kind"] = kind.to_dict()
         self._event("pipeline.task_kind", run_id=ctx.run_id,
@@ -1562,6 +1871,28 @@ class TaskPipeline:
         # failure was the harness's own, not the model's.  The plan for a page
         # is its sections, which ``plan_generation`` already decides.
         kind = _task_kind_for(self, ctx)
+        mixed_targets = self._mixed_generation_targets(kind)
+        if mixed_targets:
+            # ReAct's file-targeting plan cannot target absent paths. Here the
+            # user named a fresh artifact and its source file explicitly, so a
+            # deterministic plan preserves budget for implementation/tests.
+            plan = "Create and verify the requested files: " + ", ".join(mixed_targets)
+            self._event(
+                "pipeline.plan_mixed_generation",
+                run_id=ctx.run_id,
+                files=mixed_targets,
+                delegated=bool(ctx.extras.get("use_subagents")),
+            )
+            return {
+                "plan": [plan],
+                "plan_meta": {
+                    "strategy": "mixed_generation",
+                    "steps": 1,
+                    "files": mixed_targets,
+                    "artifact_paths": list(kind.artifact_paths),
+                    "code_paths": list(kind.code_paths),
+                },
+            }
         if kind.is_artifact and not kind.is_code:
             try:
                 from gigaforge.harness.generation import plan_generation
@@ -1595,7 +1926,17 @@ class TaskPipeline:
         if self.router is None:
             raise PipelineError("no model client is wired into the pipeline")
         slice_obj = inputs.get("slice")
-        slice_text = slice_obj.render() if slice_obj is not None else ""
+        if slice_obj is None:
+            slice_text = ""
+        else:
+            # The complete goal is already a dedicated phase-prompt section.
+            # ContextSlice.render() repeats it verbatim, often with the whole SWE
+            # issue and reproduction; drop only that duplicate before coding.
+            prompt_slice = slice_obj
+            copy_with = getattr(slice_obj, "model_copy", None)
+            if callable(copy_with) and getattr(slice_obj, "task", ""):
+                prompt_slice = copy_with(update={"task": ""})
+            slice_text = prompt_slice.render()
 
         budget = int(ctx.extras.get("budget_tokens") or 0)
         budget_remaining = max(0, budget - ctx.state.total_tokens()) if budget else 0
@@ -1615,7 +1956,10 @@ class TaskPipeline:
         subagent_paths: list[str] = []
         if ctx.extras.get("use_subagents"):
             try:
-                subagent_paths = self._independent_subagent_files(ctx.state.goal)
+                subagent_paths = self._independent_subagent_files(
+                    ctx.state.goal,
+                    task_kind_override=str(ctx.extras.get("task_kind_override") or ""),
+                )
             except Exception as exc:  # noqa: BLE001 - fall back to the read-only planner
                 self._event(
                     "pipeline.subagent_plan_error",
@@ -1720,6 +2064,12 @@ class TaskPipeline:
                 and outcome.strategy != "linear"
             )
         )
+        for action in getattr(outcome, "actions", None) or ():
+            if not isinstance(action, Mapping):
+                continue
+            display = _agent_action_display(action)
+            if display is not None:
+                self._event("agent.action", run_id=ctx.run_id, **display)
         if ledger is not None:
             ctx.state.record_phase_usage(
                 "react",
@@ -1735,10 +2085,12 @@ class TaskPipeline:
                 },
             )
         plan = [s.description for s in ctx.state.plan]
+        display_plan = [str(step).strip()[:280] for step in plan if str(step).strip()][:24]
         self._event(
             "pipeline.plan",
             run_id=ctx.run_id,
             steps=len(plan),
+            plan=display_plan,
             strategy=outcome.strategy,
             score=outcome.score,
             judge=outcome.judge_used,
@@ -2146,17 +2498,15 @@ class TaskPipeline:
         # ``{"files": 1}`` and a 2564-byte page with no feature grid.  The unit
         # of decomposition for an artifact is a section, not a file.
         try:
-            from gigaforge.harness.task_kind import classify_task
-
-            kind = classify_task(ctx.state.goal, self._repo_root())
+            kind = _task_kind_for(self, ctx)
             ctx.extras["task_kind"] = kind.to_dict()
             self._event("pipeline.task_kind", run_id=ctx.run_id,
                         task_kind=kind.kind, evidence=kind.evidence[:300])
-            if kind.kind == "mixed":
-                # A mixed request needs one coordinated authoring pass.  Sending
-                # it through the artifact-only section builder drops its code
-                # paths; splitting it into file children can do the same for a
-                # newly-created artifact.
+            mixed_targets = self._mixed_generation_targets(kind, require_absent=True)
+            if kind.kind == "mixed" and not mixed_targets:
+                # Existing mixed edits need one coordinated authoring pass.
+                # Fresh, explicitly named artifact+source files can be split
+                # safely below because each child owns a distinct new path.
                 self._event(
                     "pipeline.subagents_skipped", run_id=ctx.run_id,
                     reason="mixed code and artifact work requires coordinated execution",
@@ -2206,7 +2556,7 @@ class TaskPipeline:
             self._degraded("slicer_keywords", exc, "generation")
             return ""
         root = self._repo_root()
-        named = [
+        named = mixed_targets or [
             rel for raw in dict.fromkeys(paths)
             if (rel := _workspace_relative_path(raw, root))
             and (root / rel).is_file()
@@ -2842,6 +3192,9 @@ class TaskPipeline:
 
         slice_obj = inputs.get("slice")
         slice_text = slice_obj.render() if slice_obj is not None else ""
+        conversation_context = str(
+            ctx.extras.get("conversation_context") or ""
+        ).strip()
         # The plan the episode paid for.  ``_node_act`` declared ``plan`` as a
         # required input and then never read it, so every ReAct run — 4–6 model
         # calls plus tool calls — was billed and thrown away while the coder
@@ -2849,7 +3202,17 @@ class TaskPipeline:
         plan_block = self._plan_block(ctx, inputs)
         if plan_block:
             slice_text = f"{slice_text}\n\n{plan_block}" if slice_text else plan_block
-        extra = self._file_context(ctx.state.goal)
+        file_context_goal = ctx.state.goal
+        if conversation_context:
+            file_context_goal = f"{file_context_goal}\n\n{conversation_context}"
+        has_selected_source_context = (
+            "## Relevant current implementation excerpts" in ctx.state.goal
+        )
+        extra = ""
+        if not has_selected_source_context:
+            extra = _repair_source_context(self._repo_root(), conversation_context)
+            if not extra:
+                extra = self._file_context(file_context_goal)
         if extra:
             slice_text = f"{slice_text}\n{extra}" if slice_text else extra
         recalled = ctx.extras.get("recalled") or []
@@ -2859,20 +3222,42 @@ class TaskPipeline:
         optimizer = getattr(self, "optimizer", None)
         if optimizer is not None and slice_text:
             try:
+                context_budget = _context_budget_for_run(
+                    int(ctx.extras.get("budget_tokens") or 0),
+                    ctx.extras.get("context_budget_tokens"),
+                )
                 trimmed = optimizer.optimize_text(
                     slice_text,
-                    budget_tokens=int(ctx.extras.get("budget_tokens") or 0) or None,
+                    budget_tokens=context_budget,
                 )
-                if getattr(trimmed, "text", ""):
-                    ctx.extras["context_stats"] = {
-                        "before": len(slice_text),
-                        "after": len(trimmed.text),
-                        "dropped": getattr(trimmed, "dropped", 0),
-                    }
-                    slice_text = trimmed.text
+                original_size = len(slice_text)
+                optimized = str(getattr(trimmed, "text", "") or "")
+                if not optimized and context_budget:
+                    # The whole-block optimizer can drop an oversized first
+                    # block. Keep a line-bounded excerpt instead of silently
+                    # sending the original, unbounded slice on the fallback path.
+                    limit = max(1, context_budget * 3)
+                    excerpt = slice_text[:limit]
+                    slice_text = excerpt.rsplit("\n", 1)[0] if "\n" in excerpt else excerpt
+                else:
+                    slice_text = optimized
+                ctx.extras["context_stats"] = {
+                    "before": original_size,
+                    "after": len(slice_text),
+                    "dropped": getattr(trimmed, "dropped", 0),
+                }
             except Exception as exc:  # noqa: BLE001 - trimming is an optimisation
                 self._event("pipeline.optimize_error", run_id=ctx.run_id,
                             error=str(exc)[:200])
+        if conversation_context:
+            # A deterministic planner may intentionally skip model planning;
+            # state.history alone is not included in the coder prompt. Preserve
+            # caller-supplied context here so retries and resumed work can act
+            # on prior validator feedback instead of repeating the same diff.
+            slice_text = (
+                f"{slice_text}\n\n## Relevant context from earlier work\n"
+                f"{conversation_context}"
+            ).strip()
         # The exploration episode may have written files itself (its ``write_file``
         # tool).  Those writes are real work the run already paid for, and the
         # coder cannot see them: it is asked to express the change as a diff, and
@@ -2904,9 +3289,7 @@ class TaskPipeline:
         # the deliverable.
         artifact_only = False
         try:
-            from gigaforge.harness.task_kind import classify_task
-
-            kind = classify_task(_original_goal(ctx.state.goal), self._repo_root())
+            kind = _task_kind_for(self, ctx)
             ctx.extras["task_kind"] = kind.to_dict()
             self._event("pipeline.task_kind", run_id=ctx.run_id,
                         task_kind=kind.kind, evidence=kind.evidence[:300])
@@ -2938,6 +3321,22 @@ class TaskPipeline:
         def propose(phase: str, prompt_text: str, iteration: int, hint: str) -> ProposeResult:
             # ``iteration`` is the loop's own count of *failed* attempts, which
             # is the only honest source for the ladder's ``attempt`` signal.
+            if phase == "fix":
+                # A validator failure can identify the exact file and hunk but
+                # the original slice may not contain that target. Re-read the
+                # current source for repair calls so the model can rebuild an
+                # applicable hunk from real lines, not only from an error string.
+                # The previous slice has already served the first proposal; do
+                # not repeat it wholesale alongside the targeted source.
+                repair_material = f"{ctx.state.goal}\n{hint}\n{prompt_text}"
+                repair_context = _repair_source_context(
+                    self._repo_root(), repair_material, max_chars=3_600
+                )
+                if not repair_context:
+                    repair_context = self._file_context(
+                        repair_material, limit=2, max_chars=3_600
+                    )
+                prompt_text = _repair_prompt_context(prompt_text, repair_context)
             text = self._ask(phase, prompt_text, ctx, attempt=max(0, iteration - 1))
             route = self.router.last_route if self.router else None
             diff = extract_diff(text)
@@ -3057,10 +3456,16 @@ class TaskPipeline:
             from gigaforge.harness.diff_repair import (
                 RepairReport,
                 normalize_creation_hunks,
+                normalize_hunk_counts,
             )
 
             root = Path(str(getattr(self.config, "repo_root", ".") or ".")).resolve()
-            repaired, report = normalize_creation_hunks(diff, root)
+            normalized, count_report = normalize_hunk_counts(diff)
+            repaired, creation_report = normalize_creation_hunks(normalized, root)
+            report = RepairReport(
+                repaired=list(count_report.repaired) + list(creation_report.repaired),
+                skipped=list(count_report.skipped) + list(creation_report.skipped),
+            )
             # Then the indentation pass.  A hunk whose context lines carry the
             # wrong indentation still *applies* (git matches content, not
             # indentation) and leaves a file that does not parse — the live
@@ -3097,6 +3502,7 @@ class TaskPipeline:
         """
         try:
             from gigaforge.firewall.slicer_keywords import Extractor
+            from gigaforge.firewall.diff import is_path_allowed
 
             config = getattr(self.firewall, "config", None)
             paths = Extractor(config).extract(ctx.state.goal).paths
@@ -3108,6 +3514,21 @@ class TaskPipeline:
             rel for raw in dict.fromkeys(paths)
             if (rel := _workspace_relative_path(raw, root))
         ]
+        paths = [
+            rel for rel in paths
+            if self._explicit_file_creation_request(ctx.state.goal, rel)
+        ]
+        allowed_paths: list[str] = []
+        for rel in paths:
+            allowed, reason = is_path_allowed(rel, config)
+            if allowed:
+                allowed_paths.append(rel)
+            else:
+                ctx.state.add_note(
+                    f"skip focused creation for {rel}: blocked by workspace path policy "
+                    f"({reason})"
+                )
+        paths = allowed_paths
         ctx.extras["goal_named_paths"] = paths
         created_markers = []
         for rel in paths:
@@ -3147,9 +3568,48 @@ class TaskPipeline:
                 raise PipelineError(
                     f"focused creation for {rel} did not return a diff creating that file"
                 )
+            added_content = [
+                line[1:]
+                for line in proposal.splitlines()
+                if line.startswith("+") and not line.startswith("+++")
+            ]
+            if not any(line.strip() for line in added_content):
+                raise PipelineError(
+                    f"focused creation for {rel} returned an empty file"
+                )
             extra_blocks.append(proposal.strip())
             ctx.state.add_note(f"create: {rel} (focused proposal)")
         return "\n".join(extra_blocks).strip()
+
+    @staticmethod
+    def _explicit_file_creation_request(goal: str, path: str) -> bool:
+        """Distinguish requested new outputs from paths in evidence or stack traces."""
+        basename = Path(str(path or "")).name.casefold()
+        if not basename:
+            return False
+        lines = str(goal or "").splitlines()
+        actions = r"(?:create|add|write|generate|make|produce|save)"
+        negation = r"(?:do not|don't|never|must not|should not|avoid)"
+        failure = r"(?:could not|cannot|can't|failed to|did not|does not)"
+        for index, line in enumerate(lines):
+            lowered = line.casefold()
+            position = lowered.find(basename)
+            if position < 0:
+                continue
+            prefix = lowered[:position]
+            suffix = lowered[position + len(basename):]
+            nearby = " ".join(lines[max(0, index - 1):index + 2]).casefold()
+            if re.search(rf"\b{negation}\b.{{0,120}}\b{actions}\b", nearby):
+                continue
+            if re.search(rf"\b{failure}\b.{{0,120}}\b{actions}\b", nearby):
+                continue
+            if re.search(rf"\b{actions}\b.{{0,120}}$", prefix):
+                return True
+            if re.search(r"\b(?:should|must|needs? to) be\s+" + actions + r"\b", suffix):
+                return True
+            if index > 0 and re.search(rf"\b{actions}\b.{{0,120}}$", lines[index - 1].casefold()):
+                return True
+        return False
 
     def _file_blocks(self, text: str) -> dict[str, str]:
         """Whole-file blocks from an answer, restricted to files that do not exist.
@@ -3984,6 +4444,17 @@ class TaskPipeline:
         if code_unmet:
             accepted = False
             ctx.extras["contract_unmet"] = list(ctx.extras.get("contract_unmet") or []) + code_unmet
+        mixed_unmet = self._check_mixed_generation_contract(ctx, changed)
+        if mixed_unmet:
+            accepted = False
+            ctx.extras["contract_unmet"] = list(
+                ctx.extras.get("contract_unmet") or []
+            ) + mixed_unmet
+            self._event(
+                "pipeline.mixed_generation_rejected",
+                run_id=ctx.run_id,
+                unmet=mixed_unmet[:8],
+            )
         # A partial fan-out cannot settle as accepted.  The accepted children's
         # work is kept — it is already in the tree — but the run is not done,
         # and the goal loop must spend another cycle on what is left.  Measured:
@@ -4106,6 +4577,52 @@ class TaskPipeline:
                     ok=verdict.ok, unmet=verdict.unmet[:4],
                     not_checked=verdict.not_checked[:4])
         return [f"code: {item}" for item in verdict.unmet]
+
+    def _check_mixed_generation_contract(
+        self, ctx: RunContext, changed: Sequence[str]
+    ) -> list[str]:
+        """Reject incomplete new files in an explicitly mixed deliverable."""
+        kind = ctx.extras.get("task_kind") or {}
+        artifact_paths = [str(p) for p in kind.get("artifact_paths") or ()]
+        code_paths = [str(p) for p in kind.get("code_paths") or ()]
+        if (
+            kind.get("kind") != "mixed"
+            or not artifact_paths
+            or not code_paths
+            or kind.get("edit_paths")
+        ):
+            return []
+
+        root = self._repo_root()
+        changed_norm = {p.replace("\\", "/").casefold() for p in changed}
+        unmet: list[str] = []
+        # Artifact paths are absent from the baseline by definition. For code
+        # paths, require a diff only when the path was also absent at HEAD; an
+        # existing module can be context the task names without needing edits.
+        required = list(artifact_paths)
+        for rel in code_paths:
+            probe = subprocess.run(
+                ["git", "cat-file", "-e", f"HEAD:{rel}"],
+                cwd=root, capture_output=True, timeout=10,
+            )
+            if probe.returncode != 0:
+                required.append(rel)
+        for rel in dict.fromkeys(required):
+            normalised = rel.replace("\\", "/")
+            path = (root / normalised).resolve()
+            try:
+                path.relative_to(root)
+            except ValueError:
+                unmet.append(f"required output escapes the workspace: {rel}")
+                continue
+            if normalised.casefold() not in changed_norm:
+                unmet.append(f"required output is missing from the diff: {rel}")
+            if not path.is_file():
+                unmet.append(f"required output was not created: {rel}")
+                continue
+            if path.stat().st_size == 0:
+                unmet.append(f"required output is empty: {rel}")
+        return list(dict.fromkeys(unmet))
 
     def _check_render(self, ctx: RunContext, changed: Sequence[str]) -> list[str]:
         """Render the page the run wrote and return what a browser disagrees with.
@@ -4301,6 +4818,14 @@ class TaskPipeline:
             has_html_artifact = any(
                 Path(path).suffix.lower() in {".html", ".htm"} for path in files
             )
+            task_kind = _task_kind_for(self, ctx)
+            if task_kind.is_code and not has_html_artifact:
+                # Artifact-language heuristics are intentionally broad. A code
+                # issue may quote examples or prose containing words like
+                # "form" and "validation"; grading a Python patch against an
+                # HTML-form contract then rejects good code for an unrelated
+                # requirement. Code work has its own symbol/lint/test contract.
+                return None
             # An HTML artifact is graded against the plan the harness itself made.
             # ``extract_requirements`` returns nothing for "Create a single-file
             # index.html", "Build a landing page" and "Make a website for my
@@ -4672,31 +5197,7 @@ class TaskPipeline:
         prompt_key = prompt
         prompt = self._with_phase_skills(ctx, phase, prompt)
         messages = ctx.state.messages(extra=[{"role": "user", "content": prompt}])
-        max_tokens = None
-        budget = int(ctx.extras.get("budget_tokens") or 0)
-        if budget:
-            remaining = budget - ctx.state.total_tokens()
-            prompt_chars = sum(
-                len(str(message.get("content") or "")) + 12
-                for message in messages
-                if isinstance(message, Mapping)
-            )
-            estimated_input = (prompt_chars + 2) // 3
-            output_allowance = remaining - estimated_input
-            if output_allowance <= 0:
-                raise PipelineError(
-                    f"task token budget exhausted before the {phase!r} model call"
-                )
-            router_config = getattr(self.router, "config", None)
-            budget_for = getattr(router_config, "budget_for", None)
-            phase_budget = budget_for(phase) if callable(budget_for) else None
-            configured_output = int(
-                getattr(phase_budget, "max_output_tokens", 0) or 0
-            )
-            max_tokens = min(
-                output_allowance,
-                configured_output if configured_output > 0 else output_allowance,
-            )
+        max_tokens = self._max_output_tokens(phase, messages, ctx)
         # The decision ladder answers the question the router does not: should
         # this step buy a model at all, and if so how expensive one.  It was
         # built, exported, tested — and never called from the product, so every
@@ -4772,11 +5273,131 @@ class TaskPipeline:
             level=level,
         )
         self._note_route(ctx, phase, level, attempt, repeats, result)
+        answer = self._completion_text(result)
+        finish_reason = str(getattr(result, "finish_reason", "") or "").strip().lower()
+
+        # A capped completion often ends in the middle of a unified diff. Sending
+        # that fragment straight to the patch parser creates a misleading syntax
+        # failure and spends a full outer repair pass. Continue only when the
+        # provider explicitly reports a length stop and the response is visibly
+        # a patch. Ordinary chat answers and model mistakes keep the normal path.
+        if (
+            phase.lower() in {"code", "fix"}
+            and self._is_truncated_completion(finish_reason)
+            and self._looks_like_unified_diff(answer)
+        ):
+            for continuation_index in range(2):
+                continuation_messages = [
+                    *messages,
+                    {"role": "assistant", "content": answer},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous unified diff was cut off by the output limit. "
+                            "Continue from its exact end. Return only the missing diff "
+                            "tail; do not repeat the diff header or earlier hunks."
+                        ),
+                    },
+                ]
+                try:
+                    continuation_limit = self._max_output_tokens(
+                        phase, continuation_messages, ctx
+                    )
+                except PipelineError:
+                    # The partial answer is still returned to the validator, which
+                    # will reject it explicitly; never hide the real budget limit.
+                    break
+                continuation = self.router.complete(
+                    phase,
+                    continuation_messages,
+                    ctx=ctx,
+                    temperature=temperature,
+                    max_tokens=continuation_limit,
+                    level=level,
+                )
+                self._note_route(
+                    ctx, phase, level, attempt, repeats, continuation
+                )
+                continuation_text = self._completion_text(continuation)
+                if not continuation_text:
+                    break
+                answer = self._join_completion_continuation(
+                    answer, continuation_text
+                )
+                finish_reason = str(
+                    getattr(continuation, "finish_reason", "") or ""
+                ).strip().lower()
+                if not self._is_truncated_completion(finish_reason):
+                    break
+        return answer
+
+    def _max_output_tokens(
+        self, phase: str, messages: Sequence[Any], ctx: RunContext
+    ) -> Optional[int]:
+        """Bound a completion by the task's remaining input and output budget."""
+        budget = int(ctx.extras.get("budget_tokens") or 0)
+        if not budget:
+            return None
+        remaining = budget - ctx.state.total_tokens()
+        prompt_chars = sum(
+            len(str(message.get("content") or "")) + 12
+            for message in messages
+            if isinstance(message, Mapping)
+        )
+        estimated_input = (prompt_chars + 2) // 3
+        output_allowance = remaining - estimated_input
+        if output_allowance <= 0:
+            raise PipelineError(
+                f"task token budget exhausted before the {phase!r} model call "
+                f"(budget={budget}, used={ctx.state.total_tokens()}, "
+                f"input_estimate={estimated_input}, prompt_chars={prompt_chars})"
+            )
+        router_config = getattr(self.router, "config", None)
+        budget_for = getattr(router_config, "budget_for", None)
+        phase_budget = budget_for(phase) if callable(budget_for) else None
+        configured_output = int(
+            getattr(phase_budget, "max_output_tokens", 0) or 0
+        )
+        return min(
+            output_allowance,
+            configured_output if configured_output > 0 else output_allowance,
+        )
+
+    @staticmethod
+    def _completion_text(result: Any) -> str:
         for attr in ("content", "text"):
             value = getattr(result, attr, None)
             if isinstance(value, str):
                 return value
         return str(result)
+
+    @staticmethod
+    def _is_truncated_completion(finish_reason: str) -> bool:
+        return finish_reason in {
+            "length", "max_tokens", "max_token", "token_limit", "length_limit",
+        }
+
+    @staticmethod
+    def _looks_like_unified_diff(text: str) -> bool:
+        return bool(
+            re.search(r"(?m)^(?:diff --git |--- a/|\+\+\+ b/|@@ -)", text)
+        )
+
+    @staticmethod
+    def _join_completion_continuation(previous: str, continuation: str) -> str:
+        """Join a provider continuation while preserving a split diff line."""
+        if not previous:
+            return continuation
+        if not continuation:
+            return previous
+        # Some compatible providers echo the last partial line before continuing.
+        # Trim only that exact overlap; do not normalize diff whitespace otherwise.
+        max_overlap = min(len(previous), len(continuation), 512)
+        for overlap in range(max_overlap, 0, -1):
+            if overlap >= 12 and previous.endswith(continuation[:overlap]):
+                continuation = continuation[overlap:]
+                break
+        return previous + continuation
 
     def _note_route(
         self,
@@ -4809,6 +5430,11 @@ class TaskPipeline:
                 "level": int(level) if level is not None else None,
                 "attempt": int(attempt),
                 "repeat": int(repeats),
+                "finish_reason": str(getattr(result, "finish_reason", "") or ""),
+                "response_chars": len(self._completion_text(result)),
+                "truncated": self._is_truncated_completion(
+                    str(getattr(result, "finish_reason", "") or "").strip().lower()
+                ),
                 "model": str(
                     getattr(result, "model", "")
                     or getattr(usage, "model", "")
@@ -4864,6 +5490,11 @@ class TaskPipeline:
         artifacts = dag.artifacts
         final_diff = str(artifacts.get("final_diff", "") or "")
         loop_result: Optional[FixLoopResult] = ctx.extras.get("fix_result")
+        rejected_diff = (
+            str(loop_result.diff or "")
+            if loop_result is not None and not loop_result.accepted
+            else ""
+        )
         state = ctx.state
         nodes = [r.to_dict() for r in dag.records]
         if loop_result is not None:
@@ -4906,16 +5537,7 @@ class TaskPipeline:
                 raw = getattr(validation, "raw", None) if validation is not None else None
                 repair = getattr(raw, "last_repair", None) if raw is not None else None
                 if repair is not None:
-                    details = list(getattr(repair, "apply_errors", []) or [])
-                    if not details and getattr(repair, "parse_error", ""):
-                        details = [str(repair.parse_error)]
-                    if not details:
-                        details = [
-                            f"{getattr(item, 'code', 'validation')}: "
-                            f"{getattr(item, 'message', '')}"
-                            for item in (getattr(repair, "diagnostics", []) or [])[:5]
-                        ]
-                    detail = "; ".join(str(item) for item in details[:5])
+                    detail = _repair_details_for_error(repair)
                 if not detail and validation is not None:
                     detail = str(validation.repair_hint or validation.reason or "")
                 error = str(last.reason or loop_result.reason or "change was rejected")
@@ -4939,6 +5561,7 @@ class TaskPipeline:
             ),
             accepted=bool(artifacts.get("accepted")),
             final_diff=final_diff,
+            rejected_diff=rejected_diff,
             changed_files=list(artifacts.get("changed_files") or []),
             summary=str(artifacts.get("summary", "") or ""),
             answer=str(artifacts.get("answer", "") or ""),
@@ -5377,616 +6000,6 @@ class _NullSlice:
         return {"symbols": [], "empty": True}
 
 
-def _allocate_subagent_budget(
-    budget_tokens: int, tokens_used: int, child_count: int
-) -> int:
-    """Split a finite remaining task allowance evenly among active children.
-
-    ``0`` preserves the existing convention that no explicit token cap is set.
-    """
-    budget_tokens = max(0, int(budget_tokens))
-    child_count = max(0, int(child_count))
-    if budget_tokens == 0 or child_count == 0:
-        return 0
-    remaining = max(0, budget_tokens - max(0, int(tokens_used)))
-    return remaining // child_count
-
-
-def _scoped_goal(goal: str, owns_paths: Sequence[str], all_paths: Sequence[str]) -> str:
-    """The parent goal with every *other* path removed from the text.
-
-    A child handed the full goal re-derives every file name in it.  Measured:
-    a child told "only touch ``a.html``" still created ``index.html`` and
-    ``b.html``, because ``_ensure_creations`` reads the paths out of the goal
-    text and the goal text named all three.  Three children then rewrote each
-    other's files and the run oscillated.
-
-    Removing the other names is the deterministic half of the fix; the other
-    half is ``apply_allow_paths`` on the child's firewall, which refuses the
-    write even if the model invents the name anyway.
-    """
-    text = str(goal or "")
-    mine = {str(p).replace("\\", "/") for p in owns_paths}
-    for other in all_paths:
-        rel = str(other).replace("\\", "/")
-        if not rel or rel in mine:
-            continue
-        # Replace the path with a neutral token rather than deleting it: the
-        # sentence around it still has to read as a goal.
-        text = text.replace(rel, "(another file, not yours)")
-        name = rel.rsplit("/", 1)[-1]
-        if name and name != rel:
-            text = text.replace(name, "(another file, not yours)")
-    owned = ", ".join(f"`{p}`" for p in owns_paths)
-    return (
-        f"{text}\n\n"
-        f"Your assignment covers ONLY {owned}. "
-        "Do not create, edit or delete any other file: writes outside this set "
-        "are refused by the guard and the work will be rejected."
-    )
-
-
-def _added_function_definitions(diff_text: str) -> list[tuple[str, str]]:
-    """Extract added top-level function declarations from a unified diff."""
-    path = ""
-    found: list[tuple[str, str]] = []
-    for line in str(diff_text or "").splitlines():
-        if line.startswith("+++ b/"):
-            path = line[6:].replace("\\", "/")
-        elif path and line.startswith("+") and not line.startswith("+++"):
-            match = re.match(r"\+\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(", line)
-            if match:
-                found.append((path, match.group(1)))
-    return found
-
-
-def _workspace_relative_path(raw: str, root: Path) -> str:
-    """Map an absolute or relative path to this workspace, rejecting escapes."""
-    value = str(raw or "").strip()
-    if not value:
-        return ""
-    candidate = Path(value)
-    if not candidate.is_absolute():
-        if re.match(r"^[A-Za-z]:[\\/]", value):
-            return ""
-        candidate = Path(value.replace("\\", "/"))
-    try:
-        base = root.resolve()
-        resolved = (candidate if candidate.is_absolute() else base / candidate).resolve()
-        return resolved.relative_to(base).as_posix()
-    except (OSError, ValueError):
-        return ""
-
-
-def _parse_plan(text: str) -> list[str]:
-    """Extract numbered / bulleted steps from a plan answer."""
-    if not text:
-        return []
-    steps: list[str] = []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        stripped = line
-        for marker in (". ", ") "):
-            index = line.find(marker)
-            if 0 < index <= 3 and line[:index].isdigit():
-                stripped = line[index + len(marker):].strip()
-                break
-        else:
-            for prefix in ("- ", "* ", "\u2022 "):
-                if stripped.startswith(prefix):
-                    stripped = stripped[len(prefix):].strip()
-                    break
-        if stripped:
-            steps.append(stripped)
-    return steps[:24]
-
-
-def _document_creation_diff(path: str, text: str) -> str:
-    """A ``git``-style creation diff for a document the harness wrote.
-
-    The body is emitted line by line rather than as one escaped line: a single
-    ``+`` line containing literal ``\\n`` is what the coder produced, and it
-    wrote a file whose entire content was one line of backslash-n.
-    """
-    lines = (text or "").rstrip("\n").split("\n")
-    body = "".join(f"+{line}\n" for line in lines)
-    return (
-        f"diff --git a/{path} b/{path}\n"
-        "new file mode 100644\n"
-        "--- /dev/null\n"
-        f"+++ b/{path}\n"
-        f"@@ -0,0 +1,{len(lines)} @@\n"
-        f"{body}"
-    )
-
-
-def _task_kind_for(owner: Any, ctx: RunContext) -> Any:
-    """The goal's task kind, tolerating a caller that predates ``_task_kind``.
-
-    Node functions are called directly by tests with a lightweight stand-in for
-    the pipeline, and those stand-ins have no ``_task_kind``.  Falling back to a
-    fresh classification keeps them working without weakening the product path,
-    which uses the cached verdict.
-    """
-    fn = getattr(owner, "_task_kind", None)
-    if callable(fn):
-        return fn(ctx)
-    from gigaforge.harness.task_kind import classify_task
-
-    root_fn = getattr(owner, "_repo_root", None)
-    root = root_fn() if callable(root_fn) else None
-    return classify_task(_original_goal(ctx.state.goal), root)
-
-
-def _citations_from(result: Any) -> list[str]:
-    """The URLs a search-backed answer actually saw.
-
-    Read from the episode's own observations, not from the reply text: a model
-    can write a plausible URL it never visited, and the acceptance gate must be
-    able to tell "cited what it read" from "invented a source".  Only URLs that
-    appear in a ``web_search`` observation count.
-    """
-    urls: list[str] = []
-    for step in getattr(result, "steps", None) or []:
-        if str(step.get("action") or "") != "web_search":
-            continue
-        observation = str(step.get("observation") or "")
-        for match in re.finditer(r"https?://[^\s<>\"')\]]+", observation):
-            url = match.group(0).rstrip(".,;:")
-            if url not in urls:
-                urls.append(url)
-    return urls
-
-
-def _broken_anchors(html: str) -> list[str]:
-    """In-page links whose target id does not exist.
-
-    **Measured live** on the cyberpunk landing page, agent mode: the footer
-    linked ``#about``, ``#contact`` and ``#terms`` while the page defined only
-    ``id="top"``.  Clicking any of them does nothing — a defect a browser shows
-    and no tag-level check sees.  The run was accepted, because ``run`` does not
-    attach a verifier at all and the structural audit did not look at anchors.
-
-    ``href="#"`` is not a broken anchor: it is the conventional "top of page"
-    link and has no target by design.  A link to another document
-    (``page.html#x``) is out of scope here — this checks one file.
-    """
-    import re as _re
-
-    ids = set(_re.findall(r"""\bid\s*=\s*["']([^"']+)["']""", html, _re.I))
-    broken: list[str] = []
-    for href in _re.findall(r"""\bhref\s*=\s*["']#([^"']+)["']""", html, _re.I):
-        target = href.strip()
-        if target and target not in ids and target not in broken:
-            broken.append(target)
-    if not broken:
-        return []
-    return ["internal links target missing ids: " + ", ".join(f"#{b}" for b in broken[:8])]
-
-
-def _drop_hunks_for(diff: str, paths: set[str]) -> str:
-    """Remove every file block that touches one of *paths*.
-
-    Used for files the harness wrote itself: the assembled page is authoritative,
-    and a model diff for the same path would edit a file the harness just built.
-
-    **Both header forms are recognised**, because the harness produces both: the
-    canonical ``diff --git a/X b/X`` and the bare ``--- a/X`` / ``+++ b/X`` pair
-    that ``firewall.validator._add_hinted_file_headers`` emits.  The first
-    version of this function matched only ``diff --git``, so the normalised diff
-    the fix loop actually returns was never dropped: ``final_diff`` described a
-    model edit that was not in the tree, and the report said "restored" while
-    the diff still carried the edit.  See :mod:`gigaforge.harness.diff_parse`.
-    """
-    if not diff or not paths:
-        return diff
-    wanted = {normalise_path(p) for p in paths}
-    return "".join(
-        block.text for block in split_diff(diff) if block.path not in wanted
-    )
-
-
-def _keep_hunks_for(diff: str, paths: set[str]) -> str:
-    """The complement of :func:`_drop_hunks_for`: only the blocks for *paths*."""
-    if not diff or not paths:
-        return ""
-    wanted = {normalise_path(p) for p in paths}
-    return "".join(
-        block.text for block in split_diff(diff) if block.path in wanted
-    )
-
-
-def _merge_repaired_diff(original: str, repaired: str) -> str:
-    """Replace the per-file blocks of *original* with the ones in *repaired*.
-
-    The repair node recomputes a diff for the files it rewrote.  Those files
-    must come from the recomputed diff — it is the only one that matches the
-    tree — while every other file keeps the block the run already produced.
-
-    A file is identified by its path, parsed from either header form.  When the
-    original has no block for a file (the repair created it), the recomputed
-    block is appended.
-    """
-    if not repaired:
-        return original
-    if not original:
-        return repaired
-
-    merged: dict[str, str] = {}
-    for block in split_diff(original):
-        merged[block.path] = block.text
-    for block in split_diff(repaired):
-        merged[block.path] = block.text
-    return "".join(merged.values())
-
-
-def _original_goal(goal: str) -> str:
-    """The user's goal, with the goal-loop's own feedback block removed.
-
-    ``GoalRunner`` appends a "LONG-LIVED GOAL MODE — CONTINUE THE EXISTING TASK"
-    block to every cycle after the first.  Planning the artifact from that text
-    made the section plan drift between cycles: measured live, cycle 1 planned
-    ``hero, features, footer`` and cycles 2-3 planned ``hero, features, how,
-    footer`` — the feedback prose mentioned "workflow", which the catalogue reads
-    as a "how it works" section.  The plan must come from what the user asked
-    for, not from the harness's own repair notes.
-    """
-    marker = "\n\nLONG-LIVED GOAL MODE"
-    head, sep, _tail = (goal or "").partition(marker)
-    return head.strip() if sep else (goal or "").strip()
-
-
-def _diff_path_hint(ctx: RunContext) -> str:
-    """Return a path only when the harness can identify one unambiguously."""
-    for key in ("harness_owned_paths", "focus_paths"):
-        paths = list(dict.fromkeys(
-            str(path).strip() for path in (ctx.extras.get(key) or ()) if str(path).strip()
-        ))
-        if len(paths) == 1:
-            return paths[0]
-
-    task_kind = ctx.extras.get("task_kind") or {}
-    if isinstance(task_kind, Mapping):
-        paths = [
-            str(path).strip()
-            for key in ("artifact_paths", "edit_paths", "code_paths")
-            for path in (task_kind.get(key) or ())
-            if str(path).strip()
-        ]
-        paths = list(dict.fromkeys(paths))
-        if len(paths) == 1:
-            return paths[0]
-    return ""
-
-
-def _merge_focused_creation(
-    result: FixLoopResult,
-    diff: str,
-    validation: ValidateResult,
-    requested_paths: Sequence[str],
-) -> dict[str, Any]:
-    previous_accepted = result.accepted
-    previous_diff = result.diff
-    previous_files = list(result.changed_files)
-    created_files = list(validation.changed_files)
-    all_files = list(dict.fromkeys([*previous_files, *created_files]))
-    requested = set(requested_paths)
-
-    if validation.accepted:
-        missing = sorted(requested.difference(all_files))
-        result.diff = "\n".join(
-            item for item in (previous_diff if previous_accepted else "", diff) if item
-        )
-        result.changed_files = all_files
-        result.accepted = (previous_accepted or bool(created_files)) and not missing
-        result.reason = "focused creation accepted" if result.accepted else "focused creation was partial"
-        result.iterations.append(FixIteration(
-            index=result.proposals + 1,
-            kind="repair",
-            diff=diff,
-            accepted=True,
-            reason=validation.reason or "accepted",
-            validate=validation,
-        ))
-        return {"accepted": result.accepted, "files": created_files, "missing": missing}
-
-    if not previous_accepted:
-        result.diff = diff
-        result.iterations.append(FixIteration(
-            index=result.proposals + 1,
-            kind="repair",
-            diff=diff,
-            accepted=False,
-            reason=validation.reason or "rejected",
-            validate=validation,
-        ))
-    result.accepted = False
-    result.reason = validation.reason or "focused creation was rejected"
-    missing = sorted(requested.difference(all_files)) or ["focused file creation was rejected"]
-    return {"accepted": False, "files": created_files, "missing": missing}
-
-
-def _unwrap_text_envelope(text: str) -> str:
-    """The prose inside a diff envelope, or ``text`` unchanged.
-
-    **The failure.**  Measured live on the document goal: the reply was
-
-        ```diff
-        diff --git a/gigaforge_run_explanation.md b/...
-        new file mode 100644
-        --- /dev/null
-        +++ b/gigaforge_run_explanation.md
-        @@ -0,0 +1,1023 @@
-        +## GigaForge Run Explanation
-        ...
-        ```
-
-    The model wrote the document correctly and then wrapped it in a patch,
-    because every other phase of this harness speaks diff.  Rejecting that would
-    throw away a correct document and pay for a second call to get the same
-    text without the wrapper.
-
-    **The rule.**  A fenced ``diff`` block that is most of the reply is an
-    envelope, and the added lines are the product.  Unwrapping is a computation
-    — the harness can do it exactly — so it does, instead of asking the model to
-    try again.  A reply that is not a diff envelope is returned unchanged.
-    """
-    import re as _re
-
-    stripped = text.strip()
-    # A JSON tool-call envelope: measured live on the analysis goal, the reply
-    # was [{"tool": "chat-answer", "args": {"response": "The issue with mul
-    # is..."}}] — a correct diagnosis inside a call record.  The content is
-    # there and extraction is exact, so the harness extracts it.
-    if stripped[:1] in "[{":
-        unwrapped = _unwrap_json_envelope(stripped)
-        if unwrapped:
-            return unwrapped
-    fence = _re.match(r"^```(?:diff|patch)\s*\n(.*?)\n```\s*$", stripped, _re.DOTALL)
-    if not fence:
-        return text
-    body = fence.group(1)
-    if len(body) < 0.6 * len(stripped):
-        return text
-    if not _re.search(r"^(diff --git|--- |\+\+\+ |@@ )", body, _re.MULTILINE):
-        # A fenced block that is not a patch may still be a call envelope:
-        # measured live, the document goal answered with
-        # ```diff\nwrite_file("x.md", """# Doc...""")\n``` — the fence says diff,
-        # the body is a call.  The content is in there and extraction is exact.
-        return _unwrap_call_envelope(body) or text
-    added: list[str] = []
-    for line in body.splitlines():
-        if line.startswith("+++") or line.startswith("---"):
-            continue
-        if line.startswith("+"):
-            added.append(line[1:])
-        elif line.startswith("@@"):
-            added.append("")
-    prose = "\n".join(added).strip()
-    if prose:
-        return prose
-    return _unwrap_call_envelope(body) or text
-
-
-def _unwrap_call_envelope(body: str) -> str:
-    """The content argument of a ``write_file(...)``-shaped call, or ``""``.
-
-    **The failure.**  Measured live, twice in a row: the document goal answered
-    with
-
-        write_file(
-          "gigaforge_run_explanation.md",
-          \"\"\"# GigaForge Run Explanation
-
-        ## Intake
-        ...
-        \"\"\"
-        )
-
-    The document is *in there*, complete and correct.  Rejecting it costs a
-    second call and gets the same text with a different wrapper — the model is
-    not confused about the content, it is confused about the channel, because
-    every other phase of this harness speaks tool calls.
-
-    **The rule.**  If the body is a call whose last argument is a triple-quoted
-    string, that string is the product.  Extraction is exact, so the harness
-    does it.  A body that is not that shape returns ``""`` and the caller keeps
-    its rejection.
-    """
-    import re as _re
-
-    match = _re.search(
-        r'"""(.+?)"""|\'\'\'(.+?)\'\'\'', body, _re.DOTALL
-    )
-    if not match:
-        return ""
-    content = match.group(1) if match.group(1) is not None else match.group(2)
-    content = (content or "").strip()
-    # A one-line string is a path, not a document.
-    if len(content) < 80:
-        return ""
-    return content
-
-
-def _unwrap_json_envelope(text: str) -> str:
-    """The prose inside a JSON tool-call record, or ``""``.
-
-    **The failure.**  Measured live on the analysis goal: the reply was
-
-        [{"tool": "chat-answer", "args": {"response": "The issue with the 'mul'
-        function in calc.py is that it incorrectly implements addition..."}}]
-
-    A correct diagnosis, inside a call record.  The model is answering through
-    the only channel it has been shown — a tool call — and the harness was
-    delivering the record instead of the answer.
-
-    **The rule.**  Walk the JSON for the first string that is long enough to be
-    prose and is not a tool name or a key.  Extraction is exact; a reply that is
-    not a call record returns ``""`` and the caller keeps it unchanged.
-    """
-    import json as _json
-
-    try:
-        data = _json.loads(text)
-    except (TypeError, ValueError):
-        return ""
-    candidates: list[str] = []
-
-    def walk(node: Any) -> None:
-        if isinstance(node, str):
-            candidates.append(node)
-        elif isinstance(node, Mapping):
-            for key, value in node.items():
-                if str(key).lower() in {"tool", "name", "action", "type", "path"}:
-                    continue
-                walk(value)
-        elif isinstance(node, (list, tuple)):
-            for item in node:
-                walk(item)
-
-    walk(data)
-    for candidate in candidates:
-        body = candidate.strip()
-        if len(body) >= 40 and "\n" in body or len(body) >= 120:
-            return body
-    return ""
-
-
-def _tool_envelope_issue(text: str) -> str:
-    """The reason a reply is a tool call rather than an answer, or ``""``.
-
-    **The failure.**  A text product's reply is the deliverable, so a reply that
-    *describes* how to produce the deliverable is a miss.  Measured live on the
-    document goal: the answer was a fenced ``diff`` block containing
-    ``write_file("how_gigaforge_run_works.md", \"\"\"# How ...\"\"\")``.  Every
-    section title was in it, so the section check passed and the run was
-    accepted — the person asked for a document and got a code block.
-
-    **The rule.**  A reply is an envelope when its *body* is a fenced block and
-    that block contains a call-shaped line: an identifier followed by ``(`` at
-    the start of a line, or a ``write_file``/``create_file``/``apply_patch``
-    name anywhere.  Prose that happens to contain a code sample is not an
-    envelope — the check requires the fenced block to be most of the reply.
-    """
-    import re as _re
-
-    stripped = text.strip()
-    if not stripped:
-        return ""
-    fence = _re.match(r"^```[a-zA-Z0-9_-]*\s*\n(.*?)\n```\s*$", stripped, _re.DOTALL)
-    if not fence:
-        return ""
-    body = fence.group(1)
-    # The fenced block must be most of the reply: a short code sample inside a
-    # long answer is a sample, not an envelope.
-    if len(body) < 0.6 * len(stripped):
-        return ""
-    call_shaped = _re.search(
-        r"^\s*(?:write_file|create_file|apply_patch|edit_file|str_replace|"
-        r"[a-z_][a-z0-9_]*)\s*\(",
-        body,
-        _re.MULTILINE,
-    )
-    if not call_shaped:
-        return ""
-    return (
-        "the reply is a tool call, not an answer: it is a fenced block "
-        "containing a call-shaped line. Write the product itself."
-    )
-
-
-def _fallback_summary(accepted: bool, diff: str) -> str:
-    if not diff:
-        return "No change was produced."
-    verb = "Proposed a change" if accepted else "Produced a change that could not be validated"
-    return f"{verb} ({len(diff)} chars of unified diff)."
-
-
-def _deterministic_summary(prompt: str, ctx: RunContext) -> str:
-    """The L0 handler for ``summarize``: describe the diff the harness holds.
-
-    **Why this is not a model call.**  The summary of an accepted diff is a
-    statement about data the harness already has — which files changed and how
-    much.  Asking a model to write it is asking it to *guess at a computation*,
-    which is exactly what the ladder exists to stop.  Measured: this phase cost
-    a call on every run, and its output was a paraphrase of
-    ``_fallback_summary``.
-
-    **What it must not do.**  An answer goal's summary *is* the answer, so this
-    handler declines those (``can_serve`` returns ``False``) and the model is
-    asked.  A rejected diff is also declined: describing a change that failed
-    validation buys a paragraph that contradicts the run's own verdict, and the
-    pipeline already has a deterministic string for that case.
-    """
-    diff = str(ctx.extras.get("final_diff") or "")
-    accepted = bool(ctx.extras.get("accepted"))
-    if not diff or not accepted:
-        # Nothing to describe, or nothing worth describing.  Declining lets the
-        # caller keep its own fallback, which is the same string — but the
-        # decision stays with the code that knows the run's verdict.
-        return _fallback_summary(accepted, diff)
-    # Read the file names out of the diff itself rather than from a separate
-    # ``changed_files`` key.  The diff is the artifact the summary describes, so
-    # deriving from it cannot disagree with it — and it does not depend on a
-    # caller remembering to publish a second fact.  Measured: the first version
-    # read ``changed_files``, which the summarize node never sets, so the
-    # handler silently degraded to the generic fallback on every run.
-    files = _files_in_diff(diff)
-    if not files:
-        return _fallback_summary(accepted, diff)
-    shown = ", ".join(files[:6])
-    more = f" and {len(files) - 6} more" if len(files) > 6 else ""
-    return (
-        f"Changed {len(files)} file(s): {shown}{more}. "
-        f"{len(diff)} chars of unified diff, validated and accepted."
-    )
-
-
-def _files_in_diff(diff: str) -> list[str]:
-    """The paths a unified diff touches, in first-seen order.
-
-    Reads ``+++ b/<path>`` and falls back to ``diff --git a/x b/x``.  ``/dev/null``
-    is skipped: it is the *absence* of a file, not a file.
-    """
-    import re as _re
-
-    seen: list[str] = []
-    for line in diff.splitlines():
-        path = ""
-        if line.startswith("+++ "):
-            path = line[4:].strip()
-        elif line.startswith("diff --git "):
-            parts = line.split(" b/")
-            if len(parts) == 2:
-                path = "b/" + parts[1].strip()
-        if not path or path == "/dev/null":
-            continue
-        if path.startswith("b/"):
-            path = path[2:]
-        path = _re.sub(r"\t.*$", "", path).strip()
-        if path and path not in seen:
-            seen.append(path)
-    return seen
-
-
-def _summary_can_serve(prompt: str, ctx: RunContext) -> bool:
-    """``summarize`` is deterministic only when the summary is not the product.
-
-    An answer goal's summary is the reply the person asked for, so a computed
-    string would replace the deliverable.  Everything else — a diff summary — is
-    a description of harness state.
-    """
-    if str(ctx.extras.get("answer_text") or "").strip():
-        return False
-    kind = str((ctx.extras.get("task_kind") or {}).get("kind", "") or "")
-    if kind in {"answer", "analysis", "document"}:
-        return False
-    return bool(str(ctx.extras.get("final_diff") or "").strip())
-
-
-_deterministic_summary.can_serve = _summary_can_serve  # type: ignore[attr-defined]
 
 
 #: ``Pipeline`` is the name older code imports.  It used to be a second, async

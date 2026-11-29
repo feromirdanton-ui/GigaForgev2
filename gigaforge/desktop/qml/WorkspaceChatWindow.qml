@@ -51,8 +51,10 @@ FloatingWindow {
 
     readonly property var transcriptEvents: root.host.chatTranscriptEvents.filter(function(event) {
         const data = event.data || {}
-        return event.kind === "toolGroup" || event.kind === "command" || !!String(event.text || "").trim()
+        return event.kind !== "snapshot" && (event.kind === "toolGroup" || event.kind === "command"
+            || !!String(event.text || "").trim()
             || !!data.summary || !!data.status || !!data.event
+        )
     })
 
     ColumnLayout {
@@ -86,6 +88,29 @@ FloatingWindow {
                 font.family: themeTokens.text
                 font.pixelSize: Math.round(9 * root.host.textScale)
             }
+            Button {
+                objectName: "floatingScrollToLatestButton"
+                visible: floatingChatTranscript.count > 0 && !floatingChatTranscript.atYEnd
+                Layout.preferredWidth: visible ? 28 * root.host.densityScale : 0
+                Layout.preferredHeight: 28 * root.host.densityScale
+                Accessible.name: root.host.tr("Прокрутить к последнему сообщению", "Scroll to latest message")
+                onClicked: {
+                    floatingChatTranscript.followTail = true
+                    Qt.callLater(function() { floatingChatTranscript.positionViewAtEnd() })
+                }
+                background: Rectangle {
+                    radius: themeTokens.radiusPill
+                    color: parent.hovered ? themeTokens.aquaTint : themeTokens.surface2
+                    border.color: themeTokens.lineStrong
+                }
+                contentItem: Text {
+                    text: "↓"
+                    color: themeTokens.primaryDeep
+                    font.pixelSize: Math.round(14 * root.host.textScale)
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
         }
 
         Rectangle {
@@ -103,38 +128,74 @@ FloatingWindow {
                 clip: true
                 spacing: 8 * root.host.densityScale
                 model: chatFloatingWindow.transcriptEvents
-                onCountChanged: Qt.callLater(function() { positionViewAtEnd() })
-                delegate: Rectangle {
+                property bool followTail: true
+                onMovementEnded: followTail = atYEnd
+                onCountChanged: if (followTail) Qt.callLater(function() { floatingChatTranscript.positionViewAtEnd() })
+                delegate: Item {
                     id: floatingChatEventRow
                     required property var modelData
                     property var eventData: modelData.data || ({})
                     property bool toolGroup: modelData.kind === "toolGroup"
+                    property bool activityMetaOnly: toolGroup && modelData.activityMetaOnly === true
                     property bool toolGroupExpanded: toolGroup
-                        && root.host.expandedToolGroups[String(modelData.groupId)] === true
+                        && (modelData.singleAction === true
+                            || root.host.expandedToolGroups[String(modelData.groupId)] === true)
                     property bool userMessage: !toolGroup
                         && (eventData.role === "user" || modelData.kind === "command")
+                    property var sources: eventData.sources || []
+                    property var metrics: eventData.metrics || ({})
+                    property string firstAttachmentName: (eventData.attachments || []).length > 0
+                        ? String(eventData.attachments[0].name || "") : ""
                     width: floatingChatTranscript.width
-                    height: Math.max(42, chatMessageContent.implicitHeight + 18)
-                    radius: themeTokens.radiusInner
-                    color: userMessage ? themeTokens.primaryTint : themeTokens.surface2
-                    border.color: userMessage ? themeTokens.lineStrong : themeTokens.lineSoft
+                    height: Math.max(18, chatMessageContent.implicitHeight + (userMessage ? 18 : 2))
+
+                    Rectangle {
+                        visible: floatingChatEventRow.userMessage
+                        x: floatingChatEventRow.width - width
+                        y: 0
+                        width: Math.min(floatingChatEventRow.width * 0.84,
+                            Math.max(180, chatMessageContent.implicitWidth + 18,
+                                floatingChatEventRow.firstAttachmentName.length * 6.2 + 48))
+                        height: floatingChatEventRow.height
+                        radius: themeTokens.radiusInner
+                        color: themeTokens.primaryTint
+                        gradient: floatingUserMessageGradient
+                        border.color: themeTokens.lineStrong
+                        Gradient {
+                            id: floatingUserMessageGradient
+                            GradientStop { position: 0.0; color: themeTokens.aquaTint }
+                            GradientStop { position: 1.0; color: themeTokens.mintTint }
+                        }
+                    }
 
                     Column {
                         id: chatMessageContent
-                        anchors.fill: parent
-                        anchors.margins: 9 * root.host.densityScale
-                        spacing: 4 * root.host.densityScale
+                        x: floatingChatEventRow.userMessage ? floatingChatEventRow.width - width : 0
+                        y: 0
+                        width: floatingChatEventRow.userMessage
+                            ? Math.min(floatingChatEventRow.width * 0.84, Math.max(
+                                180, messageBody.implicitWidth + 18,
+                                floatingChatEventRow.firstAttachmentName.length * 6.2 + 48
+                            ))
+                            : floatingChatEventRow.width * 0.97
+                        spacing: 5 * root.host.densityScale
                         Text {
-                            visible: !parent.parent.toolGroup
+                            visible: parent.parent.userMessage || parent.parent.modelData.kind === "error"
                             text: parent.parent.userMessage
                                 ? root.host.tr("ВЫ", "YOU")
-                                : String(parent.parent.eventData.role || parent.parent.eventData.node
-                                    || parent.parent.modelData.kind || "GigaForge").toUpperCase()
-                            color: parent.parent.userMessage ? themeTokens.primary : themeTokens.aquaInk
+                                : root.host.tr("ОШИБКА", "ERROR")
+                            color: parent.parent.userMessage ? themeTokens.primary : themeTokens.fail
                             font.family: themeTokens.text
                             font.pixelSize: Math.round(8.5 * root.host.textScale)
                             font.bold: true
                             font.letterSpacing: 0.7
+                        }
+                        Text {
+                            visible: floatingChatEventRow.modelData.kind === "say"
+                            text: "GigaForge"
+                            color: themeTokens.ink3
+                            font.family: themeTokens.text
+                            font.pixelSize: Math.round(8 * root.host.textScale)
                         }
                         Button {
                             objectName: "toggleFloatingToolCallsGroup_" + floatingChatEventRow.modelData.groupId
@@ -143,68 +204,225 @@ FloatingWindow {
                                 "Show or hide tool calls"
                             )
                             visible: parent.parent.toolGroup
+                                && parent.parent.modelData.singleAction !== true
+                                && !parent.parent.activityMetaOnly
                             width: parent.width
                             height: 24
                             onClicked: root.host.toggleToolGroup(parent.parent.modelData.groupId)
                             background: Item {}
                             contentItem: RowLayout {
+                                spacing: 7
+                                Text {
+                                    text: root.host.chatActivityDuration(floatingChatEventRow.metrics)
+                                    color: themeTokens.ink3
+                                    font.family: themeTokens.text
+                                    font.pixelSize: Math.round(9.5 * root.host.textScale)
+                                    visible: text.length > 0
+                                }
+                                Text {
+                                    text: root.host.chatActivityRate(floatingChatEventRow.metrics)
+                                    color: themeTokens.ink4
+                                    font.family: themeTokens.mono
+                                    font.pixelSize: Math.round(8.5 * root.host.textScale)
+                                    visible: text.length > 0
+                                }
                                 Text {
                                     text: root.host.tr(
-                                        "Вызовы инструментов · "
+                                        "Действия агента · "
                                             + (floatingChatEventRow.modelData.toolEvents || []).length,
-                                        "Tool calls · "
+                                        "Agent actions · "
                                             + (floatingChatEventRow.modelData.toolEvents || []).length
                                     )
-                                    color: themeTokens.ink2
-                                    font.pixelSize: Math.round(9.5 * root.host.textScale)
-                                    font.bold: true
+                                    color: themeTokens.ink3
+                                    font.family: themeTokens.text
+                                    font.pixelSize: Math.round(9 * root.host.textScale)
+                                    visible: root.host.chatActivityDuration(floatingChatEventRow.metrics).length === 0
+                                        && root.host.chatActivityRate(floatingChatEventRow.metrics).length === 0
+                                }
+                                Text {
+                                    text: "· " + (floatingChatEventRow.modelData.toolEvents || []).length
+                                        + root.host.tr(" действий", " actions")
+                                    color: themeTokens.ink4
+                                    font.family: themeTokens.text
+                                    font.pixelSize: Math.round(8 * root.host.textScale)
+                                    visible: root.host.chatActivityDuration(floatingChatEventRow.metrics).length > 0
+                                        || root.host.chatActivityRate(floatingChatEventRow.metrics).length > 0
                                     Layout.fillWidth: true
                                 }
                                 Text {
-                                    text: floatingChatEventRow.toolGroupExpanded ? "⌃" : "⌄"
+                                    text: "›"
+                                    rotation: floatingChatEventRow.toolGroupExpanded ? 270 : 90
                                     color: themeTokens.aquaInk
                                     font.pixelSize: Math.round(12 * root.host.textScale)
                                 }
+                            }
+                        }
+                        Row {
+                            visible: floatingChatEventRow.activityMetaOnly
+                            spacing: 8
+                            Text {
+                                text: root.host.chatActivityDuration(floatingChatEventRow.metrics)
+                                visible: text.length > 0
+                                color: themeTokens.ink3
+                                font.family: themeTokens.text
+                                font.pixelSize: Math.round(9 * root.host.textScale)
+                            }
+                            Text {
+                                text: root.host.chatActivityRate(floatingChatEventRow.metrics)
+                                visible: text.length > 0
+                                color: themeTokens.ink4
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(8.5 * root.host.textScale)
                             }
                         }
                         Text {
                             id: messageBody
                             visible: !parent.parent.toolGroup
                             width: parent.width
-                            text: String(parent.parent.modelData.text
-                                || parent.parent.eventData.summary
-                                || parent.parent.eventData.status
-                                || parent.parent.eventData.event || "")
-                            color: themeTokens.ink2
+                            text: String(parent.parent.modelData.text || "")
+                            color: parent.parent.modelData.kind === "error" ? themeTokens.fail
+                                : parent.parent.userMessage ? themeTokens.ink : themeTokens.ink2
                             font.family: themeTokens.text
-                            font.pixelSize: Math.round(10.5 * root.host.textScale)
+                            font.pixelSize: Math.round(parent.parent.userMessage ? 10.5 : 10 * root.host.textScale)
+                            font.bold: parent.parent.userMessage
                             wrapMode: Text.Wrap
-                            maximumLineCount: 9
-                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Flow {
+                            id: floatingSentAttachmentsFlow
+                            visible: floatingChatEventRow.userMessage
+                                && (floatingChatEventRow.eventData.attachments || []).length > 0
+                            width: chatMessageContent.width
+                            spacing: 4 * root.host.densityScale
+                            Repeater {
+                                model: floatingChatEventRow.eventData.attachments || []
+                                delegate: Rectangle {
+                                    id: floatingSentAttachmentRow
+                                    required property var modelData
+                                    property string attachmentName: String(modelData.name || "")
+                                    width: Math.min(
+                                        220 * root.host.densityScale,
+                                        Math.max(92 * root.host.densityScale,
+                                            floatingSentAttachmentName.implicitWidth + 34 * root.host.densityScale)
+                                    )
+                                    height: 23 * root.host.densityScale
+                                    radius: themeTokens.radiusPill
+                                    color: themeTokens.surface2
+                                    border.color: themeTokens.lineSoft
+                                    Accessible.name: root.host.tr("Прикреплённый файл: ", "Attached file: ")
+                                        + attachmentName
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 7 * root.host.densityScale
+                                        anchors.rightMargin: 7 * root.host.densityScale
+                                        spacing: 5 * root.host.densityScale
+                                        FileTypeIcon {
+                                            path: floatingSentAttachmentRow.attachmentName
+                                            size: Math.round(15 * root.host.densityScale)
+                                        }
+                                        Text {
+                                            id: floatingSentAttachmentName
+                                            text: floatingSentAttachmentRow.attachmentName
+                                            color: themeTokens.ink2
+                                            font.family: themeTokens.mono
+                                            font.pixelSize: Math.round(8 * root.host.textScale)
+                                            elide: Text.ElideMiddle
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        TaskResultCard {
+                            visible: root.host.isTaskReport(floatingChatEventRow.eventData)
+                            Layout.fillWidth: true
+                            host: root.host
+                            reportData: floatingChatEventRow.eventData
+                            reportId: String(floatingChatEventRow.modelData.reportId || "")
+                        }
+                        Flow {
+                            visible: floatingChatEventRow.sources.length > 0
+                            width: chatMessageContent.width
+                            spacing: 4 * root.host.densityScale
+                            Repeater {
+                                model: floatingChatEventRow.sources
+                                delegate: SourceChip {
+                                    required property var modelData
+                                    host: root.host
+                                    sourceData: modelData
+                                }
+                            }
                         }
                         Repeater {
                             model: parent.parent.modelData.toolEvents || []
                             delegate: Column {
+                                id: floatingActionRow
                                 required property var modelData
+                                required property int index
+                                property var actionData: modelData.data || ({})
+                                property bool codeDetails: ["file_edit", "terminal"].indexOf(
+                                    String(actionData.action_type || "").toLowerCase()) >= 0
+                                property bool detailsOpen: root.host.expandedActionDetails[
+                                    String(floatingChatEventRow.modelData.groupId) + ":" + String(index)] === true
                                 visible: floatingChatEventRow.toolGroupExpanded
                                 width: chatMessageContent.width
-                                spacing: 2
-                                Text {
-                                    text: String((modelData.data || {}).name
-                                        || root.host.tr("Инструмент", "Tool"))
-                                    color: themeTokens.aquaInk
-                                    font.family: themeTokens.mono
-                                    font.pixelSize: Math.round(8.5 * root.host.textScale)
-                                    elide: Text.ElideRight
+                                spacing: 1
+                                Button {
                                     width: parent.width
+                                    height: 23 * root.host.densityScale
+                                    onClicked: root.host.toggleActionDetails(
+                                        floatingChatEventRow.modelData.groupId, floatingActionRow.index)
+                                    background: Item {}
+                                    contentItem: RowLayout {
+                                        spacing: 5
+                                        FileTypeIcon {
+                                            path: String(floatingActionRow.actionData.path || "")
+                                            kind: {
+                                                const type = String(floatingActionRow.actionData.action_type || "")
+                                                const action = String(floatingActionRow.actionData.action || floatingActionRow.actionData.name || "")
+                                                if (type === "tool" && action === "web_search") return "search"
+                                                if (type === "tool" && action === "browser") return "browser"
+                                                return type
+                                            }
+                                            size: Math.round(17 * root.host.densityScale)
+                                        }
+                                        Text {
+                                            text: root.host.chatActionTitle(floatingActionRow.modelData)
+                                            color: themeTokens.aquaInk
+                                            font.family: themeTokens.text
+                                            font.pixelSize: Math.round(8.8 * root.host.textScale)
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                        Text {
+                                            text: floatingActionRow.actionData.status === "succeeded"
+                                                ? root.host.tr("Готово", "Done")
+                                                : floatingActionRow.actionData.status === "failed"
+                                                    ? root.host.tr("Ошибка", "Failed")
+                                                    : String(floatingActionRow.actionData.status || "")
+                                            color: floatingActionRow.actionData.status === "failed"
+                                                ? themeTokens.fail : themeTokens.ink4
+                                            font.family: themeTokens.text
+                                            font.pixelSize: Math.round(8 * root.host.textScale)
+                                        }
+                                        Text {
+                                            text: "›"
+                                            rotation: floatingActionRow.detailsOpen ? 270 : 0
+                                            color: themeTokens.ink4
+                                        }
+                                    }
                                 }
                                 Text {
-                                    visible: !!modelData.text
-                                    text: String(modelData.text || "")
-                                    color: themeTokens.ink3
-                                    font.pixelSize: Math.round(9 * root.host.textScale)
+                                    visible: floatingActionRow.detailsOpen
+                                        && root.host.formatChatActionDetails(floatingActionRow.modelData).length > 0
+                                    text: root.host.formatChatActionDetails(floatingActionRow.modelData)
+                                    color: themeTokens.ink4
+                                    font.family: floatingActionRow.codeDetails ? themeTokens.mono : themeTokens.text
+                                    font.pixelSize: Math.round(8.5 * root.host.textScale)
                                     wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
                                     width: parent.width
+                                    x: 14
                                 }
                             }
                         }

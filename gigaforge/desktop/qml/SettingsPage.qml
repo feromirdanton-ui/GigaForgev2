@@ -134,6 +134,54 @@ Item {
                             onToggled: bridge.setMotionEnabled(checked)
                         }
                     }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: graphicsStatus.implicitHeight + 20 * root.host.densityScale
+                        radius: themeTokens.radius
+                        color: themeTokens.surface
+                        border.color: themeTokens.line
+                        RowLayout {
+                            id: graphicsStatus
+                            anchors.fill: parent
+                            anchors.margins: 10 * root.host.densityScale
+                            spacing: 10 * root.host.densityScale
+                            SmartIcon {
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                kind: "agent"
+                                accent: themeTokens.aquaInk
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: root.host.tr("Графическая среда", "Graphics renderer")
+                                    color: themeTokens.ink
+                                    font.family: themeTokens.text
+                                    font.pixelSize: Math.round(10 * root.host.textScale)
+                                }
+                                Text {
+                                    text: root.host.graphicsRenderer + " · "
+                                        + Math.round(root.host.graphicsRenderedPixels / 1000000 * 10) / 10
+                                        + " MP"
+                                    color: themeTokens.ink2
+                                    font.family: themeTokens.mono
+                                    font.pixelSize: Math.round(9 * root.host.textScale)
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            Text {
+                                text: root.host.graphicsQualityState === "full"
+                                    ? root.host.tr("100% · авто", "100% · auto")
+                                    : root.host.graphicsQualityPressure === 1 ? "84%" : "68%"
+                                color: root.host.graphicsQualityPressure === 0
+                                    ? themeTokens.mint : themeTokens.aquaInk
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(9.5 * root.host.textScale)
+                            }
+                        }
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12 * root.host.densityScale

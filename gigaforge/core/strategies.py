@@ -101,6 +101,10 @@ class PlanOutcome:
     written_files: list[str] = field(default_factory=list)
     #: The rendered steps were recovered from observations or successful writes.
     salvaged: bool = False
+    #: The performed ReAct tool calls, retained for the live activity feed.
+    #: Display consumers receive the action metadata, never the model's private
+    #: reasoning text.
+    actions: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -830,6 +834,11 @@ class ReActPlan:
             score=score_steps(steps),
             localization=dict(getattr(result, "localization", None) or {}),
             structured=list(getattr(result, "plan", None) or []),
+            written_files=self._safe_relative_paths(
+                getattr(result, "written_files", None) or []
+            ),
+            actions=[dict(item) for item in (getattr(result, "steps", None) or [])
+                     if isinstance(item, dict)],
             candidates=[{
                 "branch": "react",
                 "steps": steps,
@@ -1173,6 +1182,8 @@ class ReActPlan:
                 localization=localization,
                 structured=list(getattr(result, "plan", None) or []),
                 written_files=written_files,
+                actions=[dict(item) for item in (getattr(result, "steps", None) or [])
+                         if isinstance(item, dict)],
                 salvaged=salvaged,
                 candidates=[{
                     "branch": "react",

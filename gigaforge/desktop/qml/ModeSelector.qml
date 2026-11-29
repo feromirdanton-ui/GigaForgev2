@@ -12,12 +12,22 @@ Item {
     property string objectNamePrefix: "modeSelector_"
     signal modeSelected(string value)
 
-    implicitWidth: 132 * densityScale
+    implicitWidth: 156 * densityScale
     implicitHeight: 34 * densityScale
 
     readonly property var modes: [
-        { key: "chat", ru: "Чат", en: "Chat" },
-        { key: "agent", ru: "Агент", en: "Agent" }
+        {
+            key: "chat", ru: "Чат", en: "Chat", icon: "chat",
+            detailRu: "Обычный диалог", detailEn: "Conversation with GigaChat"
+        },
+        {
+            key: "agent", ru: "Агент", en: "Agent", icon: "subagents",
+            detailRu: "Одна задача с проверкой", detailEn: "One task with verification"
+        },
+        {
+            key: "goal", ru: "Цель", en: "Goal", icon: "target",
+            detailRu: "Долгий цикл до результата", detailEn: "Long-running cycle to completion"
+        }
     ]
 
     ThemeTokens {
@@ -35,38 +45,61 @@ Item {
             model: root.modes
 
             delegate: Button {
+                id: modeButton
                 required property var modelData
+                required property int index
                 objectName: root.objectNamePrefix + modelData.key
-                Layout.preferredWidth: (modelData.key === "agent" ? 64 : 54) * root.densityScale
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 Layout.fillHeight: true
-                leftPadding: 6 * root.densityScale
-                rightPadding: 6 * root.densityScale
+                leftPadding: 3 * root.densityScale
+                rightPadding: 3 * root.densityScale
                 topPadding: 2
                 bottomPadding: 2
                 enabled: root.enabled && !bridge.running
-                Accessible.name: root.language === "en" ? modelData.en : modelData.ru
+                readonly property color modeAccent: modelData.key === "chat"
+                    ? themeTokens.aqua : modelData.key === "agent"
+                        ? themeTokens.cobalt : themeTokens.mint
+                Accessible.name: (root.language === "en" ? modelData.en : modelData.ru)
+                    + ". " + (root.language === "en" ? modelData.detailEn : modelData.detailRu)
                 ToolTip.visible: hovered
-                ToolTip.text: root.tr("Режим: ", "Mode: ")
-                    + (root.language === "en" ? modelData.en : modelData.ru)
+                ToolTip.text: (root.language === "en" ? modelData.en : modelData.ru)
+                    + " · " + (root.language === "en" ? modelData.detailEn : modelData.detailRu)
                 onClicked: root.modeSelected(modelData.key)
 
                 background: Rectangle {
                     radius: themeTokens.radiusPill
-                    color: root.mode === modelData.key ? themeTokens.primaryTint : "transparent"
+                    color: root.mode === modelData.key
+                        ? Qt.rgba(modeButton.modeAccent.r, modeButton.modeAccent.g,
+                            modeButton.modeAccent.b, 0.16)
+                        : parent.hovered ? themeTokens.surface2 : "transparent"
                     border.color: root.mode === modelData.key
-                        ? themeTokens.lineStrong
-                        : parent.activeFocus ? themeTokens.primary : "transparent"
+                        ? modeButton.modeAccent
+                        : parent.activeFocus ? themeTokens.lineStrong : "transparent"
                     border.width: root.mode === modelData.key || parent.activeFocus ? 1 : 0
                 }
 
-                contentItem: Text {
-                    text: root.language === "en" ? modelData.en : modelData.ru
-                    color: root.mode === modelData.key ? themeTokens.primaryDeep : themeTokens.ink2
-                    font.family: themeTokens.text
-                    font.pixelSize: Math.round(11 * root.textScale)
-                    font.bold: root.mode === modelData.key
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                contentItem: RowLayout {
+                    spacing: 2 * root.densityScale
+                    SmartIcon {
+                        Layout.preferredWidth: 14 * root.densityScale
+                        Layout.preferredHeight: 14 * root.densityScale
+                        kind: modelData.icon
+                        accent: root.mode === modelData.key ? modeButton.modeAccent : themeTokens.ink3
+                        selected: root.mode === modelData.key
+                        ring: "transparent"
+                    }
+                    Text {
+                        text: root.language === "en" ? modelData.en : modelData.ru
+                        color: root.mode === modelData.key ? modeButton.modeAccent : themeTokens.ink2
+                        font.family: themeTokens.text
+                        font.pixelSize: Math.round(9.5 * root.textScale)
+                        font.bold: root.mode === modelData.key
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
                 }
             }
         }

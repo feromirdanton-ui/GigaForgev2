@@ -126,6 +126,21 @@ def test_release_records_actual_usage_not_the_estimate():
     assert snapshot["reserved"] == {}
 
 
+def test_output_remaining_accounts_for_committed_and_reserved_tokens():
+    tracker = _tracker(budget_react_out=1000)
+    assert tracker.output_remaining("react") == 1000
+
+    first = tracker.reserve("react", 10, 400, task_id="t")
+    assert tracker.output_remaining("react") == 600
+    first.settle(10, 120)
+    assert tracker.output_remaining("react") == 880
+
+    second = tracker.reserve("react", 10, 300, task_id="t")
+    assert tracker.output_remaining("react") == 580
+    second.cancel()
+    assert tracker.output_remaining("react") == 880
+
+
 def test_cancel_returns_the_claim():
     """A failed call must not leak its claim and starve the next one."""
     tracker = _tracker()

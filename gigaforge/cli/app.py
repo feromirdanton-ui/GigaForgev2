@@ -1095,8 +1095,10 @@ def swebench(
         str, typer.Option("--instance", help="Only this instance id.")
     ] = "",
     dataset: Annotated[
-        str, typer.Option("--dataset", help="Path to the Verified parquet copy.")
-    ] = "/tmp/swe.parquet",
+        str, typer.Option(
+            "--dataset", help="Path to the Verified parquet copy (defaults to OS temp)."
+        )
+    ] = "",
     out: Annotated[
         str, typer.Option("--out", help="Write the JSON report to this path.")
     ] = "",
@@ -1120,10 +1122,15 @@ def swebench(
     import json as _json
     from pathlib import Path
 
-    from gigaforge.bench.swebench import load_instances, run_swebench, summarise
+    from gigaforge.bench.swebench import (
+        DEFAULT_DATASET,
+        load_instances,
+        run_swebench,
+        summarise,
+    )
 
     instances = load_instances(
-        dataset,
+        dataset or DEFAULT_DATASET,
         limit=limit,
         repos=[repo] if repo else None,
         instance_ids=[instance] if instance else None,
@@ -1158,8 +1165,7 @@ def swebench(
     )
     if summary["environment_errors"]:
         typer.echo(
-            "  environment errors are NOT model failures: the 2022 dependency "
-            "set could not be built in this sandbox"
+            "  environment errors are not model scores; inspect each result detail"
         )
 
 

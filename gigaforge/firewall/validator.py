@@ -31,13 +31,13 @@ nothing ends it immediately rather than burning the budget on no-op repairs.
 
 from __future__ import annotations
 
+import ast
 import builtins
 import logging
 import re
 import shutil
 import subprocess
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -48,6 +48,13 @@ from gigaforge.l0.store import L0Store
 from .config import FirewallConfig
 from .diff import Applier, ApplyResult, ParsedDiff, parse
 from .errors import DiffParseError
+from .validator_models import (
+    Attempt,
+    CallerBreak,
+    RepairRequest,
+    SignatureChange,
+    ValidationOutcome,
+)
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +75,6 @@ _IMPORT_RE = re.compile(
     r"^\s*(?:from\s+[\w.]+\s+import\s+(?:\(\s*)?|import\s+)([A-Za-z_]\w*)",
     re.MULTILINE,
 )
-log = logging.getLogger(__name__)
 
 
 def _add_hinted_file_headers(diff_text: str, path_hint: str) -> str:
@@ -96,207 +102,88 @@ def _add_hinted_file_headers(diff_text: str, path_hint: str) -> str:
     return result
 
 
+def _iter_scoped_functions(node: ast.AST, scope: str = ""):
+    """Yield Python functions by qualified name, including nested definitions."""
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.ClassDef):
+            qualified = f"{scope}.{child.name}" if scope else child.name
+            yield from _iter_scoped_functions(child, qualified)
+        elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            qualified = f"{scope}.{child.name}" if scope else child.name
+            yield qualified, child
+            yield from _iter_scoped_functions(child, qualified)
+        else:
+            yield from _iter_scoped_functions(child, scope)
+
+
+def _is_same_argument_self_return(function: ast.FunctionDef | ast.AsyncFunctionDef, statement: ast.stmt) -> bool:
+    """Whether a return immediately calls the function again without progress."""
+    if not isinstance(statement, ast.Return) or not isinstance(statement.value, ast.Call):
+        return False
+    call = statement.value
+    if not isinstance(call.func, ast.Name) or call.func.id != function.name:
+        return False
+    args = function.args
+    if args.vararg or args.kwarg or args.kwonlyargs or call.keywords:
+        return False
+    parameters = [*args.posonlyargs, *args.args]
+    return len(call.args) == len(parameters) and all(
+        isinstance(value, ast.Name) and value.id == parameter.arg
+        for value, parameter in zip(call.args, parameters)
+    )
+
+
+def _has_unconditional_self_recursion(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Detect a body whose only normal path immediately repeats identical work."""
+    body = list(function.body)
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
+        body.pop(0)  # ignore a docstring
+    if len(body) != 1:
+        return False
+    statement = body[0]
+    if _is_same_argument_self_return(function, statement):
+        return True
+    if (
+        isinstance(statement, ast.Try)
+        and not statement.orelse
+        and not statement.finalbody
+        and len(statement.body) == 1
+        and _is_same_argument_self_return(function, statement.body[0])
+        and bool(statement.handlers)
+        and all(handler.body and all(isinstance(item, ast.Raise) for item in handler.body)
+                for handler in statement.handlers)
+    ):
+        return True
+    return False
+
+
+def _unconditional_self_recursive_functions(source: str) -> dict[str, ast.AST]:
+    """Find obvious same-argument self-recursion, without a terminating branch."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, TypeError):
+        return {}
+    return {
+        name: node
+        for name, node in _iter_scoped_functions(tree)
+        if _has_unconditional_self_recursion(node)
+    }
+
+
 # ── reporting ────────────────────────────────────────────────────────────
-@dataclass
-class SignatureChange:
-    """A symbol whose callable interface changed."""
-
-    name: str
-    qualified_name: str
-    path: str
-    kind: str
-    before: str
-    after: str
-
-    def describe(self) -> str:
-        return f"{self.qualified_name} ({self.path}): {self.before!r} -> {self.after!r}"
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "qualified_name": self.qualified_name,
-            "path": self.path,
-            "kind": self.kind,
-            "before": self.before,
-            "after": self.after,
-        }
 
 
-@dataclass
-class CallerBreak:
-    """A call site that a signature change left stale."""
-
-    callee: str
-    caller_name: str
-    caller_path: str
-    caller_line: int
-    reason: str
-
-    def describe(self) -> str:
-        return f"{self.caller_path}:{self.caller_line} {self.caller_name}() calls {self.callee} — {self.reason}"
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "callee": self.callee,
-            "caller_name": self.caller_name,
-            "caller_path": self.caller_path,
-            "caller_line": self.caller_line,
-            "reason": self.reason,
-        }
 
 
-@dataclass
-class RepairRequest:
-    """Everything the agent needs to fix its diff, in one place.
-
-    ``text`` is the prompt-ready rendering; the structured fields exist so the
-    caller can log, metric and branch on each failure class separately.
-    """
-
-    attempt: int
-    reason: str
-    diagnostics: list[Diagnostic] = field(default_factory=list)
-    signature_changes: list[SignatureChange] = field(default_factory=list)
-    caller_breaks: list[CallerBreak] = field(default_factory=list)
-    missing_symbols: list[str] = field(default_factory=list)
-    apply_errors: list[str] = field(default_factory=list)
-    parse_error: str = ""
-    files: list[str] = field(default_factory=list)
-    hints: list[str] = field(default_factory=list)
-
-    # ── rendering ────────────────────────────────────────────────────────
-    @property
-    def text(self) -> str:
-        parts: list[str] = [f"Your diff was rejected (attempt {self.attempt}): {self.reason}."]
-        if self.parse_error:
-            parts.append(f"\n## Diff could not be parsed\n{self.parse_error}")
-        if self.apply_errors:
-            parts.append(
-                "\n## The diff did not apply\n" + "\n".join(f"- {e}" for e in self.apply_errors)
-            )
-        fatal = [d for d in self.diagnostics if d.code.startswith(("E9", "F82"))]
-        if fatal:
-            parts.append(
-                "\n## Fatal diagnostics (must be fixed)\n"
-                + "\n".join(f"- {d.code} {d.line}:{d.column} {d.message}" for d in fatal)
-            )
-        style = [d for d in self.diagnostics if d not in fatal]
-        if style:
-            parts.append(
-                "\n## Style diagnostics (non-blocking)\n"
-                + "\n".join(f"- {d.code} {d.line}:{d.column} {d.message}" for d in style[:10])
-            )
-        if self.signature_changes:
-            parts.append(
-                "\n## Signatures you changed\n"
-                + "\n".join(f"- {c.describe()}" for c in self.signature_changes)
-            )
-        if self.caller_breaks:
-            parts.append(
-                "\n## Call sites you left stale (update these in the diff)\n"
-                + "\n".join(f"- {b.describe()}" for b in self.caller_breaks)
-            )
-        if self.missing_symbols:
-            parts.append(
-                "\n## Referenced but not defined\n"
-                + "\n".join(f"- {s}" for s in self.missing_symbols)
-            )
-        if self.hints:
-            parts.append("\n## Do this next\n" + "\n".join(f"- {h}" for h in self.hints))
-        if self.files:
-            parts.append("\n## Files in your diff\n" + ", ".join(self.files))
-        parts.append(
-            "\nEmit the COMPLETE corrected unified diff (all files, all hunks, "
-            "with correct @@ counts). Do not include prose."
-        )
-        return "\n".join(parts)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "attempt": self.attempt,
-            "reason": self.reason,
-            "parse_error": self.parse_error,
-            "apply_errors": list(self.apply_errors),
-            "diagnostics": [d.to_dict() for d in self.diagnostics],
-            "signature_changes": [c.to_dict() for c in self.signature_changes],
-            "caller_breaks": [b.to_dict() for b in self.caller_breaks],
-            "missing_symbols": list(self.missing_symbols),
-            "files": list(self.files),
-            "hints": list(self.hints),
-            "text": self.text,
-        }
 
 
-@dataclass
-class Attempt:
-    """The record of one validation pass."""
-
-    attempt: int
-    accepted: bool
-    apply: Optional[ApplyResult] = None
-    repair: Optional[RepairRequest] = None
-    diagnostics: list[Diagnostic] = field(default_factory=list)
-    signature_changes: list[SignatureChange] = field(default_factory=list)
-    caller_breaks: list[CallerBreak] = field(default_factory=list)
-    missing_symbols: list[str] = field(default_factory=list)
-    rolled_back: bool = False
-    changed_files: list[str] = field(default_factory=list)
-    dry_run: bool = False
-
-    def to_dict(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "attempt": self.attempt,
-            "accepted": self.accepted,
-            "changed_files": list(self.changed_files),
-            "diagnostics_count": len(self.diagnostics),
-            "signature_changes": [c.to_dict() for c in self.signature_changes],
-            "caller_breaks": [b.to_dict() for b in self.caller_breaks],
-            "missing_symbols": list(self.missing_symbols),
-            "rolled_back": self.rolled_back,
-            "dry_run": self.dry_run,
-        }
-        if self.apply is not None:
-            out["apply"] = self.apply.to_dict()
-        if self.repair is not None:
-            out["repair"] = self.repair.to_dict()
-        return out
 
 
-@dataclass
-class ValidationOutcome:
-    """The result of the whole validate-and-repair loop."""
-
-    accepted: bool
-    attempts: list[Attempt] = field(default_factory=list)
-    retries_used: int = 0
-    max_retries: int = 2
-    applied: bool = False
-    final_diff: str = ""
-    changed_files: list[str] = field(default_factory=list)
-    reason: str = ""
-
-    @property
-    def tries(self) -> int:
-        return len(self.attempts)
-
-    @property
-    def last_repair(self) -> Optional[RepairRequest]:
-        for attempt in reversed(self.attempts):
-            if attempt.repair is not None:
-                return attempt.repair
-        return None
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "accepted": self.accepted,
-            "tries": self.tries,
-            "retries_used": self.retries_used,
-            "max_retries": self.max_retries,
-            "applied": self.applied,
-            "reason": self.reason,
-            "changed_files": list(self.changed_files),
-            "attempts": [a.to_dict() for a in self.attempts],
-        }
 
 
 # ── the validator ────────────────────────────────────────────────────────
@@ -490,13 +377,22 @@ class DiffValidator:
             self._log_autofix(note)
 
         # 3. verify
-        diagnostics, sig_changes, caller_breaks, missing = self._verify(parsed)
+        original_by_relative_path = {
+            rel: snapshot.get(str((self.root / rel).resolve()), "")
+            for rel in parsed.paths
+        }
+        diagnostics, sig_changes, caller_breaks, missing = self._verify(
+            parsed, before_texts=original_by_relative_path
+        )
         attempt.diagnostics = diagnostics
         attempt.signature_changes = sig_changes
         attempt.caller_breaks = caller_breaks
         attempt.missing_symbols = missing
 
-        fatal = [d for d in diagnostics if _is_fatal(d.code, cfg.ruff_fatal_select)]
+        fatal = [
+            d for d in diagnostics
+            if d.code.startswith("GF") or _is_fatal(d.code, cfg.ruff_fatal_select)
+        ]
         if not fatal and not caller_breaks and not missing:
             attempt.accepted = True
             if not dry_run and self.config.reindex_after_apply and self.store is not None:
@@ -520,7 +416,10 @@ class DiffValidator:
 
     # ── verification ─────────────────────────────────────────────────────
     def _verify(
-        self, parsed: ParsedDiff
+        self,
+        parsed: ParsedDiff,
+        *,
+        before_texts: Optional[Mapping[str, str]] = None,
     ) -> tuple[list[Diagnostic], list[SignatureChange], list[CallerBreak], list[str]]:
         cfg = self.config
         diagnostics: list[Diagnostic] = []
@@ -535,6 +434,28 @@ class DiffValidator:
                 text = abs_path.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
+
+            if Path(path).suffix.lower() in {".py", ".pyi"}:
+                old_text = (before_texts or {}).get(path, "")
+                old_recursive = _unconditional_self_recursive_functions(old_text)
+                for name, function in _unconditional_self_recursive_functions(text).items():
+                    # Existing defects outside this change are not owned by the
+                    # current patch. Reject only newly introduced unsafe bodies.
+                    if name in old_recursive:
+                        continue
+                    diagnostics.append(
+                        Diagnostic(
+                            code="GF101",
+                            message=(
+                                f"{name} returns a call to itself with unchanged arguments "
+                                "on every normal path; add a terminating branch or call "
+                                "the intended helper"
+                            ),
+                            line=int(getattr(function, "lineno", 0) or 0),
+                            column=int(getattr(function, "col_offset", 0) or 0),
+                            source="semantic",
+                        )
+                    )
 
             # syntax re-parse
             if cfg.check_syntax and not self.linter.syntax_ok(text, path):
@@ -1064,9 +985,14 @@ class DiffValidator:
     ) -> list[str]:
         hints: list[str] = []
         if fatal:
-            hints.append(
-                "Fix the syntax/undefined-name errors first — nothing else can be verified until the file parses."
-            )
+            if any(d.code.startswith(("E9", "F82")) for d in fatal):
+                hints.append(
+                    "Fix the syntax/undefined-name errors first — nothing else can be verified until the file parses."
+                )
+            if any(d.code.startswith("GF") for d in fatal):
+                hints.append(
+                    "Give recursive functions a terminating branch, or call the underlying helper instead of themselves."
+                )
         if caller_breaks:
             names = sorted({b.callee for b in caller_breaks})
             hints.append(
@@ -1097,7 +1023,7 @@ class DiffValidator:
 
 
 def _is_fatal(code: str, prefixes: Sequence[str]) -> bool:
-    return any(code.startswith(prefix) for prefix in prefixes)
+    return code.startswith("GF") or any(code.startswith(prefix) for prefix in prefixes)
 
 
 def _norm_sig(signature: str) -> str:

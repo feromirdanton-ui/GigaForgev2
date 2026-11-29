@@ -7,6 +7,7 @@ GlassCard {
     property var host
     property real workspaceWidth: 0
     property alias inputField: composer
+    readonly property bool compactDock: root.host.height < 1080 || root.workspaceWidth < 1160
     readonly property color ink: root.host.ink
     readonly property color inkSoft: root.host.inkSoft
     readonly property color ocean: root.host.ocean
@@ -25,22 +26,25 @@ GlassCard {
     }
     visible: root.host.activePage !== "settings" && root.host.activePage !== "files"
     Layout.fillWidth: true
-    Layout.preferredHeight: (bridge.mode === "chat" ? 172
-        : bridge.mode === "goal" ? 228 : 194)
-        + (bridge.mode !== "chat" ? 30 : 0)
-        + (bridge.attachments.length ? 32 : 0)
-        + (root.host.adaptiveWorkspaceIntent !== "general" ? 30 : 0)
+    Layout.preferredHeight: (root.compactDock
+        ? (bridge.mode === "chat" ? 132 : bridge.mode === "goal" ? 180 : 150)
+        : (bridge.mode === "chat" ? 172 : bridge.mode === "goal" ? 228 : 194)
+            + (bridge.mode !== "chat" ? 30 : 0))
+        + (bridge.attachments.length ? (root.compactDock ? 22 : 32) : 0)
+        + (root.host.adaptiveWorkspaceIntent !== "general"
+            ? (root.compactDock ? 20 : 30) : 0)
     Layout.leftMargin: 16 * root.host.densityScale
     Layout.rightMargin: 16 * root.host.densityScale
     Layout.bottomMargin: 14 * root.host.densityScale
-    inset: 14
+    inset: root.compactDock ? 8 : 14
     glass: true
     ColumnLayout {
         anchors.fill: parent
-        spacing: 7 * root.host.densityScale
+        spacing: (root.compactDock ? 3 : 7) * root.host.densityScale
         RowLayout {
             Layout.fillWidth: true
-            visible: bridge.mode !== "chat"
+            Layout.preferredHeight: root.compactDock ? 16 * root.host.densityScale : implicitHeight
+            visible: bridge.mode === "agent" && root.host.activePage !== "forge"
             Text {
         font.family: themeTokens.text
         text: root.host.tr("ЗАДАЧА", "TASK")
@@ -66,11 +70,11 @@ GlassCard {
             objectName: "goalModeBadge"
             visible: bridge.mode === "goal"
             Layout.fillWidth: true
-            Layout.preferredHeight: 24 * root.host.densityScale
+            Layout.preferredHeight: (root.compactDock ? 18 : 24) * root.host.densityScale
             spacing: 7 * root.host.densityScale
             Rectangle {
-                Layout.preferredWidth: 54 * root.host.densityScale
-                Layout.preferredHeight: 21 * root.host.densityScale
+                Layout.preferredWidth: (root.compactDock ? 50 : 54) * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 17 : 21) * root.host.densityScale
                 radius: themeTokens.radiusPill
                 color: themeTokens.mintTint
                 border.color: themeTokens.lineStrong
@@ -98,7 +102,7 @@ GlassCard {
             Button {
                 objectName: "leaveGoalModeButton"
                 Layout.preferredWidth: 24 * root.host.densityScale
-                Layout.preferredHeight: 22 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 18 : 22) * root.host.densityScale
                 text: "×"
                 Accessible.name: root.host.tr("Вернуться в чат", "Return to Chat")
                 onClicked: bridge.setMode("chat")
@@ -120,7 +124,7 @@ GlassCard {
             objectName: "agentProfileSelector"
             visible: bridge.mode !== "chat"
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 25 * root.host.densityScale : 0
+            Layout.preferredHeight: visible ? (root.compactDock ? 20 : 25) * root.host.densityScale : 0
             spacing: 7 * root.host.densityScale
             Text {
                 text: root.host.tr("ПРОФИЛЬ", "PROFILE")
@@ -133,7 +137,7 @@ GlassCard {
                 id: agentProfileCombo
                 objectName: "agentProfileCombo"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 25 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 20 : 25) * root.host.densityScale
                 model: root.host.agentProfileChoices
                 textRole: "name"
                 valueRole: "id"
@@ -212,7 +216,7 @@ GlassCard {
             Button {
                 objectName: "manageAgentProfilesButton"
                 Layout.preferredWidth: 76 * root.host.densityScale
-                Layout.preferredHeight: 25 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 20 : 25) * root.host.densityScale
                 text: root.host.tr("Профили", "Profiles")
                 enabled: !bridge.running
                 onClicked: agentProfileDialog.open()
@@ -235,7 +239,7 @@ GlassCard {
             objectName: "adaptiveWorkspaceNotice"
             visible: root.host.adaptiveWorkspaceIntent !== "general"
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 25 * root.host.densityScale : 0
+            Layout.preferredHeight: visible ? (root.compactDock ? 20 : 25) * root.host.densityScale : 0
             spacing: 7 * root.host.densityScale
             Rectangle {
                 Layout.preferredWidth: 7 * root.host.densityScale
@@ -271,7 +275,7 @@ GlassCard {
                     && (root.host.adaptiveWorkspaceIntent === "codebase"
                         || root.host.adaptiveWorkspaceIntent === "automation")
                 Layout.preferredWidth: 62 * root.host.densityScale
-                Layout.preferredHeight: 23 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 18 : 23) * root.host.densityScale
                 text: "Agent →"
                 Accessible.name: root.host.tr(
                     "Переключиться в Agent для работы с проектом",
@@ -297,7 +301,7 @@ GlassCard {
             Button {
                 objectName: "adaptiveWorkspaceAction"
                 Layout.preferredWidth: 76 * root.host.densityScale
-                Layout.preferredHeight: 23 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 18 : 23) * root.host.densityScale
                 text: root.host.appliedWorkspaceIntent === root.host.adaptiveWorkspaceIntent
                     ? root.host.tr("Вернуть", "Undo") : root.host.tr("Применить", "Apply")
                 onClicked: {
@@ -326,11 +330,11 @@ GlassCard {
             objectName: "composerProjectContext"
             visible: root.host.appliedWorkspaceIntent !== "writing"
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 26 * root.host.densityScale : 0
+            Layout.preferredHeight: visible ? (root.compactDock ? 20 : 26) * root.host.densityScale : 0
             spacing: 7 * root.host.densityScale
             Rectangle {
                 Layout.preferredWidth: 22 * root.host.densityScale
-                Layout.preferredHeight: 22 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 18 : 22) * root.host.densityScale
                 radius: themeTokens.radiusPill
                 color: themeTokens.aquaTint
                 Text {
@@ -358,7 +362,7 @@ GlassCard {
                 ToolTip.text: bridge.projectPath
                 onClicked: root.projectFolderRequested()
                 Layout.maximumWidth: 220 * root.host.densityScale
-                implicitHeight: 24 * root.host.densityScale
+                implicitHeight: (root.compactDock ? 19 : 24) * root.host.densityScale
                 background: Rectangle {
                     radius: themeTokens.radiusPill
                     color: parent.hovered ? themeTokens.mintTint : themeTokens.surface2
@@ -390,7 +394,7 @@ GlassCard {
             objectName: "composerAttachmentChips"
             visible: bridge.attachments.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 26 * root.host.densityScale : 0
+            Layout.preferredHeight: visible ? (root.compactDock ? 20 : 26) * root.host.densityScale : 0
             attachments: bridge.attachments
             language: root.host.lang
             densityScale: root.host.densityScale
@@ -403,7 +407,7 @@ GlassCard {
             Accessible.name: root.host.tr("Описание задачи", "Task description")
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 58 * root.host.densityScale
+            Layout.minimumHeight: (root.compactDock ? 40 : 58) * root.host.densityScale
             onTextChanged: {
                 const cleaned = bridge.consumeGoalCommand(text)
                 if (cleaned !== text) {
@@ -428,7 +432,7 @@ GlassCard {
             wrapMode: TextEdit.Wrap
             selectByMouse: true
             color: themeTokens.ink
-            font.pixelSize: Math.round(14 * root.host.textScale)
+            font.pixelSize: Math.round((root.compactDock ? 13 : 14) * root.host.textScale)
             background: Rectangle {
                 radius: themeTokens.radiusControl
                 color: parent.activeFocus ? themeTokens.surface2 : "transparent"
@@ -454,9 +458,9 @@ GlassCard {
                 id: modeSelector
                 objectName: "taskModeSelector"
                 objectNamePrefix: "modeButton_"
-                Layout.preferredWidth: (root.workspaceWidth < 620 ? 132 : 140)
+                Layout.preferredWidth: (root.workspaceWidth < 620 ? 142 : 156)
                     * root.host.densityScale
-                Layout.preferredHeight: 34 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 28 : 34) * root.host.densityScale
                 mode: bridge.mode
                 language: root.host.lang
                 textScale: root.host.textScale * root.host.densityScale
@@ -469,7 +473,7 @@ GlassCard {
                 visible: root.host.appliedWorkspaceIntent !== "writing"
                     || bridge.attachments.length > 0
                 Layout.preferredWidth: 44 * root.host.densityScale
-                Layout.preferredHeight: 40 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 32 : 40) * root.host.densityScale
                 enabled: !bridge.running
                 Accessible.name: root.host.tr("Прикрепить файл", "Attach a file")
                 ToolTip.visible: hovered
@@ -482,8 +486,8 @@ GlassCard {
                 contentItem: SmartIcon {
                     objectName: "attachFileIcon"
                     anchors.centerIn: parent
-                    width: 28 * root.host.densityScale
-                    height: 28 * root.host.densityScale
+                    width: (root.compactDock ? 24 : 28) * root.host.densityScale
+                    height: (root.compactDock ? 24 : 28) * root.host.densityScale
                     kind: "attach"
                     accent: themeTokens.ink3
                     ring: "transparent"
@@ -492,7 +496,7 @@ GlassCard {
             Button {
                 objectName: "subagentsButton"
                 Layout.preferredWidth: 44 * root.host.densityScale
-                Layout.preferredHeight: 40 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 32 : 40) * root.host.densityScale
                 visible: bridge.mode !== "chat"
                     && root.host.appliedWorkspaceIntent !== "writing"
                 enabled: !bridge.running
@@ -513,8 +517,8 @@ GlassCard {
                 contentItem: SmartIcon {
                     objectName: "subagentsIcon"
                     anchors.centerIn: parent
-                    width: 28 * root.host.densityScale
-                    height: 28 * root.host.densityScale
+                    width: (root.compactDock ? 24 : 28) * root.host.densityScale
+                    height: (root.compactDock ? 24 : 28) * root.host.densityScale
                     kind: "subagents"
                     accent: parent.checked ? themeTokens.primaryDeep : themeTokens.ink3
                     selected: parent.checked
@@ -559,18 +563,26 @@ GlassCard {
                 elide: Text.ElideRight
                 Layout.maximumWidth: 180 }
             Button {
-                text: bridge.running ? root.host.tr("В работе…", "Running…")
+                objectName: "composerSendButton"
+                text: bridge.mode === "goal" && !bridge.goalRuntimeReady
+                    ? (bridge.goalRuntimeRunning
+                        ? root.host.tr("Подготовка…", "Preparing…")
+                        : root.host.tr("Подготовить Goal", "Prepare Goal"))
+                    : bridge.running ? root.host.tr("В работе…", "Running…")
                     : bridge.mode === "chat"
                         ? root.host.tr("Отправить", "Send")
                         : root.host.tr("Запустить", "Run")
                 Accessible.name: bridge.running
                     ? root.host.tr("Задача выполняется", "Task is running")
-                    : root.host.tr("Отправить задачу", "Send task")
-                enabled: !bridge.running
+                    : bridge.mode === "goal" && !bridge.goalRuntimeReady
+                        ? (bridge.goalRuntimeRunning
+                            ? root.host.tr("Среда Goal подготавливается", "Goal environment is preparing")
+                            : root.host.tr("Подготовить среду Goal", "Prepare the Goal environment"))
+                        : root.host.tr("Отправить задачу", "Send task")
+                enabled: !bridge.running && !bridge.goalRuntimeRunning
                     && (composer.text.trim().length > 0 || bridge.attachments.length > 0)
-                    && (bridge.mode !== "goal" || bridge.goalRuntimeReady)
                 onClicked: root.host.sendPrompt()
-                Layout.preferredHeight: 38 * root.host.densityScale
+                Layout.preferredHeight: (root.compactDock ? 32 : 38) * root.host.densityScale
                 Layout.preferredWidth: 120 * root.host.densityScale
                 background: Rectangle { radius: themeTokens.radiusControl
                     color: parent.enabled ? themeTokens.primary : themeTokens.lineStrong

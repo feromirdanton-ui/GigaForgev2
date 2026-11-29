@@ -44,6 +44,7 @@ from .goal import (
     _safe_excerpt,
 )
 from .goal_workspace import GoalWorkspace
+from .diff_stats import complete_file_stats
 from .langgraph_runtime import (
     Command,
     graph_state_summary,
@@ -357,6 +358,10 @@ def build_goal_graph(
             run_id=run_id,
             pipeline_accepted=accepted,
             changed_files=changed,
+            diff_stats=complete_file_stats(
+                str(getattr(result, "final_diff", "") or getattr(result, "diff", "") or ""),
+                changed,
+            ),
             summary=str(getattr(result, "summary", "") or "")[:1200],
             tokens=int(getattr(result, "tokens", 0) or 0),
             calls=int(getattr(result, "calls", 0) or 0),
@@ -1103,6 +1108,8 @@ def _result_from_record(record: Mapping[str, Any]) -> GoalResult:
             run_id=str(item.get("run_id") or ""),
             pipeline_accepted=bool(item.get("pipeline_accepted")),
             changed_files=list(item.get("changed_files") or []),
+            diff_stats=[dict(row) for row in item.get("diff_stats", [])
+                        if isinstance(row, Mapping)],
             summary=str(item.get("summary") or ""),
             verification=item.get("verification"),
             tokens=int(item.get("tokens") or 0),

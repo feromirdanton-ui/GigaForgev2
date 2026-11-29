@@ -38,6 +38,128 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 QML_DIR = Path(__file__).resolve().parents[1] / "gigaforge" / "desktop" / "qml"
 
 
+def _sample_chat_events() -> list[dict]:
+    """A local Agent-run transcript for inspecting the task chat delegate."""
+    return [
+        {
+            "kind": "command",
+            "text": "Найди актуальную документацию по Qt Quick и кратко объясни модель ListView.",
+            "data": {"role": "user", "attachments": [{"name": "brief.md"}]},
+            "ts": "",
+        },
+        {
+            "kind": "tool",
+            "text": "⌕ Qt Quick ListView model delegate documentation",
+            "data": {"name": "web_search", "query": "Qt Quick ListView model delegate documentation"},
+            "ts": "",
+        },
+        {
+            "kind": "step",
+            "text": "research: succeeded",
+            "data": {"node": "research", "status": "succeeded", "summary": "Официальная документация найдена."},
+            "ts": "",
+        },
+        {
+            "kind": "tool",
+            "text": "Read 3 official pages",
+            "data": {"name": "browser", "urls": ["https://doc.qt.io/qt-6/qml-qtquick-listview.html"]},
+            "ts": "",
+        },
+        {
+            "kind": "thought",
+            "text": "Проверяю выводы по официальным источникам перед ответом.",
+            "data": {"thought": "Сверяю поведение ListView и Flickable с документацией Qt."},
+            "ts": "",
+        },
+        {
+            "kind": "tool",
+            "text": "gigaforge/ui/chat.py",
+            "data": {
+                "name": "write",
+                "path": "gigaforge/ui/chat.py",
+                "diff": "@@ -12,1 +12,2 @@\n+follow_tail = view.at_y_end",
+                "added": 1,
+                "removed": 0,
+                "detail": "Updated gigaforge/ui/chat.py",
+            },
+            "ts": "",
+        },
+        {
+            "kind": "tool",
+            "text": "python -m pytest tests/test_chat_scroll.py",
+            "data": {
+                "name": "terminal",
+                "command": "python -m pytest tests/test_chat_scroll.py",
+                "exit_code": 0,
+                "output": "1 passed in 0.08s",
+            },
+            "ts": "",
+        },
+        {
+            "kind": "say",
+            "text": "ListView отображает элементы модели через повторно используемый delegate. Для длинных списков это экономит память; positionViewAtEnd помогает перейти к последней строке, а автопрокрутку стоит отключать, когда читатель просматривает историю.",
+            "data": {
+                "completion_report": True,
+                "task_mode": "agent",
+                "status": "completed",
+                "accepted": True,
+                "verification_status": "passed",
+                "checks": [
+                    {"name": "Python syntax", "status": "passed", "elapsed_s": 0.2, "required": True},
+                    {"name": "Focused tests", "status": "passed", "elapsed_s": 3.4, "required": True},
+                    {"name": "Browser smoke", "status": "skipped", "elapsed_s": 0.0, "required": False},
+                ],
+                "destination": "project_workspace",
+                "files": [
+                    {"path": "gigaforge/ui/chat.py", "added": 1, "removed": 0,
+                     "preview": ["-follow_tail = True", "+follow_tail = view.at_y_end"]},
+                    {"path": "gigaforge/desktop/qml/FileTypeIcon.qml", "added": 42, "removed": 0,
+                     "preview": ["+import QtQuick", "+Item {"]},
+                ],
+                "sources": [
+                    {"title": "Qt Quick ListView", "url": "https://doc.qt.io/qt-6/qml-qtquick-listview.html", "snippet": "A view that displays items from a model."},
+                    {"title": "Qt Quick Flickable", "url": "https://doc.qt.io/qt-6/qml-qtquick-flickable.html", "snippet": "Scrollable content and end-position state."},
+                ],
+                "metrics": {
+                    "thinking_ms": 3840.0,
+                    "duration_scope": "model",
+                    "tokens_in": 680,
+                    "tokens_out": 142,
+                    "tokens_per_second": 37.0,
+                    "rate_scope": "model_output",
+                    "estimated": False,
+                },
+            },
+            "ts": "",
+        },
+        {"kind": "tool", "text": "run finished; refreshing snapshot", "data": {"name": "snapshot"}, "ts": ""},
+    ]
+
+
+def _sample_plain_chat_events() -> list[dict]:
+    """A normal conversation without the Agent/Goal task result card."""
+    return [
+        {
+            "kind": "command",
+            "text": "Как устроена прокрутка длинной истории в Qt Quick?",
+            "data": {"role": "user"},
+            "ts": "",
+        },
+        {
+            "kind": "say",
+            "text": "ListView виртуализирует строки и переиспользует delegate. Для чата автопрокрутку стоит связывать с положением пользователя: если он читает историю, новые сообщения не должны отбрасывать его вниз.",
+            "data": {
+                "sources": [{
+                    "title": "Qt Quick ListView",
+                    "url": "https://doc.qt.io/qt-6/qml-qtquick-listview.html",
+                }],
+                "searched": True,
+            },
+            "ts": "",
+        },
+    ]
+
+
 def _luminance(rgb: tuple[int, int, int]) -> float:
     channels = [c / 255.0 for c in rgb]
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
@@ -64,15 +186,51 @@ def _field_colour(root) -> tuple[int, int, int] | None:
     return None
 
 
-def render(theme: str, width: int, height: int, out: Path) -> dict:
+def render(
+    theme: str,
+    width: int,
+    height: int,
+    out: Path,
+    view: str | None = None,
+    sample_chat: bool = False,
+    sample_goal: bool = False,
+    sample_plain_chat: bool = False,
+    floating_chat: bool = False,
+    scroll_top: bool = False,
+    expand_actions: bool = False,
+    expand_action_details: bool = False,
+    exercise_scroll: bool = False,
+    context_tab: str | None = None,
+    sample_context_history: bool = False,
+    sample_context_memory: bool = False,
+    exercise_artifact_open: bool = False,
+    open_editor_file: str | None = None,
+    exercise_editor_find: bool = False,
+    assert_task_result_card_scope: bool = False,
+    expand_task_checks: bool = False,
+    exercise_task_artifact_open: bool = False,
+    exercise_context_artifact_open: bool = False,
+    sample_subagents: bool = False,
+    assert_overview_team_scope: bool = False,
+    exercise_composer_modes: bool = False,
+    exercise_agent_network: bool = False,
+    capture_screenshot: bool = True,
+) -> dict:
     """Load Main.qml with the real offline bridge, grab a frame, summarise it."""
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    qpa_platform = os.environ.setdefault("QT_QPA_PLATFORM", "offscreen").lower()
+    if qpa_platform.startswith("windows"):
+        # The native Windows audit should exercise the same RHI shader path as
+        # the desktop app; reserve software rendering for deterministic offscreen renders.
+        os.environ.setdefault("QSG_RHI_BACKEND", "d3d11")
+    else:
+        os.environ.setdefault("QT_QUICK_BACKEND", "software")
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
-    from PySide6.QtCore import QSettings, QUrl
+    from PySide6.QtCore import QMetaObject, QObject, QSettings, QUrl, Qt
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
 
     from gigaforge.desktop.qt_app import _load_windows_fonts, _make_bridge_types, _qt_bindings
     from gigaforge.desktop.app import _fallback_context
@@ -80,7 +238,9 @@ def render(theme: str, width: int, height: int, out: Path) -> dict:
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
     app.setApplicationName("GigaForge")
     app.setOrganizationName("GigaForge")
-    settings_dir = Path(tempfile.gettempdir()) / "gigaforge-qml-render-settings"
+    # Theme audits may run in parallel; sharing one QSettings file lets the
+    # last process overwrite appearanceTheme while another scene is loading.
+    settings_dir = Path(tempfile.gettempdir()) / f"gigaforge-qml-render-settings-{os.getpid()}"
     settings_dir.mkdir(parents=True, exist_ok=True)
     QSettings.setDefaultFormat(QSettings.Format.IniFormat)
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(settings_dir))
@@ -89,11 +249,91 @@ def render(theme: str, width: int, height: int, out: Path) -> dict:
 
     # The offline bridge is the product's own: scenario events, no model calls.
     ctx = _fallback_context()
+    if sample_context_memory:
+        from hashlib import sha256
+
+        from gigaforge.core.memory import EpisodicMemory, TaskOutcome
+
+        memory = EpisodicMemory(db_path=":memory:")
+        sample_task = "Улучшить интерфейс живого контекста и поиск по сохранённой памяти"
+        memory.record(TaskOutcome(
+            task=sample_task,
+            task_hash=sha256(sample_task.encode("utf-8")).hexdigest(),
+            success=True,
+            tokens=2840,
+            fixloop_iters=1,
+            target_file="gigaforge/desktop/qml/ContextPanel.qml",
+        ))
+        ctx.runtime.memory = memory
     Bridge = _make_bridge_types(qt)
-    bridge = Bridge(ctx, startup_message="Offline preview", view=None, offline=True)
+    bridge = Bridge(ctx, startup_message="Offline preview", view=view, offline=True)
     bridge.setAppearanceTheme(theme)
+    if sample_context_history:
+        bridge._goal_history = [
+            {
+                "goal_id": "goal-preview-attention",
+                "goal": "Улучшить рабочее пространство и проверить изменения",
+                "status": "needs_attention",
+                "resumable": True,
+                "cycle_count": 3,
+                "last_summary": "Проверка интерфейса прошла; остался ручной просмотр результата.",
+            },
+            {
+                "goal_id": "goal-preview-completed",
+                "goal": "Подготовить основу нового интерфейса",
+                "status": "completed",
+                "resumable": False,
+                "cycle_count": 2,
+                "last_summary": "Изменения сохранены и проверка завершилась успешно.",
+            },
+        ]
+    if sample_chat or sample_goal:
+        bridge.setMode("goal" if sample_goal else "agent")
+        bridge._events = _sample_chat_events()
+        if sample_goal:
+            for event in bridge._events:
+                data = event.get("data", {})
+                if data.get("completion_report") is True:
+                    data["task_mode"] = "goal"
+        if sample_subagents:
+            report_index = next((
+                index for index, event in enumerate(bridge._events)
+                if (event.get("data") or {}).get("completion_report") is True
+            ), len(bridge._events))
+            bridge._events[report_index:report_index] = [
+                {
+                    "kind": "step",
+                    "text": "researcher: started",
+                    "data": {"event": "subagent.start", "name": "Researcher", "status": "running"},
+                    "ts": "",
+                },
+                {
+                    "kind": "step",
+                    "text": "researcher: completed",
+                    "data": {"event": "subagent.finish", "name": "Researcher", "status": "succeeded", "ok": True},
+                    "ts": "",
+                },
+            ]
+            bridge._agent_activity["Researcher"] = {
+                "status": "Завершил", "color": "#679ec8",
+            }
+        bridge.eventsChanged.emit()
+    elif sample_plain_chat:
+        bridge.setMode("chat")
+        bridge._events = _sample_plain_chat_events()
+        if assert_task_result_card_scope:
+            bridge._events.append({
+                "kind": "say",
+                "text": "Legacy report without a task mode must remain a plain chat response.",
+                "data": {"completion_report": True, "verification_status": "passed"},
+                "ts": "",
+            })
+        bridge.eventsChanged.emit()
 
     engine = QQmlApplicationEngine()
+    engine.warnings.connect(
+        lambda warnings: [print(str(warning), file=sys.stderr) for warning in warnings]
+    )
     engine.rootContext().setContextProperty("bridge", bridge)
     engine.load(QUrl.fromLocalFile(str(QML_DIR / "Main.qml")))
     if not engine.rootObjects():
@@ -103,22 +343,553 @@ def render(theme: str, width: int, height: int, out: Path) -> dict:
     window.setWidth(width)
     window.setHeight(height)
     window.show()
-    for _ in range(6):
+    if context_tab:
+        context_pane = window.findChild(QQuickItem, "contextPane")
+        tab_index = {"task": 0, "project": 1, "memory": 2, "history": 3}[context_tab]
+        if context_pane is None or not context_pane.setProperty("selectedTab", tab_index):
+            raise SystemExit("could not select the requested live-context tab")
+        if context_tab == "memory":
+            query = "Улучшить интерфейс живого контекста"
+            if sample_context_memory:
+                context_pane.setProperty("memoryQuery", query)
+            bridge.searchMemory(query if sample_context_memory else "")
+    if floating_chat:
+        window.setProperty("chatWindowOpen", True)
+    QTest.qWait(250)
+    for _ in range(4):
         app.processEvents()
+    # Materialize one scene-graph frame before sampling ShaderEffect.status;
+    # native windows can leave lazily initialized effects Uncompiled until RHI paints.
+    window.grabWindow()
+    QTest.qWait(120)
+    app.processEvents()
+    window.grabWindow()
+    QTest.qWait(120)
+    app.processEvents()
+    if exercise_agent_network:
+        if view != "forge" or not (sample_chat or sample_goal):
+            raise SystemExit("agent network exercise requires --view forge and --sample-chat or --sample-goal")
+        panel = window.findChild(QQuickItem, "forgeAgentNetwork")
+        if panel is None or not panel.isVisible():
+            panel_state = None if panel is None else {
+                "visible": bool(panel.property("visible")),
+                "isVisible": bool(panel.isVisible()),
+                "size": [float(panel.width()), float(panel.height())],
+                "parent": panel.parentItem().objectName() if panel.parentItem() else "",
+            }
+            raise SystemExit(
+                "agent network panel is not visible in the Agent/Goal workspace: "
+                f"mode={bridge.mode} page={window.property('activePage')} panel={panel_state}"
+            )
+        for key in ("flow", "tasks", "graph"):
+            button = window.findChild(QObject, f"agentNetworkTab_{key}")
+            content = window.findChild(QQuickItem, f"agentNetwork{key.title()}")
+            invoked = button is not None and bool(QMetaObject.invokeMethod(
+                button, "click", Qt.ConnectionType.DirectConnection
+            ))
+            QTest.qWait(50)
+            app.processEvents()
+            if (
+                not invoked
+                or str(panel.property("activeView")) != key
+                or content is None
+                or not content.isVisible()
+            ):
+                state = None if content is None else {
+                    "name": content.objectName(),
+                    "visible": bool(content.property("visible")),
+                    "isVisible": bool(content.isVisible()),
+                    "size": [float(content.width()), float(content.height())],
+                }
+                raise SystemExit(
+                    f"agent network {key} tab did not reveal its live panel: "
+                    f"buttonFound={button is not None} clicked={invoked} "
+                    f"active={panel.property('activeView')} content={state}"
+                )
+        print("agent-network graph=ok flow=ok tasks=ok passed")
+    living_field = window.findChild(QQuickItem, "livingField")
+    field_renderer = str(living_field.property("rendererName") or "unknown") if living_field else "missing"
+    field_scale = float(living_field.property("renderScale") or 0) if living_field else 0
+    field_pixels = int(living_field.property("estimatedPixels") or 0) if living_field else 0
+    visible_core_renderers = []
+    visible_core_diagnostics = []
+    for name in ("overviewLivingCore", "conversationLivingCore"):
+        core = window.findChild(QQuickItem, name)
+        if not core or not core.isVisible():
+            continue
+        renderer = str(core.property("rendererName") or "unknown")
+        visible_core_renderers.append(renderer)
+        visible_core_diagnostics.append({
+            "name": name,
+            "renderer": renderer,
+            "hardware": bool(core.property("hardwareRendering")),
+            "api": int(core.property("graphicsApiCode") or 0),
+            "shader_status": int(core.property("shaderStatusCode") or 0),
+            "shader_visible": bool(core.property("coreShaderVisible")),
+            "shader_size": [
+                float(core.property("coreShaderWidth") or 0),
+                float(core.property("coreShaderHeight") or 0),
+            ],
+            "shader_url": str(core.property("coreShaderUrl") or ""),
+        })
+    if sample_chat or sample_goal or sample_plain_chat:
+        organism_state = str(window.property("organismState") or "")
+        if organism_state != "completed":
+            raise SystemExit(
+                f"organism state did not follow the final sample response: {organism_state!r}"
+            )
+        if view == "forge":
+            visual_items = []
+            pending_items = [window.contentItem()]
+            while pending_items:
+                item = pending_items.pop()
+                if item is None:
+                    continue
+                visual_items.append(item)
+                pending_items.extend(item.childItems())
+            status_row = next((item for item in visual_items
+                               if item.objectName() in {
+                                   "conversationOrganismStatus", "overviewTeamStatus"
+                               } and item.isVisible()), None)
+            visible_core = next((item for item in visual_items
+                                 if item.objectName() in {
+                                     "conversationLivingCore", "overviewLivingCore"
+                                 } and item.isVisible()), None)
+            if status_row is None or visible_core is None:
+                raise SystemExit("Forge does not expose the live organism state beside its core")
+        print(f"organism-state={organism_state} status-visible={view == 'forge'} passed")
+    if assert_task_result_card_scope:
+        if not (sample_chat or sample_goal or sample_plain_chat):
+            raise SystemExit("task-card scope preview requires a sample chat, agent run or Goal run")
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        cards = [item for item in visual_items if item.objectName() == "taskResultCard"]
+        visible_cards = [card for card in cards if card.isVisible()]
+        artifact_cards = [
+            item for item in visual_items if item.objectName() == "contextTaskArtifactsCard"
+        ]
+        visible_artifact_cards = [card for card in artifact_cards if card.isVisible()]
+        agent_cards = [
+            item for item in visual_items if item.objectName() == "contextActiveAgentsCard"
+        ]
+        visible_agent_cards = [card for card in agent_cards if card.isVisible()]
+        expected_visible = bool(sample_chat or sample_goal)
+        expected_agents_visible = bool(sample_subagents)
+        if (
+            bool(visible_cards) != expected_visible
+            or bool(visible_artifact_cards) != expected_visible
+            or bool(visible_agent_cards) != expected_agents_visible
+        ):
+            raise SystemExit(
+                "task-result card scope mismatch: "
+                f"mode={bridge.mode} reports={len(visible_cards)} "
+                f"artifacts={len(visible_artifact_cards)} "
+                f"agents={len(visible_agent_cards)}"
+            )
+        print(
+            f"task-card-scope mode={bridge.mode} "
+            f"reports={len(visible_cards)} artifacts={len(visible_artifact_cards)} "
+            f"agents={len(visible_agent_cards)} passed"
+        )
+    if expand_task_checks:
+        if not (sample_chat or sample_goal) or view != "forge":
+            raise SystemExit("expanding task checks requires --view forge and --sample-chat or --sample-goal")
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        toggle = next((item for item in visual_items
+                       if item.objectName() == "taskReportChecksToggle"
+                       and item.isVisible() and item.isEnabled()), None)
+        if toggle is None:
+            raise SystemExit("task verification check summary is not available")
+        invoked = QMetaObject.invokeMethod(toggle, "click", Qt.ConnectionType.DirectConnection)
+        QTest.qWait(100)
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        details = next((item for item in visual_items
+                        if item.objectName() == "taskResultChecksDetails" and item.isVisible()), None)
+        if not invoked or details is None:
+            raise SystemExit("task verification details did not expand")
+        report_event = next((event for event in reversed(bridge.events)
+                             if (event.get("data") or {}).get("completion_report") is True), {})
+        check_count = len((report_event.get("data") or {}).get("checks", []))
+        print(f"task-checks expanded=True rows={check_count}")
+    if exercise_task_artifact_open:
+        if not (sample_chat or sample_goal) or view != "forge":
+            raise SystemExit("opening a task artifact requires --view forge and --sample-chat or --sample-goal")
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        artifact_button = next((item for item in visual_items
+                                if item.objectName().startswith("taskResultOpenFile_")
+                                and item.isVisible() and item.isEnabled()), None)
+        if artifact_button is None:
+            raise SystemExit("task result file action is not available")
+        expected_path = str(artifact_button.property("artifactPath") or "").replace("\\", "/")
+        invoked = QMetaObject.invokeMethod(
+            artifact_button, "click", Qt.ConnectionType.DirectConnection
+        )
+        QTest.qWait(150)
+        if (not invoked or not expected_path or bridge.openPath != expected_path
+                or window.property("activePage") != "files"):
+            raise SystemExit(
+                "task artifact did not open in the project editor: "
+                f"path={bridge.openPath!r} expected={expected_path!r} "
+                f"page={window.property('activePage')!r}"
+            )
+        print(
+            f"task-artifact-open path={bridge.openPath} page=files passed "
+            f"theme={bridge.appearanceTheme} light={bridge.isLightTheme}"
+        )
+    if assert_overview_team_scope:
+        if view != "overview" or not (sample_chat or sample_goal or sample_plain_chat):
+            raise SystemExit("overview team scope requires --view overview and a sample conversation")
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        team_nodes = [
+            item for item in visual_items
+            if item.objectName().startswith("overviewTaskAgent_") and item.isVisible()
+        ]
+        expected_count = min(sum(
+            1 for agent in bridge.agents
+            if agent.get("group") == "subagent" or agent.get("stage") == "runtime"
+        ), 4) if bridge.mode != "chat" else 0
+        if len(team_nodes) != expected_count:
+            raise SystemExit(
+                "overview team scope mismatch: "
+                f"mode={bridge.mode} expected={expected_count} nodes={len(team_nodes)}"
+            )
+        navigation = "hidden"
+        if team_nodes:
+            original_page = str(window.property("activePage"))
+            invoked = QMetaObject.invokeMethod(
+                team_nodes[0], "click", Qt.ConnectionType.DirectConnection
+            )
+            QTest.qWait(80)
+            if not invoked or window.property("activePage") != "agents":
+                raise SystemExit("overview team node did not open the Agents workspace")
+            window.setProperty("activePage", original_page)
+            QTest.qWait(80)
+            navigation = "agents"
+        print(
+            f"overview-team-scope mode={bridge.mode} "
+            f"participants={expected_count} nodes={len(team_nodes)} "
+            f"click={navigation} passed"
+        )
+    if exercise_composer_modes:
+        if view != "overview":
+            raise SystemExit("composer mode exercise requires --view overview")
+        composer_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            composer_items.append(item)
+            pending_items.extend(item.childItems())
+        named_items = {item.objectName(): item for item in composer_items if item.objectName()}
+        mode_buttons = {
+            key: named_items.get(f"modeButton_{key}")
+            for key in ("chat", "agent", "goal")
+        }
+        composer = named_items.get("taskComposer")
+        send_button = named_items.get("composerSendButton")
+        if any(button is None for button in mode_buttons.values()) or composer is None or send_button is None:
+            missing = [key for key, item in {
+                **mode_buttons, "taskComposer": composer, "composerSendButton": send_button,
+            }.items() if item is None]
+            raise SystemExit("composer mode controls were not created: " + ", ".join(missing))
+        original_mode = str(bridge.mode)
+        for key, button in mode_buttons.items():
+            invoked = QMetaObject.invokeMethod(
+                button, "click", Qt.ConnectionType.DirectConnection
+            )
+            QTest.qWait(40)
+            if not invoked or str(bridge.mode) != key:
+                raise SystemExit(f"composer did not switch to {key} mode")
+
+        bridge._goal_runtime_ready = False
+        bridge._goal_runtime_running = False
+        bridge.stateChanged.emit()
+        composer.setProperty("text", "Подготовить проверяемую цель")
+        QTest.qWait(50)
+        if (
+            send_button.property("text") != "Подготовить Goal"
+            or not send_button.isEnabled()
+        ):
+            raise SystemExit("unavailable Goal runtime did not offer an enabled prepare action")
+        invoked = QMetaObject.invokeMethod(
+            send_button, "click", Qt.ConnectionType.DirectConnection
+        )
+        QTest.qWait(50)
+        if (
+            not invoked
+            or not bridge.goalRuntimeReady
+            or str(composer.property("text")) != "Подготовить проверяемую цель"
+        ):
+            raise SystemExit("Goal prepare action did not prepare the runtime and preserve the prompt")
+        bridge.setMode(original_mode)
+        composer.setProperty("text", "")
+        QTest.qWait(50)
+        print("composer-modes chat=ok agent=ok goal=ok goal-prepare=ok passed")
+    if exercise_context_artifact_open:
+        if not (sample_chat or sample_goal) or view not in (None, "overview"):
+            raise SystemExit("context-artifact preview requires --sample-chat or --sample-goal on overview")
+        visual_items = []
+        pending_items = [window.contentItem()]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        artifact_button = next((
+            item for item in visual_items
+            if item.objectName() == "contextArtifactButton_0" and item.isVisible()
+        ), None)
+        if artifact_button is None:
+            raise SystemExit("the task context contains no openable artifact")
+        invoked = QMetaObject.invokeMethod(
+            artifact_button, "click", Qt.ConnectionType.DirectConnection
+        )
+        QTest.qWait(100)
+        if not invoked or bridge.openPath != "gigaforge/ui/chat.py" or window.property("activePage") != "files":
+            raise SystemExit("opening a context artifact did not select the file editor")
+        print(f"context-artifact-open path={bridge.openPath} page=files invoked={invoked}")
+    if open_editor_file:
+        if view != "files":
+            raise SystemExit("editor-file preview requires --view files")
+        bridge.requestOpenFile(open_editor_file, "")
+        QTest.qWait(200)
+        if bridge.openPath != open_editor_file.replace("\\", "/"):
+            raise SystemExit(f"could not open editor preview file: {open_editor_file}")
+        print(f"editor-open path={bridge.openPath} page=files")
+    if exercise_editor_find:
+        if not open_editor_file:
+            raise SystemExit("editor-find preview requires --open-editor-file")
+        find_button = window.findChild(QObject, "editorFindButton")
+        find_field = window.findChild(QObject, "editorFindInput")
+        editor = window.findChild(QObject, "projectEditor")
+        next_button = window.findChild(QObject, "editorFindNextButton")
+        previous_button = window.findChild(QObject, "editorFindPreviousButton")
+        close_button = window.findChild(QObject, "editorFindCloseButton")
+        if any(item is None for item in (
+            find_button, find_field, editor, next_button, previous_button, close_button
+        )):
+            raise SystemExit("editor search controls were not created")
+        QMetaObject.invokeMethod(find_button, "click", Qt.ConnectionType.DirectConnection)
+        QTest.qWait(40)
+        find_field.setProperty("text", "property")
+        QTest.qWait(40)
+        first = int(editor.property("selectionStart"))
+        if editor.property("selectedText") != "property":
+            raise SystemExit("editor search did not select the first match")
+        QMetaObject.invokeMethod(next_button, "click", Qt.ConnectionType.DirectConnection)
+        QTest.qWait(30)
+        second = int(editor.property("selectionStart"))
+        if second <= first:
+            raise SystemExit("editor search did not advance to the next match")
+        QMetaObject.invokeMethod(previous_button, "click", Qt.ConnectionType.DirectConnection)
+        QTest.qWait(30)
+        if int(editor.property("selectionStart")) != first:
+            raise SystemExit("editor search did not return to the previous match")
+        QMetaObject.invokeMethod(close_button, "click", Qt.ConnectionType.DirectConnection)
+        QTest.qWait(30)
+        if find_field.isVisible():
+            raise SystemExit("editor search did not close")
+        QTest.keyClick(window, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+        QTest.qWait(30)
+        if not find_field.isVisible():
+            raise SystemExit("Ctrl+F did not open editor search")
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        QTest.qWait(30)
+        if find_field.isVisible():
+            raise SystemExit("Escape did not close editor search")
+        print("editor-find query=property next_previous=passed ctrl_f_escape=passed")
+    if exercise_artifact_open:
+        if not sample_chat or view not in (None, "overview"):
+            raise SystemExit("artifact-open preview requires --view overview --sample-chat")
+        overview = window.findChild(QObject, "overviewPage")
+        artifact = (
+            overview.property("firstTaskArtifactButton")
+            if overview is not None
+            else None
+        )
+        expected_path = "gigaforge/ui/chat.py"
+        if artifact is None or not artifact.isVisible() or not artifact.isEnabled():
+            matches = [
+                item.objectName() for item in window.findChildren(QQuickItem)
+                if "artifact" in item.objectName().lower()
+                or "report" in item.objectName().lower()
+            ]
+            print(
+                "artifact-open-unavailable "
+                f"overview={overview is not None} "
+                f"found={artifact is not None} "
+                f"visible={artifact.isVisible() if artifact is not None else False} "
+                f"enabled={artifact.isEnabled() if artifact is not None else False} "
+                f"mode={bridge.mode} page={window.property('activePage')} "
+                f"reportFiles={len(bridge.events[-2].get('data', {}).get('files', [])) if len(bridge.events) > 1 else 0} "
+                f"namedItems={matches}"
+            )
+            raise SystemExit("the first accepted task artifact is not available to open")
+        invoked = QMetaObject.invokeMethod(
+            artifact, "click", Qt.ConnectionType.DirectConnection
+        )
+        QTest.qWait(100)
+        active_page = window.property("activePage")
+        if not invoked or bridge.openPath != expected_path or active_page != "files":
+            raise SystemExit(
+                "opening a task artifact did not select its file and open the project editor"
+            )
+        print(f"artifact-open path={bridge.openPath} page={active_page} invoked={invoked}")
+    if context_tab:
+        for name in ("contextTaskTitleText", "contextTaskPromptText", "contextTaskStatusText"):
+            item = window.findChild(QQuickItem, name)
+            if item is not None:
+                print(
+                    f"context-item name={name} visible={item.isVisible()} "
+                    f"text={item.property('text')!r} "
+                    f"geometry=({item.x():.1f},{item.y():.1f},{item.width():.1f},{item.height():.1f})"
+                )
+    # Artifact-open checks navigate to the editor. Bring the chat page back
+    # before exercising its own scroll affordance in a combined audit run.
+    if exercise_scroll and window.property("activePage") != "forge":
+        window.setProperty("activePage", "forge")
+        QTest.qWait(100)
+    transcript = window.findChild(QQuickItem, "chatTranscript")
+    if transcript is not None and (
+        scroll_top or expand_actions or expand_action_details or exercise_scroll
+    ):
+        transcript.setProperty("followTail", False)
+        QMetaObject.invokeMethod(
+            transcript, "positionViewAtBeginning", Qt.ConnectionType.DirectConnection
+        )
+        QTest.qWait(60)
+    if expand_actions or expand_action_details:
+        window.setProperty("expandedToolGroups", {"1": True})
+        # Let the delegate-height animation finish before capturing a frame;
+        # sampling mid-transition makes the later response appear to overlap.
+        QTest.qWait(220)
+    if expand_action_details:
+        window.setProperty("expandedActionDetails", {
+            "1:0": True,
+            "3:0": True,
+            "4:0": True,
+            "5:0": True,
+            "6:0": True,
+            "7:file:0": True,
+        })
+        QTest.qWait(220)
+    if (sample_chat or sample_plain_chat) and transcript is not None and (
+        scroll_top or expand_actions or expand_action_details or exercise_scroll
+    ):
+        rows_value = window.property("chatTranscriptEvents")
+        rows = rows_value.toVariant() if hasattr(rows_value, "toVariant") else rows_value
+        print(
+            "chat-preview "
+            f"events={len(bridge.events)} "
+            f"rows={len(rows or [])} "
+            f"delegates={transcript.property('count')} "
+            f"contentY={transcript.property('contentY'):.1f} "
+            f"atYBeginning={transcript.property('atYBeginning')} "
+            f"contentHeight={transcript.property('contentHeight'):.1f} "
+            f"viewport={transcript.property('height'):.1f}"
+        )
+    if exercise_scroll:
+        scroll_button = window.findChild(QObject, "scrollToLatestButton")
+        button_visible = bool(scroll_button.property("visible")) if scroll_button is not None else False
+        at_end_before = bool(transcript.property("atYEnd")) if transcript is not None else True
+        content_height = float(transcript.property("contentHeight")) if transcript is not None else 0.0
+        viewport_height = float(transcript.property("height")) if transcript is not None else 0.0
+        overflows = content_height > viewport_height + 1.0
+        print(
+            "scroll-preview "
+            f"buttonFound={scroll_button is not None} buttonVisible={button_visible} "
+            f"atYEnd={at_end_before} "
+            f"contentY={transcript.property('contentY') if transcript is not None else 'n/a'} "
+            f"contentHeight={content_height:.1f} viewport={viewport_height:.1f} "
+            f"overflows={overflows}"
+        )
+        if transcript is None or scroll_button is None:
+            raise SystemExit("chat transcript or scroll-to-latest button was not found")
+        if not overflows:
+            if button_visible:
+                raise SystemExit("scroll-to-latest button is visible although the transcript fits")
+            print("scroll-button hidden because the transcript fits the viewport passed")
+        else:
+            if at_end_before or not button_visible:
+                raise SystemExit("scroll-to-latest button is not visible when the transcript is away from its end")
+            invoked = QMetaObject.invokeMethod(scroll_button, "click", Qt.ConnectionType.DirectConnection)
+            QTest.qWait(320)
+            at_end = bool(transcript.property("atYEnd"))
+            print(
+                "scroll-button "
+                f"invoked={invoked} atYEnd={at_end} visibleAfter={scroll_button.property('visible')} "
+                f"contentY={transcript.property('contentY'):.1f} "
+                f"originY={transcript.property('originY'):.1f} "
+                f"contentHeight={transcript.property('contentHeight'):.1f} "
+                f"viewport={transcript.property('height'):.1f}"
+            )
+            if not invoked or not at_end:
+                raise SystemExit("scroll-to-latest button did not return the transcript to the end")
 
     # Verify the theme actually took effect.  Without this the script happily
     # reports three identical frames as three themes -- which it did.
-    expected = {"pearl": (231, 239, 243), "graphite": (17, 23, 28), "verdant": (8, 32, 29)}[theme]
+    expected = {"pearl": (231, 239, 243), "graphite": (7, 11, 18), "verdant": (8, 32, 29)}[theme]
     painted = _field_colour(window)
     if painted is not None and max(abs(a - b) for a, b in zip(painted, expected)) > 12:
         raise SystemExit(
             f"theme {theme!r} did not apply: field is {painted}, expected ~{expected}"
         )
 
+    if not capture_screenshot:
+        return {
+            "size": [width, height],
+            "field_renderer": field_renderer,
+            "field_scale": round(field_scale, 3),
+            "field_estimated_pixels": field_pixels,
+            "core_renderers": visible_core_renderers,
+            "core_diagnostics": visible_core_diagnostics,
+            "field": painted,
+            "distinct_colours": 0,
+            "structural": 0,
+            "lowest_structural": None,
+            "lowest_structural_colour": None,
+            "structural_colours": [],
+        }
+
+    # Capture only this QML window. A screen-level fallback can silently return
+    # another foreground app when the native window ID is unavailable.
     image = window.grabWindow() if hasattr(window, "grabWindow") else None
-    if image is None:
-        screen = window.screen()
-        image = screen.grabWindow(0) if screen else None
     if image is None or image.isNull():
         raise SystemExit("could not grab a frame from the QML window")
 
@@ -126,10 +897,20 @@ def render(theme: str, width: int, height: int, out: Path) -> dict:
     if hasattr(image, "toImage"):
         image = image.toImage()
     image.save(str(out))
-    return summarise(image)
+    return summarise(
+        image, field_renderer, field_scale, field_pixels,
+        visible_core_renderers, visible_core_diagnostics
+    )
 
 
-def summarise(image) -> dict:
+def summarise(
+    image,
+    field_renderer: str = "unknown",
+    field_scale: float = 0,
+    field_pixels: int = 0,
+    core_renderers: list[str] | None = None,
+    core_diagnostics: list[dict] | None = None,
+) -> dict:
     """Report what the frame can actually answer, and nothing it cannot.
 
     **A screenshot cannot measure text contrast.**  There is no way to tell a
@@ -175,6 +956,11 @@ def summarise(image) -> dict:
 
     return {
         "size": [width, height],
+        "field_renderer": field_renderer,
+        "field_scale": round(field_scale, 3),
+        "field_estimated_pixels": field_pixels,
+        "core_renderers": core_renderers or [],
+        "core_diagnostics": core_diagnostics or [],
         "distinct_colours": len(counts),
         "field": background,
         "structural": len(structural),
@@ -194,11 +980,175 @@ def main() -> int:
     parser.add_argument("--theme", default="pearl", choices=["pearl", "graphite", "verdant"])
     parser.add_argument("--width", type=int, default=1440)
     parser.add_argument("--height", type=int, default=900)
+    parser.add_argument(
+        "--view",
+        default=None,
+        choices=["overview", "forge", "agents", "monitoring", "settings", "files", "explore", "orchestrate"],
+        help="Open a specific QML page in the offline preview.",
+    )
+    parser.add_argument(
+        "--sample-chat",
+        action="store_true",
+        help="Render a local Agent task with user, actions, sources and final result card.",
+    )
+    parser.add_argument(
+        "--sample-goal",
+        action="store_true",
+        help="Render a local Goal run with the same task report and action sequence.",
+    )
+    parser.add_argument(
+        "--sample-plain-chat",
+        action="store_true",
+        help="Render a normal conversation without the task result card.",
+    )
+    parser.add_argument(
+        "--no-screenshot",
+        action="store_true",
+        help="Inspect runtime renderer and task state without capturing a screen.",
+    )
+    parser.add_argument(
+        "--floating-chat",
+        action="store_true",
+        help="Open the movable workspace-chat panel in the offline preview.",
+    )
+    parser.add_argument(
+        "--scroll-top",
+        action="store_true",
+        help="Keep the transcript at its first message for inspection.",
+    )
+    parser.add_argument(
+        "--expand-actions",
+        action="store_true",
+        help="Open the sample agent-action group for visual inspection.",
+    )
+    parser.add_argument(
+        "--expand-action-details",
+        action="store_true",
+        help="Open sample thought, write and terminal details for inspection.",
+    )
+    parser.add_argument(
+        "--exercise-scroll",
+        action="store_true",
+        help="Click the scroll-to-latest control and assert that it reaches the end.",
+    )
+    parser.add_argument(
+        "--context-tab",
+        choices=["task", "project", "memory", "history"],
+        help="Select a live-context tab in the offline preview.",
+    )
+    parser.add_argument(
+        "--sample-context-history",
+        action="store_true",
+        help="Render representative saved-goal cards in the offline preview.",
+    )
+    parser.add_argument(
+        "--sample-context-memory",
+        action="store_true",
+        help="Render one temporary SQLite memory result in the offline preview.",
+    )
+    parser.add_argument(
+        "--exercise-artifact-open",
+        action="store_true",
+        help="Open the first accepted task artifact in the offline project editor.",
+    )
+    parser.add_argument(
+        "--open-editor-file",
+        help="Open a workspace-relative text file in the offline editor preview (requires --view files).",
+    )
+    parser.add_argument(
+        "--exercise-editor-find",
+        action="store_true",
+        help="Exercise the editor find, next and previous controls (requires --open-editor-file).",
+    )
+    parser.add_argument(
+        "--assert-task-result-card-scope",
+        action="store_true",
+        help="Verify result cards appear only for Agent/Goal reports, including a legacy chat report.",
+    )
+    parser.add_argument(
+        "--expand-task-checks",
+        action="store_true",
+        help="Open actual verifier results on a sample Agent/Goal card (requires --view forge).",
+    )
+    parser.add_argument(
+        "--exercise-task-artifact-open",
+        action="store_true",
+        help="Open a file from the task result card in the project editor (requires --view forge).",
+    )
+    parser.add_argument(
+        "--exercise-context-artifact-open",
+        action="store_true",
+        help="Open the first task artifact from the live context pane (requires a sample task on overview).",
+    )
+    parser.add_argument(
+        "--sample-subagents",
+        action="store_true",
+        help="Include completed subagent events in the offline Agent/Goal preview.",
+    )
+    parser.add_argument(
+        "--assert-overview-team-scope",
+        action="store_true",
+        help="Verify overview team nodes match actual runtime participants and stay hidden in Chat.",
+    )
+    parser.add_argument(
+        "--exercise-composer-modes",
+        action="store_true",
+        help="Switch Chat/Agent/Goal and exercise the disabled-runtime Goal preparation action offline.",
+    )
+    parser.add_argument(
+        "--exercise-agent-network",
+        action="store_true",
+        help="Click Graph/Flow/Tasks in the Agent workspace and verify each live panel is revealed.",
+    )
     parser.add_argument("--out", default="/tmp/qml.png")
     args = parser.parse_args()
 
-    result = render(args.theme, args.width, args.height, Path(args.out))
+    result = render(
+        args.theme,
+        args.width,
+        args.height,
+        Path(args.out),
+        view=args.view,
+        sample_chat=args.sample_chat,
+        sample_goal=args.sample_goal,
+        sample_plain_chat=args.sample_plain_chat,
+        floating_chat=args.floating_chat,
+        scroll_top=args.scroll_top,
+        expand_actions=args.expand_actions,
+        expand_action_details=args.expand_action_details,
+        exercise_scroll=args.exercise_scroll,
+        context_tab=args.context_tab,
+        sample_context_history=args.sample_context_history,
+        sample_context_memory=args.sample_context_memory,
+        exercise_artifact_open=args.exercise_artifact_open,
+        open_editor_file=args.open_editor_file,
+        exercise_editor_find=args.exercise_editor_find,
+        assert_task_result_card_scope=args.assert_task_result_card_scope,
+        expand_task_checks=args.expand_task_checks,
+        exercise_task_artifact_open=args.exercise_task_artifact_open,
+        exercise_context_artifact_open=args.exercise_context_artifact_open,
+        sample_subagents=args.sample_subagents,
+        assert_overview_team_scope=args.assert_overview_team_scope,
+        exercise_composer_modes=args.exercise_composer_modes,
+        exercise_agent_network=args.exercise_agent_network,
+        capture_screenshot=not args.no_screenshot,
+    )
+    if args.no_screenshot:
+        print(f"runtime-only theme={args.theme} size={result['size']} field={result['field']}")
+        print(
+            f"field_renderer={result['field_renderer']} scale={result['field_scale']} "
+            f"estimated_pixels={result['field_estimated_pixels']}"
+        )
+        print(f"living_core_renderers={result['core_renderers']}")
+        print(f"living_core_diagnostics={result['core_diagnostics']}")
+        return 0
     print(f"theme={args.theme} size={result['size']} colours={result['distinct_colours']}")
+    print(
+        f"field_renderer={result['field_renderer']} scale={result['field_scale']} "
+        f"estimated_pixels={result['field_estimated_pixels']}"
+    )
+    print(f"living_core_renderers={result['core_renderers']}")
+    print(f"living_core_diagnostics={result['core_diagnostics']}")
     print(f"field={result['field']} structural={result['structural']}")
     print(
         f"lowest_structural={result['lowest_structural']} "

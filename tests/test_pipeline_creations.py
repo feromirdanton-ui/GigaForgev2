@@ -56,6 +56,49 @@ def test_missing_goal_file_is_added_before_fixloop_validation(tmp_path):
     )
 
 
+def test_focused_creation_skips_a_path_blocked_by_workspace_policy(tmp_path):
+    pipeline = _pipeline(tmp_path)
+    pipeline.firewall.config = FirewallConfig(
+        repo_root=str(tmp_path),
+        apply_deny_globs=("test_mark.py",),
+    )
+    ctx = RunContext(
+        run_id="read-only-selector",
+        state=TaskState(
+            run_id="read-only-selector",
+            goal="Use testing/test_mark.py::test_mark_mro as a read-only regression selector.",
+        ),
+    )
+
+    def ask_must_not_run(*_args, **_kwargs):
+        raise AssertionError("a denied validation file must not enter focused creation")
+
+    pipeline._ask = ask_must_not_run
+
+    result = pipeline._ensure_creations(ctx, "", "")
+
+    assert result == ""
+
+
+def test_focused_creation_ignores_paths_from_tracebacks_and_pipeline_errors():
+    assert not TaskPipeline._explicit_file_creation_request(
+        'File "src/_pytest/assertion/rewrite.py", line 39, in <module>',
+        "rewrite.py",
+    )
+    assert not TaskPipeline._explicit_file_creation_request(
+        "could not generate required file rewrite.py after budget exhaustion",
+        "rewrite.py",
+    )
+    assert not TaskPipeline._explicit_file_creation_request(
+        "Use testing/test_mark.py as a read-only selector; do not create test files.",
+        "test_mark.py",
+    )
+    assert TaskPipeline._explicit_file_creation_request(
+        "Create research.py with a short module docstring.",
+        "research.py",
+    )
+
+
 def test_focused_creation_rejects_diff_for_another_path(tmp_path):
     pipeline = _pipeline(tmp_path)
     ctx = RunContext(

@@ -503,7 +503,7 @@ class L0Store:
             edges.append((row["src"], row["dst"], float(row["weight"])))
         return sorted(nodes), edges
 
-    def resolve_dangling_edges(self) -> int:
+    def resolve_dangling_edges(self, *, batch_size: int = 512) -> int:
         """Rewrite call edges whose ``dst`` is a bare name into real symbol ids.
 
         The parser can only resolve calls within a single file, so a call to a
@@ -514,37 +514,91 @@ class L0Store:
 
         Returns the number of edges that were resolved.
         """
-        dangling = self.conn.execute(
-            """
-            SELECT e.id, e.src, e.dst, e.line, e.weight, e.file_id
-            FROM l0_edges e
-            LEFT JOIN l0_symbols s ON s.symbol_id = e.dst
-            WHERE e.kind = 'calls' AND s.symbol_id IS NULL
-            """
-        ).fetchall()
-        if not dangling:
-            return 0
+        if batch_size < 1:
+            raise ValueError("batch_size must be positive")
 
-        name_map: dict[str, list[str]] = {}
-        for row in self.conn.execute("SELECT symbol_id, name FROM l0_symbols"):
-            name_map.setdefault(row["name"], []).append(row["symbol_id"])
+        # Keep both the candidate edge set and the name lookup inside SQLite.
+        # The former implementation fetched every dangling call and every
+        # symbol into Python containers, which made memory usage scale with
+        # the entire repository (several GiB on large SWE-bench checkouts).
+        batch_table = "_gigaforge_dangling_edge_batch"
+        self.conn.execute(f"DROP TABLE IF EXISTS temp.{batch_table}")
+        self.conn.execute(
+            f"""
+            CREATE TEMP TABLE {batch_table} (
+              id INTEGER PRIMARY KEY,
+              src TEXT NOT NULL,
+              dst TEXT NOT NULL,
+              line INTEGER NOT NULL,
+              weight REAL NOT NULL,
+              file_id TEXT
+            )
+            """
+        )
 
         resolved = 0
-        with self.transaction() as conn:
-            for edge in dangling:
-                targets = name_map.get(edge["dst"])
-                if not targets:
-                    continue
-                conn.execute("DELETE FROM l0_edges WHERE id = ?", (edge["id"],))
-                for target in targets:
-                    if target == edge["src"]:
-                        continue
+        last_id = 0
+        try:
+            while True:
+                with self.transaction() as conn:
+                    conn.execute(f"DELETE FROM {batch_table}")
                     conn.execute(
-                        "INSERT INTO l0_edges(src, dst, kind, line, weight, file_id) "
-                        "VALUES(?,?,?,?,?,?)",
-                        (edge["src"], target, "calls", edge["line"], edge["weight"], edge["file_id"]),
+                        f"""
+                        INSERT INTO {batch_table}(id, src, dst, line, weight, file_id)
+                        SELECT e.id, e.src, e.dst, e.line, e.weight, e.file_id
+                        FROM l0_edges e
+                        WHERE e.kind = 'calls'
+                          AND e.id > ?
+                          AND NOT EXISTS (
+                            SELECT 1 FROM l0_symbols s WHERE s.symbol_id = e.dst
+                          )
+                        ORDER BY e.id
+                        LIMIT ?
+                        """,
+                        (last_id, batch_size),
                     )
-                resolved += 1
+                    batch = conn.execute(
+                        f"SELECT COUNT(*) AS n, MAX(id) AS max_id FROM {batch_table}"
+                    ).fetchone()
+                    if not batch["n"]:
+                        break
+
+                    last_id = int(batch["max_id"])
+                    resolved += int(
+                        conn.execute(
+                            f"""
+                            SELECT COUNT(*)
+                            FROM {batch_table} b
+                            WHERE EXISTS (
+                              SELECT 1 FROM l0_symbols s WHERE s.name = b.dst
+                            )
+                            """
+                        ).fetchone()[0]
+                    )
+                    conn.execute(
+                        f"""
+                        INSERT INTO l0_edges(src, dst, kind, line, weight, file_id)
+                        SELECT b.src, s.symbol_id, 'calls', b.line, b.weight, b.file_id
+                        FROM {batch_table} b
+                        JOIN l0_symbols s ON s.name = b.dst
+                        WHERE s.symbol_id <> b.src
+                        """
+                    )
+                    conn.execute(
+                        f"""
+                        DELETE FROM l0_edges
+                        WHERE id IN (
+                          SELECT b.id
+                          FROM {batch_table} b
+                          WHERE EXISTS (
+                            SELECT 1 FROM l0_symbols s WHERE s.name = b.dst
+                          )
+                        )
+                        """
+                    )
+        finally:
+            self.conn.execute(f"DROP TABLE IF EXISTS temp.{batch_table}")
+
         return resolved
 
     def in_degrees(self) -> dict[str, int]:

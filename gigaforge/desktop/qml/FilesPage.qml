@@ -7,6 +7,16 @@ Item {
     property var host
     property alias editorField: editor
     property alias searchField: fileSearch
+    property int editorLineCount: 1
+    property string editorLineNumbers: "1"
+    property string editorLongestLine: ""
+    property bool editorFindOpen: false
+    property string editorFindQuery: ""
+    property int editorFindMatches: 0
+    property int editorFindCurrent: 0
+    readonly property real editorGutterWidth: Math.max(
+        56, 22 + String(editorLineCount).length * Math.ceil(11.5 * root.host.textScale * 0.7)
+    )
     readonly property color ink: root.host.ink
     readonly property color inkSoft: root.host.inkSoft
     readonly property color ocean: root.host.ocean
@@ -14,12 +24,105 @@ Item {
     signal newFileRequested()
     signal diffRequested(string diff)
 
+    function scheduleLineNumberRefresh() {
+        lineNumberRefresh.restart()
+    }
+
+    function refreshLineNumbers() {
+        const source = String(editor.text || "")
+        const lines = source.split("\n")
+        let longestLine = ""
+        for (let line = 0; line < lines.length; line++) {
+            if (lines[line].length > longestLine.length)
+                longestLine = lines[line]
+        }
+        editorLineCount = lines.length
+        editorLineNumbers = Array.from({ length: lines.length }, (_, line) => String(line + 1)).join("\n")
+        editorLongestLine = longestLine
+    }
+
+    function openEditorFind() {
+        if (!bridge.openPath)
+            return
+        editorFindOpen = true
+        Qt.callLater(function() {
+            editorFindInput.forceActiveFocus()
+            editorFindInput.selectAll()
+        })
+    }
+
+    function updateEditorFind() {
+        const query = String(editorFindQuery || "")
+        const source = String(editor.text || "")
+        if (!query.length) {
+            editorFindMatches = 0
+            editorFindCurrent = 0
+            return
+        }
+        let count = 0
+        let offset = 0
+        while ((offset = source.indexOf(query, offset)) >= 0) {
+            count++
+            offset += query.length
+        }
+        editorFindMatches = count
+        editorFindCurrent = count > 0 ? 1 : 0
+        if (count > 0) {
+            const first = source.indexOf(query)
+            editor.select(first, first + query.length)
+        }
+    }
+
+    function findEditorMatch(direction) {
+        const query = String(editorFindQuery || "")
+        const source = String(editor.text || "")
+        if (!query.length || !source.length)
+            return
+        let found = -1
+        if (direction >= 0) {
+            const start = editor.selectionStart !== editor.selectionEnd
+                ? editor.selectionEnd : editor.cursorPosition
+            found = source.indexOf(query, start)
+            if (found < 0)
+                found = source.indexOf(query)
+        } else {
+            const start = editor.selectionStart !== editor.selectionEnd
+                ? editor.selectionStart - query.length : editor.cursorPosition - query.length
+            found = source.lastIndexOf(query, Math.max(0, start))
+            if (found < 0)
+                found = source.lastIndexOf(query)
+        }
+        if (found < 0)
+            return
+        let occurrence = 0
+        let offset = 0
+        while ((offset = source.indexOf(query, offset)) >= 0) {
+            occurrence++
+            if (offset === found)
+                break
+            offset += query.length
+        }
+        editorFindCurrent = occurrence
+        editor.select(found, found + query.length)
+    }
+
+    function closeEditorFind() {
+        editorFindOpen = false
+        Qt.callLater(function() { editor.forceActiveFocus() })
+    }
+
     ThemeTokens {
         id: themeTokens
         themeName: bridge.appearanceTheme
         light: bridge.isLightTheme
         compact: bridge.density === "compact"
         motion: bridge.motionEnabled
+    }
+    Timer {
+        id: lineNumberRefresh
+        interval: 140
+        repeat: false
+        onTriggered: root.refreshLineNumbers()
     }
     GlassCard {
         anchors.fill: parent
@@ -107,21 +210,42 @@ Item {
                         })
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         delegate: Button {
+                            id: fileEntry
                             required property var modelData
                             width: fileList.width
                             height: 26
-                            onClicked: bridge.requestOpenFile(modelData.path, editor.text)
-                            background: Rectangle { radius: themeTokens.radius; color: bridge.openPath === modelData.path ? themeTokens.emberTint : "transparent" }
+                            Accessible.name: String(modelData.path || "")
+                            ToolTip.visible: hovered
+                            ToolTip.text: String(modelData.path || "")
+                            onClicked: {
+                                if (modelData.is_directory)
+                                    fileSearch.text = String(modelData.path || "") + "/"
+                                else
+                                    bridge.requestOpenFile(modelData.path, editor.text)
+                            }
+                            background: Rectangle {
+                                radius: themeTokens.radius
+                                color: fileEntry.hovered ? themeTokens.surface2
+                                    : bridge.openPath === modelData.path ? themeTokens.emberTint : "transparent"
+                                Behavior on color { ColorAnimation { duration: bridge.motionEnabled ? 120 : 0 } }
+                            }
                             contentItem: RowLayout {
                                 spacing: 5 * root.host.densityScale
-                                Text {
-                                    text: String(modelData.suffix || "").replace(".", "").slice(0, 4) || "·"
-                                    font.family: themeTokens.mono
-                                    color: themeTokens.mist
-                                    font.pixelSize: Math.round(10 * root.host.textScale)
-                                    Layout.preferredWidth: 24
+                                FileTypeIcon {
+                                    path: String(modelData.path || "")
+                                    kind: modelData.is_directory ? "folder" : ""
+                                    size: Math.round(20 * root.host.densityScale)
                                 }
-                                Text { text: modelData.path; color: inkSoft; font.pixelSize: Math.round(10.5 * root.host.textScale); elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                Text {
+                                    text: modelData.is_directory
+                                        ? String(modelData.path || "").split("/").pop() + "/"
+                                        : modelData.path
+                                    color: modelData.is_directory ? ink : inkSoft
+                                    font.pixelSize: Math.round(10.5 * root.host.textScale)
+                                    font.bold: modelData.is_directory
+                                    elide: Text.ElideMiddle
+                                    Layout.fillWidth: true
+                                }
                             }
                         }
                     }
@@ -221,11 +345,86 @@ Item {
                             Layout.fillWidth: true
                             Rectangle { width: 7; height: 7; radius: 4; color: bridge.openPath ? mint : themeTokens.ember }
                             Text { text: bridge.openPath || root.host.tr("Выберите файл проекта", "Select a project file"); color: themeTokens.consoleInk; font.pixelSize: Math.round(11 * root.host.textScale); font.bold: true; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                            Button {
+                                objectName: "editorFindButton"
+                                visible: !!bridge.openPath
+                                text: root.host.tr("Найти", "Find")
+                                Accessible.name: root.host.tr("Найти в открытом файле · Ctrl+F", "Find in the open file · Ctrl+F")
+                                ToolTip.visible: hovered
+                                ToolTip.text: Accessible.name
+                                onClicked: root.openEditorFind()
+                                background: Rectangle { radius: themeTokens.radiusControl; color: root.editorFindOpen ? themeTokens.emberTint : themeTokens.console2; border.color: root.editorFindOpen ? themeTokens.aqua : themeTokens.line }
+                                contentItem: Text { text: parent.text; color: themeTokens.aqua; font.pixelSize: Math.round(9.5 * root.host.textScale); font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 8; rightPadding: 8 }
+                            }
+                            TextField {
+                                id: editorFindInput
+                                objectName: "editorFindInput"
+                                visible: root.editorFindOpen
+                                Layout.preferredWidth: visible ? 170 * root.host.densityScale : 0
+                                Layout.preferredHeight: 27 * root.host.densityScale
+                                text: root.editorFindQuery
+                                placeholderText: root.host.tr("Найти в файле", "Find in file")
+                                color: themeTokens.consoleInk
+                                placeholderTextColor: themeTokens.consoleDim
+                                font.pixelSize: Math.round(10 * root.host.textScale)
+                                selectByMouse: true
+                                background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.console2; border.color: parent.activeFocus ? themeTokens.aqua : themeTokens.line }
+                                onTextChanged: {
+                                    if (root.editorFindQuery !== text) {
+                                        root.editorFindQuery = text
+                                        root.updateEditorFind()
+                                    }
+                                }
+                                Keys.onPressed: function(event) {
+                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        root.findEditorMatch(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+                                        event.accepted = true
+                                    } else if (event.key === Qt.Key_Escape) {
+                                        root.closeEditorFind()
+                                        event.accepted = true
+                                    }
+                                }
+                            }
+                            Text {
+                                visible: root.editorFindOpen
+                                text: root.editorFindCurrent + " / " + root.editorFindMatches
+                                color: themeTokens.consoleDim
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(9 * root.host.textScale)
+                            }
+                            Button {
+                                visible: root.editorFindOpen
+                                objectName: "editorFindPreviousButton"
+                                text: "↑"
+                                Accessible.name: root.host.tr("Предыдущее совпадение", "Previous match")
+                                onClicked: root.findEditorMatch(-1)
+                                background: Item {}
+                                contentItem: Text { text: parent.text; color: themeTokens.consoleInk; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            }
+                            Button {
+                                visible: root.editorFindOpen
+                                objectName: "editorFindNextButton"
+                                text: "↓"
+                                Accessible.name: root.host.tr("Следующее совпадение", "Next match")
+                                onClicked: root.findEditorMatch(1)
+                                background: Item {}
+                                contentItem: Text { text: parent.text; color: themeTokens.consoleInk; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            }
+                            Button {
+                                visible: root.editorFindOpen
+                                objectName: "editorFindCloseButton"
+                                text: "×"
+                                Accessible.name: root.host.tr("Закрыть поиск", "Close find")
+                                onClicked: root.closeEditorFind()
+                                background: Item {}
+                                contentItem: Text { text: parent.text; color: themeTokens.consoleDim; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            }
                             Text { text: editor.text !== bridge.savedEditorContents ? root.host.tr("● изменён", "● modified") : ""; color: themeTokens.amberInk; font.pixelSize: Math.round(9.5 * root.host.textScale) }
                             Button {
                                 objectName: "fileDiffButton"
                                 text: "Diff"
-                                enabled: !!bridge.openPath
+                                visible: !!bridge.openPath
+                                enabled: visible
                                 Accessible.name: root.host.tr("Показать изменения текущего файла", "Show changes in the current file")
                                 onClicked: {
                                     root.diffRequested(root.host.formatDiff(bridge.editorDiff(editor.text)))
@@ -236,8 +435,9 @@ Item {
                             Button {
                                 objectName: "saveProjectFileButton"
                                 text:root.host.tr("Сохранить", "Save")
+                                visible: !!bridge.openPath && editor.text !== bridge.savedEditorContents
                                 Accessible.name: root.host.tr("Сохранить текущий файл · Ctrl+S", "Save current file · Ctrl+S")
-                                enabled: !!bridge.openPath && editor.text !== bridge.savedEditorContents
+                                enabled: visible
                                 onClicked: bridge.saveFile(editor.text)
                                 background: Rectangle {
                                     radius: themeTokens.radiusControl
@@ -254,23 +454,30 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            contentWidth: editor.width
-                            contentHeight: editor.height
+                            contentWidth: editorSurface.width
+                            contentHeight: editorSurface.height
                             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                             ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
-                            TextArea {
+                            Item {
+                                id: editorSurface
+                                width: Math.max(editorScrollView.parent.width - 14,
+                                    editorMetrics.width + root.editorGutterWidth + 14)
+                                height: Math.max(editorScrollView.parent.height - 14,
+                                    root.editorLineCount * editorMetrics.height + editor.topPadding + editor.bottomPadding + 1)
+
+                                TextArea {
                                     id: editor
                                     objectName: "projectEditor"
                                     Accessible.name: root.host.tr(
                                         "Редактор файла " + (bridge.openPath || "не выбран"),
                                         "File editor " + (bridge.openPath || "not selected")
                                     )
-                                    width: Math.max(editorScrollView.availableWidth, editor.contentWidth)
-                                    height: Math.max(editorScrollView.availableHeight, editor.contentHeight)
+                                    anchors.fill: parent
                                     text: bridge.editorContents
                                     enabled: !!bridge.openPath
                                     selectByMouse: true
                                     wrapMode: TextEdit.NoWrap
+                                    leftPadding: root.editorGutterWidth
                                     color: themeTokens.consoleInk
                                     font.family: themeTokens.mono
                                     font.pixelSize: Math.round(11.5 * root.host.textScale)
@@ -285,14 +492,58 @@ Item {
                                         "Откройте текстовый файл слева или создайте новый.",
                                         "Open a text file on the left or create a new one."
                                     )
-                                    Component.onCompleted: text = bridge.editorContents
+                                    Component.onCompleted: {
+                                        text = bridge.editorContents
+                                        root.scheduleLineNumberRefresh()
+                                        bridge.attachEditorSyntaxHighlighter(editor.textDocument, bridge.openPath)
+                                    }
+                                    onTextChanged: root.scheduleLineNumberRefresh()
                                     Keys.onPressed: function(event) {
-                                        if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) {
+                                        if ((event.key === Qt.Key_F) && (event.modifiers & Qt.ControlModifier)) {
+                                            root.openEditorFind()
+                                            event.accepted = true
+                                        } else if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) {
                                             if (bridge.openPath && editor.text !== bridge.savedEditorContents)
                                                 bridge.saveFile(editor.text)
                                             event.accepted = true
                                         }
                                     }
+                                }
+                                Text {
+                                    id: editorLineNumberText
+                                    objectName: "projectEditorLineNumbers"
+                                    x: 8
+                                    y: editor.topPadding
+                                    width: root.editorGutterWidth - 18
+                                    height: Math.max(0, editor.height - editor.topPadding)
+                                    text: root.editorLineNumbers
+                                    color: themeTokens.consoleDim
+                                    opacity: 0.78
+                                    font.family: editor.font.family
+                                    font.pixelSize: editor.font.pixelSize
+                                    horizontalAlignment: Text.AlignRight
+                                    verticalAlignment: Text.AlignTop
+                                    lineHeightMode: Text.FixedHeight
+                                    lineHeight: editorMetrics.height
+                                    wrapMode: Text.NoWrap
+                                    clip: true
+                                    enabled: false
+                                    visible: !!bridge.openPath
+                                }
+                                Rectangle {
+                                    x: root.editorGutterWidth - 7
+                                    y: 8
+                                    width: 1
+                                    height: Math.max(0, editor.height - 16)
+                                    color: themeTokens.line
+                                    opacity: 0.55
+                                    visible: !!bridge.openPath
+                                }
+                                TextMetrics {
+                                    id: editorMetrics
+                                    text: root.editorLongestLine || "0"
+                                    font: editor.font
+                                }
                             }
                         }
                     }
@@ -354,6 +605,11 @@ Item {
                             color: themeTokens.consoleInk
                             font.family: themeTokens.mono
                             font.pixelSize: Math.round(11 * root.host.textScale)
+                            placeholderText: root.host.tr(
+                                "Консоль готова · команды выполняются в папке проекта.",
+                                "Terminal ready · commands run in the project folder."
+                            )
+                            placeholderTextColor: themeTokens.consoleDim
                             background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.console2 }
                             onTextChanged: cursorPosition = length
                         }
@@ -421,6 +677,12 @@ Item {
         target: bridge
         function onEditorChanged() {
             editor.text = bridge.editorContents
+            if (root.editorFindQuery.length)
+                root.updateEditorFind()
+            bridge.attachEditorSyntaxHighlighter(editor.textDocument, bridge.openPath)
+        }
+        function onStateChanged() {
+            bridge.attachEditorSyntaxHighlighter(editor.textDocument, bridge.openPath)
         }
     }
 }

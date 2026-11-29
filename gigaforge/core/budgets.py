@@ -360,6 +360,20 @@ class BudgetTracker:
             out_remaining = max(0, cap_out - ph["out"])
         return min(in_remaining, out_remaining)
 
+    def output_remaining(self, phase: str) -> int:
+        """Return unspent output capacity, including in-flight reservations.
+
+        A looped agent must not reserve the full phase output cap on every
+        request: after its first answer, the next reservation can exceed the
+        phase even when the answer used only a few tokens. Callers use this to
+        bound each provider request to capacity still available.
+        """
+        _, cap_out = self._caps_for(phase)
+        with self._lock:
+            ph = self._phase_used_in(phase)
+            _, reserved_out = self._reserved_totals(phase)
+            return max(0, cap_out - ph["out"] - reserved_out)
+
     def task_total(self) -> int:
         """Cumulative tokens (in+out) committed across ALL phases and tasks."""
         with self._lock:

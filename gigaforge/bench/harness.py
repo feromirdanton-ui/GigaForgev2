@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -948,7 +949,11 @@ class BenchRunner:
         repeats: int = 1,
         live: bool = False,
     ) -> None:
-        self._work_root = work_root or Path("/tmp/gigaforge_bench")
+        self._work_root = (
+            Path(work_root)
+            if work_root is not None
+            else Path(tempfile.gettempdir()) / "gigaforge_bench"
+        )
         self._work_root.mkdir(parents=True, exist_ok=True)
         self._tasks = tasks if tasks is not None else list(TASKS)
         #: Independent attempts per task.  ``1`` is the default because the

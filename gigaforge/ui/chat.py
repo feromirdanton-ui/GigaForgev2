@@ -33,11 +33,13 @@ identically for a run started by *another* process.
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import threading
 import time
 import uuid
 import inspect
+from urllib.parse import unquote, urlsplit
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +49,61 @@ from . import analytics as A
 from . import renderers as R
 from .snapshot import build_snapshot
 from .store import UiStore, read_jsonl
+from gigaforge.core.diff_stats import complete_file_stats
+
+
+def _search_sources(text: str) -> list[dict[str, str]]:
+    """Extract validated source links from the search tool's display format."""
+    sources: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        heading = re.match(r"^\d+\.\s+(.+)$", line)
+        if heading:
+            if current and current.get("url"):
+                sources.append(current)
+            current = {"title": heading.group(1)[:160], "url": "", "snippet": ""}
+            continue
+        if current is None or not line or line.startswith("[cached:"):
+            continue
+        if not current["url"]:
+            candidate = line.split()[0].rstrip(".,;)")
+            try:
+                parsed = urlsplit(candidate)
+            except ValueError:
+                continue
+            if parsed.scheme in {"http", "https"} and parsed.hostname:
+                current["url"] = candidate
+                continue
+        elif not current["snippet"]:
+            current["snippet"] = line[:240]
+    if current and current.get("url"):
+        sources.append(current)
+    return sources[:5]
+
+
+def _citation_sources(citations: Any) -> list[dict[str, str]]:
+    """Turn verified citation URLs into compact, safe UI source rows."""
+    sources: list[dict[str, str]] = []
+    for citation in citations or []:
+        if isinstance(citation, Mapping):
+            url = str(citation.get("url") or "").strip()
+            title = str(citation.get("title") or "").strip()
+            snippet = str(citation.get("snippet") or "").strip()
+        else:
+            url = str(citation or "").strip()
+            title = ""
+            snippet = ""
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            continue
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            continue
+        if not title:
+            title = unquote(parsed.path.rstrip("/").rsplit("/", 1)[-1]) or parsed.hostname
+        sources.append({"title": title[:160], "url": url, "snippet": snippet[:240]})
+    return sources[:5]
 
 #: Slash commands, with a one-line description each (also the ``/help`` text).
 COMMANDS: dict[str, str] = {
@@ -317,8 +374,11 @@ class DirectChatBackend(AgentBackend):
         # reported to the model as a failed search, not hidden: an answer that
         # silently pretends to have searched is the worst outcome here.
         search_note = ""
+        search_sources: list[dict[str, str]] = []
+        search_used = False
         if self.search is not None and wants_search(text):
             query = search_query(text)
+            search_used = True
             yield session.tool("web_search", {"query": query}, text=f"⌕ {query}")
             try:
                 found = self.search.run({"query": query})
@@ -328,6 +388,7 @@ class DirectChatBackend(AgentBackend):
             except Exception as exc:  # noqa: BLE001 - surfaced, not swallowed
                 found = f"ERROR: {type(exc).__name__}: {exc}"
             if found:
+                search_sources = _search_sources(found)
                 search_note = (
                     "## Web search results\n"
                     f"Query: {query}\n\n{found}\n\n"
@@ -339,6 +400,7 @@ class DirectChatBackend(AgentBackend):
                     {"role": "system", "content": search_note},
                 ] + self.history[-self.window:]
 
+        model_started = time.monotonic()
         try:
             result = self.client.complete(
                 messages,
@@ -353,6 +415,32 @@ class DirectChatBackend(AgentBackend):
 
         reply = str(getattr(result, "content", "") or "").strip()
         usage = getattr(result, "usage", None)
+        try:
+            from gigaforge.client.types import estimate_token_count, usage_tokens
+
+            tokens_in, tokens_out = usage_tokens(usage)
+            estimated = False
+            if not tokens_out and reply:
+                tokens_out = estimate_token_count(reply)
+                estimated = True
+            if not tokens_in:
+                tokens_in = estimate_token_count("\n".join(item["content"] for item in messages))
+                estimated = True
+        except Exception:  # noqa: BLE001 - metrics must never break a reply
+            tokens_in = tokens_out = 0
+            estimated = True
+        thinking_ms = max(0.0, (time.monotonic() - model_started) * 1000.0)
+        tokens_per_second = tokens_out / max(thinking_ms / 1000.0, 0.001) if tokens_out else 0.0
+        metrics = {
+            "thinking_ms": round(thinking_ms, 1),
+            "duration_scope": "model",
+            "tokens_in": int(tokens_in),
+            "tokens_out": int(tokens_out),
+            "total_tokens": int(tokens_in + tokens_out),
+            "tokens_per_second": round(tokens_per_second, 1),
+            "estimated": bool(estimated),
+            "rate_scope": "model_output",
+        }
         self.history.append({"role": "assistant", "content": reply})
         self.last_result = {
             "accepted": True,
@@ -360,12 +448,19 @@ class DirectChatBackend(AgentBackend):
             "mode": "chat",
             "model": self.model,
             "reply": reply,
-            "searched": bool(search_note),
+            "searched": search_used,
+            "sources": search_sources,
+            "search_query": query if search_used else "",
             "usage": usage if isinstance(usage, dict) else None,
-            "tokens": int((usage or {}).get("total_tokens", 0) or 0)
-            if isinstance(usage, dict) else 0,
+            "tokens": metrics["total_tokens"],
+            "metrics": metrics,
         }
-        yield session.say(reply or "(empty reply)")
+        yield session.say(
+            reply or "(empty reply)",
+            sources=search_sources,
+            search_query=query if search_used else "",
+            metrics=metrics,
+        )
 
 
 #: Phrases that mean "this message needs the web".  Matched case-insensitively
@@ -540,6 +635,7 @@ class PipelineBackend(AgentBackend):
         return pipeline
 
     def stream(self, goal: str, session: ChatSession) -> Iterator[ChatEvent]:
+        self.last_result = {}
         try:
             pipeline = self._build_pipeline()
         except Exception as exc:
@@ -600,6 +696,30 @@ class PipelineBackend(AgentBackend):
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
                 box["error"] = f"{type(exc).__name__}: {exc}"
 
+        def project_trace_event(event: Mapping[str, Any]) -> ChatEvent:
+            event_name = str(event.get("event") or "")
+            label = str(event.get("node") or event.get("name") or event_name or "activity")
+            if event_name == "agent.action":
+                label = str(event.get("path") or event.get("action") or "activity")
+            details = {
+                key: event[key]
+                for key in (
+                    "event", "name", "spawn_index", "count", "parallel", "ok", "failed",
+                    "phase", "goal_id", "cycle_index", "cycle_limit", "cycle_count",
+                    "goal_status", "passed", "accepted", "resumed", "summary",
+                    "action_type", "action", "path", "command", "query", "detail",
+                    "cached", "step_idx", "plan", "strategy", "score", "judge",
+                    "compactions", "retries", "steps",
+                )
+                if key in event
+            }
+            return session.step(
+                label,
+                str(event.get("status") or _status_for(event_name, event)),
+                duration_ms=event.get("duration_ms"),
+                **details,
+            )
+
         thread = threading.Thread(target=worker, name="gigaforge-pipeline", daemon=True)
         seen = self._trace_cursor()
         thread.start()
@@ -607,42 +727,12 @@ class PipelineBackend(AgentBackend):
         while thread.is_alive() or not emitted_final:
             step_events, seen = self._new_step_events(seen)
             for event in step_events:
-                details = {
-                    key: event[key]
-                    for key in ("event", "name", "spawn_index", "count", "parallel",
-                                "ok", "failed", "phase", "goal_id", "cycle_index",
-                                "cycle_limit", "cycle_count", "goal_status", "passed",
-                                "accepted", "resumed", "summary")
-                    if key in event
-                }
-                yield session.step(
-                    str(event.get("node") or event.get("name") or event.get("event") or "?"),
-                    str(event.get("status") or _status_for(
-                        str(event.get("event") or ""), event
-                    )),
-                    duration_ms=event.get("duration_ms"),
-                    **details,
-                )
+                yield project_trace_event(event)
             elapsed = time.monotonic() - started
             if not thread.is_alive():
                 step_events, seen = self._new_step_events(seen)
                 for event in step_events:
-                    details = {
-                        key: event[key]
-                        for key in ("event", "name", "spawn_index", "count", "parallel",
-                                    "ok", "failed", "phase", "goal_id", "cycle_index",
-                                    "cycle_limit", "cycle_count", "goal_status", "passed",
-                                    "accepted", "resumed", "summary")
-                        if key in event
-                    }
-                    yield session.step(
-                        str(event.get("node") or event.get("name") or event.get("event") or "?"),
-                        str(event.get("status") or _status_for(
-                            str(event.get("event") or ""), event
-                        )),
-                        duration_ms=event.get("duration_ms"),
-                        **details,
-                    )
+                    yield project_trace_event(event)
                 emitted_final = True
                 break
             if self.max_wait_s is not None and elapsed > self.max_wait_s:
@@ -652,8 +742,9 @@ class PipelineBackend(AgentBackend):
             time.sleep(self.poll_interval)
 
         thread.join(timeout=1.0)
-        if box.get("error"):
-            yield session.error(str(box["error"]))
+        run_error = str(box.get("error") or "")
+        if run_error:
+            yield session.error(run_error)
         result = box.get("result")
         if result is not None:
             self.last_result = _as_mapping(result)
@@ -675,6 +766,18 @@ class PipelineBackend(AgentBackend):
                         text=("published verified files: " + ", ".join(published))
                         if published else "no destination files changed",
                     )
+        final_text, report = _completion_report(
+            self.last_result if result is not None else {},
+            goal_mode=self.goal_mode,
+            elapsed_ms=(time.monotonic() - started) * 1000.0,
+            error=run_error,
+        )
+        yield session.say(
+            final_text,
+            **report,
+            sources=_citation_sources(self.last_result.get("answer_citations")),
+            searched=bool(self.last_result.get("answer_searched")),
+        )
         yield session.tool("snapshot", {}, text="run finished; refreshing snapshot")
 
     def run_blocking(self, goal: str) -> Mapping[str, Any]:
@@ -735,41 +838,28 @@ class PipelineBackend(AgentBackend):
 
 
 _STEP_EVENT_KINDS = {
-    "dag.start",
-    "dag.node_start",
-    "dag.node_error",
-    "dag.node_failed",
-    "dag.finish",
-    "dag.resume",
-    "router.call",
-    "fixloop.finish",
+    "agent.action",
+    "pipeline.plan",
     "subagents.spawn",
     "subagents.finish",
     "subagents.no_worktree",
     "subagent.start",
     "subagent.finish",
-    "goal.start",
     "goal.cycle_start",
-    "goal.verify_start",
     "goal.verify_finish",
-    "goal.cycle_finish",
     "goal.finish",
+    "goal.publish",
+    "goal.rate_limited",
+    "goal.budget_exceeded",
+    "goal.cancelled",
 }
 _STATUS_BY_EVENT = {
-    "dag.start": "running",
-    "dag.node_start": "running",
-    "dag.finish": "succeeded",
-    "dag.node_error": "failed",
-    "dag.node_failed": "failed",
-    "router.call": "succeeded",
+    "pipeline.plan": "succeeded",
     "subagents.spawn": "running",
     "subagents.no_worktree": "failed",
     "subagent.start": "running",
-    "goal.start": "running",
     "goal.cycle_start": "running",
-    "goal.verify_start": "running",
     "goal.verify_finish": "succeeded",
-    "goal.cycle_finish": "succeeded",
     "goal.publish": "succeeded",
     "goal.finish": "succeeded",
 }
@@ -804,6 +894,161 @@ def _as_mapping(value: Any) -> dict[str, Any]:
     return {"repr": repr(value)[:2000]}
 
 
+def _run_metrics(result: Mapping[str, Any], elapsed_ms: float) -> dict[str, Any]:
+    """Build honest run metrics from the pipeline's existing token ledger."""
+    prompt_tokens = 0
+    completion_tokens = 0
+    phase_usages = result.get("phase_usages") or {}
+    if isinstance(phase_usages, Mapping):
+        for usage in phase_usages.values():
+            if not isinstance(usage, Mapping):
+                continue
+            try:
+                prompt_tokens += max(0, int(usage.get("prompt_tokens") or usage.get("tokens_in") or 0))
+                completion_tokens += max(0, int(
+                    usage.get("completion_tokens") or usage.get("tokens_out") or 0
+                ))
+            except (TypeError, ValueError):
+                continue
+
+    try:
+        total_tokens = max(0, int(result.get("tokens") or prompt_tokens + completion_tokens))
+    except (TypeError, ValueError):
+        total_tokens = prompt_tokens + completion_tokens
+    try:
+        duration_ms = float(result.get("duration_ms") or elapsed_ms or 0.0)
+    except (TypeError, ValueError):
+        duration_ms = max(0.0, elapsed_ms)
+    if duration_ms <= 0:
+        duration_ms = max(0.0, elapsed_ms)
+
+    if completion_tokens:
+        rate_tokens = completion_tokens
+        rate_scope = "model_output"
+    else:
+        rate_tokens = total_tokens
+        rate_scope = "run_total"
+    rate = rate_tokens / max(duration_ms / 1000.0, 0.001) if rate_tokens else 0.0
+    return {
+        "thinking_ms": round(duration_ms, 1),
+        "duration_scope": "run",
+        "tokens_in": prompt_tokens,
+        "tokens_out": completion_tokens,
+        "total_tokens": total_tokens,
+        "tokens_per_second": round(rate, 1),
+        "estimated": False,
+        "rate_scope": rate_scope if rate_tokens else "unavailable",
+    }
+
+
+def _completion_report(
+    result: Mapping[str, Any] | None,
+    *,
+    goal_mode: bool,
+    elapsed_ms: float,
+    error: str = "",
+) -> tuple[str, dict[str, Any]]:
+    """Build the final user-facing summary from persisted run facts."""
+    result = dict(result or {})
+    status = str(result.get("status") or ("failed" if error else "unknown"))
+    accepted = bool(result.get("accepted", False))
+    cycles = [row for row in (result.get("cycles") or []) if isinstance(row, Mapping)]
+    raw_files: list[str] = []
+    stats_by_path: dict[str, dict[str, Any]] = {}
+    verification: Mapping[str, Any] = {}
+    if goal_mode:
+        for cycle in cycles:
+            for row in cycle.get("diff_stats") or []:
+                if isinstance(row, Mapping) and row.get("path"):
+                    stats_by_path[str(row["path"])] = dict(row)
+            for path in cycle.get("changed_files") or []:
+                if str(path) not in raw_files:
+                    raw_files.append(str(path))
+        for path in result.get("published_files") or []:
+            if str(path) not in raw_files:
+                raw_files.append(str(path))
+        files = complete_file_stats("", raw_files)
+        files = [
+            {**row, **stats_by_path.get(str(row["path"]), {})}
+            for row in files
+        ]
+        verification = (cycles[-1].get("verification") if cycles else None) or {}
+        verified = verification.get("passed") if isinstance(verification, Mapping) else None
+        if verified is True:
+            verification_status = "passed"
+        elif verified is False:
+            verification_status = "failed"
+        else:
+            verification_status = "unavailable"
+    else:
+        raw_files = [str(path) for path in (result.get("changed_files") or [])]
+        files = complete_file_stats(
+            str(result.get("final_diff") or result.get("diff") or ""), raw_files
+        )
+        verification_status = "accepted" if accepted else "not_accepted"
+        candidate_verification = result.get("verification")
+        if isinstance(candidate_verification, Mapping):
+            verification = candidate_verification
+
+    # Keep the task card evidence based on actual verifier output. Summaries can
+    # contain raw command output, so the chat receives only the small, safe fields
+    # needed to render status and elapsed time.
+    checks: list[dict[str, Any]] = []
+    raw_checks = verification.get("checks") if isinstance(verification, Mapping) else None
+    for check in raw_checks or []:
+        if not isinstance(check, Mapping):
+            continue
+        check_status = str(check.get("status") or "unavailable").lower()
+        if check_status not in {"passed", "failed", "unavailable", "skipped"}:
+            check_status = "unavailable"
+        try:
+            elapsed_s = max(0.0, float(check.get("elapsed_s") or 0.0))
+        except (TypeError, ValueError):
+            elapsed_s = 0.0
+        checks.append({
+            "name": " ".join(str(check.get("name") or "Verification check").split())[:120],
+            "status": check_status,
+            "elapsed_s": round(elapsed_s, 2),
+            "required": bool(check.get("required", True)),
+        })
+        if len(checks) >= 12:
+            break
+
+    final_text = str(result.get("answer") or result.get("summary") or "").strip()
+    if not final_text:
+        for cycle in reversed(cycles):
+            final_text = str(cycle.get("summary") or "").strip()
+            if final_text:
+                break
+    if not final_text:
+        if status == "completed" and accepted:
+            final_text = "Задача завершена, проверка пройдена."
+        elif accepted:
+            final_text = "Изменения подготовлены и приняты harness."
+        elif files:
+            final_text = "Изменения подготовлены, но результат не прошёл проверку."
+        else:
+            final_text = f"Задача завершилась со статусом: {status}."
+
+    failure_detail = str(error or result.get("error") or "").strip()
+    if not accepted and failure_detail and failure_detail not in final_text:
+        final_text += "\n\nПричина: " + failure_detail[:900]
+
+    metrics = _run_metrics(result, elapsed_ms)
+    data = {
+        "completion_report": True,
+        "task_mode": "goal" if goal_mode else "agent",
+        "status": status,
+        "accepted": accepted,
+        "verification_status": verification_status,
+        "destination": "project_workspace",
+        "files": files,
+        "checks": checks,
+        "metrics": metrics,
+    }
+    return final_text, data
+
+
 # ── the chat engine ────────────────────────────────────────────────────────
 class LangGraphBackend(AgentBackend):
     """Goal mode driven by the LangGraph runtime, streamed as it happens.
@@ -835,8 +1080,10 @@ class LangGraphBackend(AgentBackend):
         if self.goal_runner_factory is None:
             yield session.error("no goal runner is wired into this chat")
             return
+        self.last_result = {}
         yield session.tool("goal", {"goal": goal, "engine": "langgraph"},
                            text=f"starting long-lived goal: {goal}")
+        started = time.monotonic()
         queue: list[dict[str, Any]] = []
         box: dict[str, Any] = {}
 
@@ -868,19 +1115,24 @@ class LangGraphBackend(AgentBackend):
         while thread.is_alive() or queue:
             while queue:
                 event = queue.pop(0)
+                if str(event.get("event") or "") not in _STEP_EVENT_KINDS:
+                    continue
                 yield session.step(
                     str(event.get("node") or event.get("event") or "?"),
                     str(event.get("status") or _status_for(str(event.get("event") or ""), event)),
                     **{key: event[key] for key in (
-                        "event", "goal_id", "cycle_index", "cycle_limit", "passed",
-                        "accepted", "summary", "files",
+                        "event", "name", "goal_id", "cycle_index", "cycle_limit", "passed",
+                        "accepted", "summary", "files", "goal_status", "count", "ok",
+                        "failed", "duration_ms", "plan", "strategy", "score", "judge",
+                        "compactions", "retries", "steps",
                     ) if key in event},
                 )
             if thread.is_alive():
                 time.sleep(0.05)
         thread.join(timeout=1.0)
-        if box.get("error"):
-            yield session.error(str(box["error"]))
+        run_error = str(box.get("error") or "")
+        if run_error:
+            yield session.error(run_error)
         result = box.get("result")
         if result is not None:
             self.last_result = _as_mapping(result)
@@ -891,6 +1143,18 @@ class LangGraphBackend(AgentBackend):
                  "cycles": len(self.last_result.get("cycles") or [])},
                 text=f"goal finished with status {status}",
             )
+        final_text, report = _completion_report(
+            self.last_result if result is not None else {},
+            goal_mode=True,
+            elapsed_ms=(time.monotonic() - started) * 1000.0,
+            error=run_error,
+        )
+        yield session.say(
+            final_text,
+            **report,
+            sources=_citation_sources(self.last_result.get("answer_citations")),
+            searched=bool(self.last_result.get("answer_searched")),
+        )
         yield session.tool("snapshot", {}, text="run finished; refreshing snapshot")
 
     def run_blocking(self, goal: str) -> Mapping[str, Any]:
@@ -930,7 +1194,13 @@ class ChatEngine:
         """Process one line, returning every event it produced (non-streaming)."""
         return list(self.stream(line))
 
-    def stream(self, line: str) -> Iterator[ChatEvent]:
+    def stream(
+        self,
+        line: str,
+        *,
+        user_text: str | None = None,
+        attachment_names: Sequence[str] = (),
+    ) -> Iterator[ChatEvent]:
         text = (line or "").strip()
         if not text:
             return
@@ -941,7 +1211,12 @@ class ChatEngine:
         if text.startswith("/"):
             yield from self._command(text)
             return
-        self.session.append(ChatEvent(kind="command", text=text, data={"role": "user"}))
+        display_text = (text if user_text is None else str(user_text)).strip()
+        user_data: dict[str, Any] = {"role": "user"}
+        attached_names = [Path(name).name for name in attachment_names if str(name).strip()]
+        if attached_names:
+            user_data["attachments"] = [{"name": name} for name in attached_names]
+        self.session.append(ChatEvent(kind="command", text=display_text, data=user_data))
         try:
             yield from self.backend.stream(text, self.session)
         except Exception as exc:  # noqa: BLE001 - a chat must not crash the shell

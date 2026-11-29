@@ -389,9 +389,24 @@ def test_goal_to_diff_end_to_end(tmp_path: Path) -> None:
 
 
 def test_pipeline_includes_conversation_context_in_model_calls(tmp_path: Path) -> None:
+    from gigaforge.core.strategies import PlanOutcome
+
+    class _DeterministicPlan:
+        name = "test_deterministic"
+
+        def plan(self, goal, slice_text, *, ask, parse, budget_remaining=0):
+            return PlanOutcome(
+                steps=["edit the existing helper"],
+                strategy=self.name,
+                score=1.0,
+            )
+
     _repo(tmp_path)
     provider = _ScriptedProvider()
     pipeline = _pipeline(tmp_path, provider)
+    # Model-planned exploration also sees conversation context. This deterministic
+    # planner proves the code-writing call receives it when planning is skipped.
+    pipeline.plan_strategy = _DeterministicPlan()
 
     pipeline.run(
         "continue improving the helper",
@@ -399,7 +414,82 @@ def test_pipeline_includes_conversation_context_in_model_calls(tmp_path: Path) -
     )
 
     assert provider.prompts
-    assert any("created in the previous turn" in prompt for prompt in provider.prompts)
+    assert any(
+        "Relevant context from earlier work" in prompt
+        and "created in the previous turn" in prompt
+        for prompt in provider.prompts
+    )
+
+
+def test_fix_prompt_replaces_large_stale_slice_with_current_source() -> None:
+    from gigaforge.core.pipeline import _repair_prompt_context
+
+    previous = "stale context line\n" * 5_000
+    prompt = "# Goal\nFix the issue\n\n# Context slice\n" + previous
+    repaired = _repair_prompt_context(
+        prompt,
+        "def current_target():\n    return True\n",
+    )
+
+    assert "# Current repository source for repair" in repaired
+    assert "def current_target():" in repaired
+    assert "stale context line" not in repaired
+    assert len(repaired) < 200
+
+
+def test_repair_source_context_reads_lines_around_rejected_hunk(tmp_path: Path) -> None:
+    from gigaforge.core.pipeline import _repair_source_context
+
+    target = tmp_path / "src" / "module.py"
+    target.parent.mkdir()
+    lines = [f"line_{n} = {n}" for n in range(1, 101)]
+    lines[49] = "def get_unpacked_marks(item):"
+    lines[50] = "    return item"
+    target.write_text("\n".join(lines), encoding="utf-8")
+    material = (
+        "src/module.py: [GF-FW-DIFF-033] no match strategy could anchor the hunk; "
+        "hunk @@ -10,4 +10,5 @@ def get_unpacked_marks(item):"
+    )
+
+    context = _repair_source_context(tmp_path, material)
+
+    assert "src/module.py (current lines 38-74)" in context
+    assert "50: def get_unpacked_marks(item):" in context
+    assert "51:     return item" in context
+    assert "1: line_1 = 1" not in context
+
+    combined_hunk = (
+        "src/module.py: [GF-FW-DIFF-033] no match strategy could anchor the hunk; "
+        "hunk @@ -10,12 +12,20 @@ if TYPE_CHECKING:\n"
+        "+def normalize_mark_list(marks):\n"
+        " def get_unpacked_marks(item):"
+    )
+    function_context = _repair_source_context(tmp_path, combined_hunk)
+    assert "50: def get_unpacked_marks(item):" in function_context
+
+
+def test_pipeline_result_exposes_rejected_diff_separately() -> None:
+    from gigaforge.core.pipeline import PipelineResult
+
+    rejected = "--- a/module.py\n+++ b/module.py\n@@ -1 +1 @@\n-old\n+new"
+    result = PipelineResult(rejected_diff=rejected)
+
+    assert result.final_diff == ""
+    assert result.to_dict()["rejected_diff"] == rejected
+
+
+def test_pipeline_error_includes_stale_callsite_locations() -> None:
+    from gigaforge.core.pipeline import _repair_details_for_error
+    from gigaforge.firewall.validator_models import CallerBreak, RepairRequest
+
+    repair = RepairRequest(
+        attempt=1,
+        reason="6 stale call site(s)",
+        caller_breaks=[CallerBreak("target", "caller", "tests/test_api.py", 24, "signature changed")],
+    )
+    detail = _repair_details_for_error(repair)
+
+    assert "tests/test_api.py:24" in detail
 
 
 @pytest.mark.parametrize("engine", ["langgraph"])

@@ -27,6 +27,9 @@ dependencies = [
     "langgraph>=1.2,<2",
     "langgraph-checkpoint-sqlite>=2.0",
     "aiosqlite>=0.21",
+    # SWE-bench creates isolated environments using the Python version declared
+    # by each historical repository; uv downloads a missing compatible runtime.
+    "uv>=0.8,<1",
 ]
 
 [project.optional-dependencies]
@@ -85,7 +88,13 @@ gigaforge-desktop = "gigaforge.desktop:main"
 include = ["gigaforge*"]
 
 [tool.setuptools.package-data]
-gigaforge = ["assets/*.png", "assets/*.ico", "desktop/qml/*.qml"]
+gigaforge = [
+    "assets/*.png",
+    "assets/*.ico",
+    "desktop/qml/*.qml",
+    "desktop/qml/shaders/*.frag",
+    "desktop/qml/shaders/*.qsb",
+]
 
 [tool.ruff]
 line-length = 100

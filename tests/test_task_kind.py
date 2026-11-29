@@ -162,3 +162,25 @@ class TestTaskKindRecord:
 
         payload = classify_task("Fix db.py and add report.html", repo).to_dict()
         assert json.loads(json.dumps(payload))["kind"] == "mixed"
+
+
+def test_explicit_pipeline_kind_override_wins_over_embedded_artifact_language(repo: Path) -> None:
+    from types import SimpleNamespace
+
+    from gigaforge.core.pipeline import TaskPipeline
+
+    pipeline = TaskPipeline.__new__(TaskPipeline)
+    pipeline.config = SimpleNamespace(repo_root=str(repo))
+    pipeline._event = lambda *_args, **_kwargs: None
+    ctx = SimpleNamespace(
+        run_id="task-kind-override",
+        extras={"task_kind_override": "code"},
+        state=SimpleNamespace(
+            goal="Fix parser.py. The expected output contains a working form with validation."
+        ),
+    )
+
+    kind = pipeline._task_kind(ctx)
+
+    assert kind.kind == "code"
+    assert kind.evidence == "explicit caller override: code"

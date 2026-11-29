@@ -512,7 +512,11 @@ async def run_probes(*, model: str = "", settings: Any = None) -> LiveProbeRepor
     # "the client has been closed".
     _client, _raw, _tokens, provider = build_client()
     if not report.model:
-        report.model = getattr(provider, "model", "") or "GigaChat"
+        capabilities = provider.capabilities()
+        report.model = (
+            str(getattr(capabilities, "default_model", "") or "").strip()
+            or "unknown"
+        )
 
     await _probe_tokens(provider, report)
     await _probe_structured_output(provider, report)
@@ -727,17 +731,22 @@ async def _probe_goal_to_diff(provider: Any, report: LiveProbeReport) -> None:
     """
     started = time.monotonic()
     tmp = Path(tempfile.mkdtemp(prefix="gigaforge-live-swe-"))
+    verify = Path(tempfile.mkdtemp(prefix="gigaforge-live-verify-"))
     try:
         from gigaforge.core.config import CoreConfig
         from gigaforge.core.pipeline import TaskPipeline
         from gigaforge.core.sync_adapter import SyncChatClient
 
-        (tmp / "math_utils.py").write_text(
-            "def add(a: int, b: int) -> int:\n    return a - b\n"
-        )
-        (tmp / "test_math_utils.py").write_text(
-            "from math_utils import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n"
-        )
+        source_files = {
+            "math_utils.py": "def add(a: int, b: int) -> int:\n    return a - b\n",
+            "test_math_utils.py": (
+                "from math_utils import add\n\n\ndef test_add():\n"
+                "    assert add(2, 3) == 5\n"
+            ),
+        }
+        for root in (tmp, verify):
+            for name, content in source_files.items():
+                (root / name).write_text(content, encoding="utf-8")
         config = CoreConfig(
             db_path=str(tmp / "core.sqlite3"),
             trace_path=str(tmp / "traces" / "core.jsonl"),
@@ -745,8 +754,9 @@ async def _probe_goal_to_diff(provider: Any, report: LiveProbeReport) -> None:
         )
         pipeline = TaskPipeline(config=config, client=SyncChatClient(provider))
         result = pipeline.run(
-            "The function add in math_utils.py returns the wrong result. "
-            "Fix it so that add(2, 3) == 5."
+            "In math_utils.py, add(a, b) is intentionally implemented with "
+            "subtraction (a - b), which is the bug. Change it to addition "
+            "(a + b) so add(2, 3) == 5, and preserve the function signature."
         )
         diff = str(getattr(result, "diff", "") or "")
 
@@ -755,11 +765,11 @@ async def _probe_goal_to_diff(provider: Any, report: LiveProbeReport) -> None:
         tests_pass = False
         apply_error = ""
         if diff:
-            applied, apply_error = _apply_unified_diff(tmp, diff)
+            applied, apply_error = _apply_unified_diff(verify, diff)
             if applied:
                 proc = subprocess.run(
                     [sys.executable, "-m", "pytest", "-q", "test_math_utils.py"],
-                    cwd=tmp,
+                    cwd=verify,
                     capture_output=True,
                     text=True,
                     timeout=120,
@@ -799,10 +809,17 @@ async def _probe_goal_to_diff(provider: Any, report: LiveProbeReport) -> None:
                 ok=False,
                 latency_ms=int((time.monotonic() - started) * 1000),
                 error=f"{type(exc).__name__}: {exc}",
+                detail={
+                    "diff_chars": len(str(locals().get("diff", "") or "")),
+                    "diff": str(locals().get("diff", "") or "")[:2000],
+                    "apply_error": str(locals().get("apply_error", "") or "")[:600],
+                    "result_error": str(getattr(locals().get("result"), "error", "") or "")[:600],
+                },
             )
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(verify, ignore_errors=True)
 
 
 def _apply_unified_diff(root: Path, diff: str) -> tuple[bool, str]:
@@ -838,8 +855,11 @@ def _apply_unified_diff(root: Path, diff: str) -> tuple[bool, str]:
         return True, ""
     git_error = (proc.stderr or proc.stdout or "").strip()
     # Fall back to a plain patch(1) for diffs git refuses (no index lines).
+    patch_tool = shutil.which("patch")
+    if not patch_tool:
+        return False, f"git apply: {git_error[:500]} | patch utility is unavailable"
     fallback = subprocess.run(
-        ["patch", "-p1", "--forward", "--batch", "-i", str(patch)],
+        [patch_tool, "-p1", "--forward", "--batch", "-i", str(patch)],
         cwd=root,
         capture_output=True,
         text=True,

@@ -292,7 +292,7 @@ class GrepTool:
         if shutil.which("rg"):
             try:
                 args = [
-                    "rg", "-n", "--no-heading", "--smart-case",
+                    "rg", "-n", "--no-heading", "--with-filename", "--smart-case",
                     "--max-filesize", f"{self._MAX_BYTES}",
                 ]
                 # Keep ripgrep traversal aligned with the Python fallback.

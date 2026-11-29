@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,20 @@ from gigaforge.workspace_paths import (
 
 log = logging.getLogger("gigaforge.desktop.qml")
 _WINDOWS_ICON_FONT_AVAILABLE = False
+
+
+def _memory_timestamp(value: Any) -> str:
+    """Format stored UTC timestamps compactly in the user's local time zone."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
+    except (ValueError, OverflowError):
+        return raw[:16].replace("T", " ")
 
 
 def _load_windows_fonts(qt: tuple[Any, Any, Any, Any, Any, Any]) -> None:
@@ -61,8 +76,176 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
     QObject, Property, _QUrl, Signal, Slot, _apps = qt
     if QObject.__module__.startswith("PySide6"):
         from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, QTimer
+        from PySide6.QtCore import QRegularExpression
+        from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
+        from PySide6.QtQuick import QQuickTextDocument
     else:
         from PyQt6.QtCore import QProcess, QProcessEnvironment, QSettings, QTimer
+        from PyQt6.QtCore import QRegularExpression
+        from PyQt6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat
+        from PyQt6.QtQuick import QQuickTextDocument
+
+    class WorkspaceSyntaxHighlighter(QSyntaxHighlighter):
+        """Lightweight, native syntax colours for the project editor."""
+
+        _KEYWORDS = {
+            "python": "and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield match case",
+            "javascript": "async await break case catch class const continue debugger default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof var void while with yield",
+            "typescript": "abstract any as async await boolean break case catch class const constructor continue debugger default delete do else enum export extends false finally for from function if implements import in infer instanceof interface is keyof let namespace never new null number object of package private protected public readonly return static string super switch symbol this throw true try type typeof undefined unique unknown var void while with yield",
+            "qml": "alias as bool break case catch char class component continue default do else enum false finally for function if import in int is list namespace null on property readonly real required return signal string switch this throw true try typeof var void while",
+            "rust": "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while",
+            "json": "false null true",
+            "css": "important inherit initial revert unset",
+            "html": "",
+            "shell": "case do done elif else esac fi for function if in select then time until while",
+            "yaml": "false no null true yes",
+            "markdown": "",
+        }
+        _EXTENSIONS = {
+            ".py": "python", ".pyw": "python", ".js": "javascript", ".jsx": "javascript",
+            ".mjs": "javascript", ".cjs": "javascript", ".ts": "typescript", ".tsx": "typescript",
+            ".qml": "qml", ".rs": "rust", ".json": "json", ".jsonc": "javascript",
+            ".css": "css", ".scss": "css", ".html": "html", ".htm": "html", ".xml": "html",
+            ".sh": "shell", ".bash": "shell", ".yml": "yaml", ".yaml": "yaml", ".md": "markdown",
+        }
+        _PALETTES = {
+            "pearl": {"keyword": "#3868C8", "type": "#087D78", "function": "#8053B7", "number": "#BA641E", "string": "#27834E", "comment": "#82939D", "decorator": "#A04D8C", "property": "#2274A4"},
+            "graphite": {"keyword": "#78AFFF", "type": "#5ADCC5", "function": "#D2A5FF", "number": "#FFC27A", "string": "#91DDA6", "comment": "#8295A5", "decorator": "#F19CDA", "property": "#83D4F4"},
+            "verdant": {"keyword": "#73B7FF", "type": "#71E2C0", "function": "#D0AAFF", "number": "#F6C27E", "string": "#98DCA4", "comment": "#8BA99D", "decorator": "#E6A8D8", "property": "#8AD9ED"},
+        }
+
+        def __init__(self, document: Any) -> None:
+            super().__init__(document)
+            self._language = ""
+            self._theme = "pearl"
+            self._formats: dict[str, QTextCharFormat] = {}
+            self._rules: list[tuple[QRegularExpression, str, int]] = []
+            self.set_style("", "pearl")
+
+        def set_style(self, path: str, theme: str) -> None:
+            language = self._EXTENSIONS.get(Path(str(path or "")).suffix.lower(), "")
+            normalized_theme = theme if theme in self._PALETTES else "pearl"
+            if language == self._language and normalized_theme == self._theme:
+                return
+            self._language = language
+            self._theme = normalized_theme
+            palette = self._PALETTES[normalized_theme]
+            self._formats = {}
+            for name, color in palette.items():
+                char_format = QTextCharFormat()
+                char_format.setForeground(QColor(color))
+                if name in {"keyword", "function", "decorator"}:
+                    char_format.setFontWeight(QFont.Weight.DemiBold)
+                if name == "comment":
+                    char_format.setFontItalic(True)
+                self._formats[name] = char_format
+
+            self._rules = []
+            if language:
+                keywords = self._KEYWORDS.get(language, "")
+                if keywords:
+                    self._rules.append((QRegularExpression(r"\b(?:" + "|".join(keywords.split()) + r")\b"), "keyword", 0))
+                if language == "css":
+                    self._rules.append((QRegularExpression(r"(?<=\{)\s*[A-Za-z_-][\w-]*(?=\s*:)"), "property", 0))
+                if language == "html":
+                    self._rules.append((QRegularExpression(r"</?([A-Za-z][\w:.-]*)"), "type", 0))
+                    self._rules.append((QRegularExpression(r"\b([\w:-]+)(?=\s*=)"), "property", 0))
+                self._rules.append((QRegularExpression(r"\b(?:def|class|function|fn|struct|enum|trait|interface|type)\s+([A-Za-z_$][\w$]*)"), "function", 1))
+                self._rules.append((QRegularExpression(r"\b[A-Z][A-Za-z0-9_]*\b"), "type", 0))
+                self._rules.append((QRegularExpression(r"\b(?:0[xX][0-9A-Fa-f_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?\d+)?)\b"), "number", 0))
+                self._rules.append((QRegularExpression(r"^\s*@[\w.]+"), "decorator", 0))
+            self.rehighlight()
+
+        def _apply_rule(self, text: str, expression: QRegularExpression, name: str, capture: int = 0) -> None:
+            match = expression.globalMatch(text)
+            while match.hasNext():
+                item = match.next()
+                start = item.capturedStart(capture)
+                length = item.capturedLength(capture)
+                if start >= 0 and length > 0:
+                    self.setFormat(start, length, self._formats[name])
+
+        def _qt_offset(self, text: str, index: int) -> int:
+            # QTextDocument positions are UTF-16 code units, while Python indexes
+            # Unicode code points. Keep comments/strings aligned after emoji too.
+            return len(text[:index].encode("utf-16-le")) // 2
+
+        def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt override
+            if not self._language:
+                return
+            for expression, name, capture in self._rules:
+                self._apply_rule(text, expression, name, capture)
+
+            quote_format = self._formats["string"]
+            comment_format = self._formats["comment"]
+            python = self._language == "python"
+            hash_comments = self._language in {"python", "shell", "yaml"}
+            slash_comments = self._language in {"javascript", "typescript", "qml", "rust", "css", "html"}
+            index = 0
+            previous_state = self.previousBlockState()
+            active_marker = {1: ("'''", quote_format), 2: ('"""', quote_format), 3: ("*/", comment_format)}.get(previous_state)
+            if active_marker:
+                marker, active_format = active_marker
+                closing = text.find(marker)
+                if closing < 0:
+                    self.setFormat(0, self._qt_offset(text, len(text)), active_format)
+                    self.setCurrentBlockState(previous_state)
+                    return
+                end = closing + len(marker)
+                self.setFormat(0, self._qt_offset(text, end), active_format)
+                index = end
+            self.setCurrentBlockState(0)
+
+            while index < len(text):
+                if python and text.startswith("'''", index):
+                    marker, state = "'''", 1
+                    active_format = quote_format
+                elif python and text.startswith('"""', index):
+                    marker, state = '"""', 2
+                    active_format = quote_format
+                elif slash_comments and text.startswith("/*", index):
+                    marker, state = "/*", 3
+                    active_format = comment_format
+                else:
+                    marker = ""
+                    state = 0
+                    active_format = quote_format
+
+                if marker:
+                    closing_marker = marker if state in {1, 2} else "*/"
+                    closing = text.find(closing_marker, index + len(marker))
+                    if closing < 0:
+                        self.setFormat(self._qt_offset(text, index), self._qt_offset(text, len(text)) - self._qt_offset(text, index), active_format)
+                        self.setCurrentBlockState(state)
+                        return
+                    end = closing + len(closing_marker)
+                    self.setFormat(self._qt_offset(text, index), self._qt_offset(text, end) - self._qt_offset(text, index), active_format)
+                    index = end
+                    continue
+
+                if hash_comments and text[index] == "#":
+                    self.setFormat(self._qt_offset(text, index), self._qt_offset(text, len(text)) - self._qt_offset(text, index), comment_format)
+                    return
+                if slash_comments and text.startswith("//", index):
+                    self.setFormat(self._qt_offset(text, index), self._qt_offset(text, len(text)) - self._qt_offset(text, index), comment_format)
+                    return
+                if text[index] in {"'", '"', "`"}:
+                    quote = text[index]
+                    end = index + 1
+                    while end < len(text):
+                        if text[end] == "\\":
+                            end += 2
+                            continue
+                        if text[end] == quote:
+                            end += 1
+                            break
+                        end += 1
+                    end = min(end, len(text))
+                    start_qt = self._qt_offset(text, index)
+                    self.setFormat(start_qt, self._qt_offset(text, end) - start_qt, quote_format)
+                    index = end
+                    continue
+                index += 1
 
     class DashboardBridge(QObject):
         """Typed, thread-safe QML boundary around :class:`AppContext`."""
@@ -113,6 +296,11 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
             self._approval_event: threading.Event | None = None
             self._approval_answer: bool | None = None
             self._lock = threading.RLock()
+            self._memory_search_generation = 0
+            self._memory_search_query = ""
+            self._memory_search_status = "ready"
+            self._memory_search_results: list[dict[str, Any]] = []
+            self._memory_record_count = -1
             self._credential_status = ""
             self._credential_busy = False
             self._last_event: dict[str, Any] = {}
@@ -134,6 +322,7 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
             self._editor_contents = ""
             self._saved_editor_contents = ""
             self._original_editor_contents = ""
+            self._editor_syntax_highlighter: Any = None
             self._opened_file_fingerprint = ""
             self._editor_has_utf8_bom = False
             self._terminal_output = ""
@@ -178,8 +367,6 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
             self.modelCatalogFinished.connect(self._finish_model_catalog)
             self._reload_transcript()
             self._restore_last_goal()
-            if not self._force_offline and self.ctx.can_run:
-                QTimer.singleShot(0, self.refreshModels)
 
         @staticmethod
         def _page_name(view: str | None) -> str:
@@ -715,6 +902,37 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
         def goalHistory(self) -> list[dict[str, Any]]:
             return list(self._goal_history)
 
+        @Property(list, notify=stateChanged)
+        def memorySearchResults(self) -> list[dict[str, Any]]:
+            with self._lock:
+                return [dict(row) for row in self._memory_search_results]
+
+        @Property(str, notify=stateChanged)
+        def memorySearchStatus(self) -> str:
+            with self._lock:
+                return self._memory_search_status
+
+        @Property(str, notify=stateChanged)
+        def memorySearchQuery(self) -> str:
+            with self._lock:
+                return self._memory_search_query
+
+        @Property(int, notify=stateChanged)
+        def memoryRecordCount(self) -> int:
+            with self._lock:
+                cached = self._memory_record_count
+            if cached >= 0:
+                return cached
+            memory = getattr(getattr(self.ctx, "runtime", None), "memory", None)
+            try:
+                count = max(0, int(memory.count())) if memory is not None else 0
+            except Exception:  # noqa: BLE001 - memory is an optional optimisation
+                count = 0
+            with self._lock:
+                if self._memory_record_count < 0:
+                    self._memory_record_count = count
+                return self._memory_record_count
+
         @Property(bool, notify=stateChanged)
         def useSubagents(self) -> bool:
             profile = self._selected_agent_profile()
@@ -805,6 +1023,19 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
         @Property(list, notify=editorChanged)
         def openTabs(self) -> list[str]:
             return list(self._open_tabs)
+
+        @Slot(QQuickTextDocument, str)
+        def attachEditorSyntaxHighlighter(self, editor_document: Any, relative_path: str) -> None:
+            """Attach/update syntax colours without changing the editable source text."""
+            try:
+                document = editor_document.textDocument()
+                highlighter = self._editor_syntax_highlighter
+                if highlighter is None or highlighter.document() != document:
+                    highlighter = WorkspaceSyntaxHighlighter(document)
+                    self._editor_syntax_highlighter = highlighter
+                highlighter.set_style(relative_path, self.appearanceTheme)
+            except Exception:  # noqa: BLE001 - syntax decoration must never block editing
+                log.debug("Could not attach workspace syntax colours", exc_info=True)
 
         @Property(float, notify=stateChanged)
         def navigationPanelWidth(self) -> float:
@@ -1543,13 +1774,32 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
             excluded = {".git", ".venv", "venv", "node_modules", "__pycache__",
                         ".pytest_cache", ".ruff_cache", ".mypy_cache", ".tox",
                         "dist", "build", ".gigaforge", *SENSITIVE_WORKSPACE_DIRECTORIES}
-            rows: list[dict[str, str]] = []
+            rows: list[dict[str, Any]] = []
             try:
                 for current, directories, names in os.walk(root):
                     directories[:] = sorted(
-                        name for name in directories if name.casefold() not in excluded
+                        name for name in directories
+                        if name.casefold() not in excluded
+                        and not name.casefold().startswith((".pytest-run-", ".tmp-pytest-"))
                     )
                     base = Path(current)
+                    for name in directories:
+                        path = base / name
+                        try:
+                            if path.is_symlink():
+                                continue
+                            relative = path.relative_to(root).as_posix()
+                            path.resolve().relative_to(root)
+                            if is_sensitive_workspace_path(relative):
+                                continue
+                        except (OSError, ValueError):
+                            continue
+                        rows.append({
+                            "path": relative,
+                            "name": name,
+                            "suffix": "",
+                            "is_directory": True,
+                        })
                     for name in sorted(names):
                         path = base / name
                         try:
@@ -1565,7 +1815,8 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
                         except (OSError, ValueError):
                             continue
                         rows.append({"path": relative, "name": name,
-                                     "suffix": path.suffix.lower()})
+                                     "suffix": path.suffix.lower(),
+                                     "is_directory": False})
                         if len(rows) >= 1200:
                             break
                     if len(rows) >= 1200:
@@ -1610,6 +1861,76 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
 
             threading.Thread(target=search, name="gigaforge-project-search", daemon=True).start()
             self.stateChanged.emit()
+
+        @Slot(str)
+        def searchMemory(self, query: str) -> None:
+            """Search saved task outcomes without blocking the QML event loop."""
+            value = " ".join(str(query or "").split())[:1000]
+            with self._lock:
+                self._memory_search_generation += 1
+                generation = self._memory_search_generation
+                self._memory_search_query = value
+                self._memory_search_status = "searching" if value else "ready"
+                self._memory_search_results = []
+            self.stateChanged.emit()
+
+            def search() -> None:
+                rows: list[dict[str, Any]] = []
+                status = "ready"
+                count = 0
+                memory = getattr(getattr(self.ctx, "runtime", None), "memory", None)
+                if memory is None:
+                    status = "unavailable"
+                else:
+                    try:
+                        count = max(0, int(memory.count()))
+                        if value:
+                            for hit in memory.retrieve(value, k=12):
+                                outcome = hit.outcome
+                                raw_path = str(outcome.target_file or "").strip().replace("\\", "/")
+                                parts = [part for part in raw_path.split("/") if part not in {"", "."}]
+                                if (
+                                    not parts
+                                    or Path(raw_path).is_absolute()
+                                    or any(part == ".." for part in parts)
+                                    or ":" in parts[0]
+                                    or is_sensitive_workspace_path("/".join(parts))
+                                ):
+                                    raw_path = ""
+                                try:
+                                    score = max(0.0, min(1.0, float(hit.score)))
+                                except (TypeError, ValueError):
+                                    score = 0.0
+                                rows.append({
+                                    "task": " ".join(str(outcome.task or "").split())[:480],
+                                    "score": score,
+                                    "success": bool(outcome.success),
+                                    "tokens": max(0, int(outcome.tokens or 0)),
+                                    "failed_step": " ".join(str(outcome.failed_step or "").split())[:120],
+                                    "fixloop_iters": max(0, int(outcome.fixloop_iters or 0)),
+                                    "target_file": raw_path[:320],
+                                    "ts": _memory_timestamp(outcome.ts),
+                                })
+                            status = "found" if rows else ("no_matches" if count else "empty")
+                        else:
+                            status = "empty" if count == 0 else "ready"
+                    except Exception as exc:  # noqa: BLE001 - memory is optional and fail-open
+                        log.debug("episodic memory search failed: %s", exc)
+                        rows = []
+                        status = "error"
+
+                with self._lock:
+                    if generation != self._memory_search_generation or self._closed:
+                        return
+                    self._memory_search_results = rows
+                    self._memory_search_status = status
+                    self._memory_record_count = count
+                try:
+                    self.stateChanged.emit()
+                except RuntimeError:  # the window may close while retrieval is finishing
+                    pass
+
+            threading.Thread(target=search, name="gigaforge-memory-search", daemon=True).start()
 
         @Slot(int, object)
         def _accept_explore_results(self, generation: int, results: Any) -> None:
@@ -2383,11 +2704,13 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
                 self._status = "Подключаю агентов…"
                 self._agent_activity.clear()
                 event_text = str(text or "").strip()
-                if attachments:
-                    filenames = ", ".join(Path(path).name for path in attachments)
-                    event_text = f"{event_text}\n\n📎 {filenames}".strip()
                 self._events.append({"kind": "command", "text": event_text,
-                                     "data": {"role": "user"}, "ts": ""})
+                                     "data": {
+                                         "role": "user",
+                                         "attachments": [
+                                             {"name": Path(path).name} for path in attachments
+                                         ],
+                                     }, "ts": ""})
                 self._attached_files.clear()
                 self._events = self._events[-250:]
                 self.eventsChanged.emit()
@@ -2400,7 +2723,17 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
             def run() -> None:
                 error = ""
                 try:
-                    for event in engine.stream(prompt):
+                    from gigaforge.ui.chat import ChatEngine
+
+                    if isinstance(engine, ChatEngine):
+                        stream = engine.stream(
+                            prompt,
+                            user_text=original_prompt,
+                            attachment_names=[Path(path).name for path in attachments],
+                        )
+                    else:
+                        stream = engine.stream(prompt)
+                    for event in stream:
                         payload = event.to_dict() if hasattr(event, "to_dict") else {
                             "kind": str(getattr(event, "kind", "say")),
                             "text": str(getattr(event, "text", "")),

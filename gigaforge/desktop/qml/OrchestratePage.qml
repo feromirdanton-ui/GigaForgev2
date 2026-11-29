@@ -11,6 +11,37 @@ Item {
     property int selectedStepIndex: -1
     readonly property var selectedStep: selectedStepIndex >= 0 && selectedStepIndex < bridge.lastSteps.length
         ? bridge.lastSteps[selectedStepIndex] : null
+    readonly property var taskPlan: {
+        const events = bridge.events
+        let taskStart = -1
+        for (let index = 0; index < events.length; index++) {
+            const event = events[index] || ({})
+            if (event.kind === "command" && ((event.data || {}).role === "user"))
+                taskStart = index
+        }
+        for (let index = events.length - 1; index > taskStart; index--) {
+            const event = events[index] || ({})
+            const data = event.data || ({})
+            if (event.kind !== "step" || data.event !== "pipeline.plan")
+                continue
+            const steps = []
+            const rawPlan = data.plan || []
+            for (let stepIndex = 0; stepIndex < rawPlan.length && steps.length < 24; stepIndex++) {
+                const description = String(rawPlan[stepIndex] || "").trim()
+                if (description.length > 0)
+                    steps.push(description)
+            }
+            if (steps.length > 0) {
+                return {
+                    steps: steps,
+                    strategy: String(data.strategy || ""),
+                    score: Number(data.score) || 0,
+                    judge: data.judge === true
+                }
+            }
+        }
+        return null
+    }
     readonly property var runtimeEvents: {
         const events = bridge.events
         let latestCommand = -1
@@ -20,6 +51,8 @@ Item {
                 latestCommand = index
         }
         return events.slice(latestCommand + 1).filter(function(event) {
+            if (event.kind === "step" && ((event.data || {}).event === "pipeline.plan"))
+                return false
             return event.kind === "step" || event.kind === "tool" || event.kind === "error"
         })
     }
@@ -148,6 +181,130 @@ Item {
                             font.family: themeTokens.mono
                             font.pixelSize: Math.round(8.5 * root.textScale)
                         }
+                    }
+                }
+            }
+
+            GlassCard {
+                objectName: "orchestrateTaskPlanCard"
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.taskPlan
+                    ? Math.min(300, 100 + Math.min(6, root.taskPlan.steps.length) * 30)
+                    : 92
+                Layout.minimumHeight: 88
+                inset: 13
+                glass: true
+                accent: root.taskPlan ? themeTokens.aqua : "transparent"
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            text: root.tr("ПЛАН ЗАДАЧИ", "TASK PLAN")
+                            color: themeTokens.mist
+                            font.family: themeTokens.mono
+                            font.pixelSize: Math.round(9.5 * root.textScale)
+                            font.letterSpacing: 1.2
+                        }
+                        Rectangle {
+                            visible: !!root.taskPlan
+                            radius: themeTokens.radiusPill
+                            color: themeTokens.aquaTint
+                            border.color: themeTokens.lineSoft
+                            implicitWidth: planCount.implicitWidth + 14
+                            implicitHeight: 20
+                            Text {
+                                id: planCount
+                                anchors.centerIn: parent
+                                text: root.taskPlan
+                                    ? root.taskPlan.steps.length + root.tr(" шагов", " steps") : ""
+                                color: themeTokens.aquaInk
+                                font.family: themeTokens.mono
+                                font.pixelSize: Math.round(8 * root.textScale)
+                                font.bold: true
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            visible: !!root.taskPlan && root.taskPlan.strategy.length > 0
+                            text: root.taskPlan ? root.taskPlan.strategy : ""
+                            color: themeTokens.ink3
+                            font.family: themeTokens.mono
+                            font.pixelSize: Math.round(8 * root.textScale)
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: 170
+                        }
+                    }
+
+                    ListView {
+                        objectName: "orchestratePlanSteps"
+                        visible: !!root.taskPlan
+                        model: root.taskPlan ? root.taskPlan.steps : []
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: root.taskPlan
+                            ? Math.min(190, Math.max(34, root.taskPlan.steps.length * 32)) : 0
+                        clip: true
+                        spacing: 2
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        delegate: RowLayout {
+                            required property string modelData
+                            required property int index
+                            width: ListView.view.width
+                            height: Math.max(30, planStepText.implicitHeight + 8)
+                            spacing: 8
+                            Rectangle {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
+                                radius: themeTokens.radiusPill
+                                color: themeTokens.surface3
+                                border.color: themeTokens.lineSoft
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: index < 9 ? "0" + String(index + 1) : String(index + 1)
+                                    color: themeTokens.aquaInk
+                                    font.family: themeTokens.mono
+                                    font.pixelSize: Math.round(7.5 * root.textScale)
+                                    font.bold: true
+                                }
+                            }
+                            Text {
+                                id: planStepText
+                                text: modelData
+                                color: themeTokens.ink2
+                                font.family: themeTokens.text
+                                font.pixelSize: Math.round(9.5 * root.textScale)
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !root.taskPlan
+                        text: bridge.running
+                            ? root.tr("План появится после завершения этапа планирования.", "The plan will appear when planning finishes.")
+                            : root.tr("Этот запуск не сохранил список шагов плана.", "This run did not record a step-by-step plan.")
+                        color: themeTokens.ink3
+                        font.family: themeTokens.text
+                        font.pixelSize: Math.round(10 * root.textScale)
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    Text {
+                        visible: !!root.taskPlan && root.taskPlan.score > 0
+                        text: root.taskPlan
+                            ? root.tr("Оценка плана · ", "Plan score · ") + root.taskPlan.score.toFixed(2)
+                            : ""
+                        color: themeTokens.ink4
+                        font.family: themeTokens.mono
+                        font.pixelSize: Math.round(7.5 * root.textScale)
                     }
                 }
             }

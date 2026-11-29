@@ -37,7 +37,12 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ["normalize_creation_hunks", "normalize_hunk_indentation", "RepairReport"]
+__all__ = [
+    "normalize_creation_hunks",
+    "normalize_hunk_counts",
+    "normalize_hunk_indentation",
+    "RepairReport",
+]
 
 #: ``--- /dev/null`` followed by ``+++ b/<path>`` and one or more hunks.
 _CREATION_BLOCK = re.compile(
@@ -91,6 +96,95 @@ def _modify_diff(rel: str, old: list[str], new: list[str]) -> str:
 
 #: ``@@ -a,b +c,d @@`` — the hunk header.
 _HUNK_HEADER = re.compile(r"^@@")
+_HUNK_COUNTS = re.compile(
+    r"^@@\s+-(?P<old_start>\d+)(?:,(?P<old_count>\d+))?\s+"
+    r"\+(?P<new_start>\d+)(?:,(?P<new_count>\d+))?\s+@@"
+    r"(?P<context>.*?)(?P<eol>\r?\n)?$"
+)
+
+
+def normalize_hunk_counts(diff: str) -> tuple[str, RepairReport]:
+    """Recount malformed unified-diff hunks from their actual body lines.
+
+    Model-generated patches sometimes claim more old/new lines than they
+    contain. The internal applier can recover from that, while standard tools
+    such as ``git apply`` reject the patch as corrupt. Recounting changes only
+    hunk metadata; file content and edits remain untouched.
+    """
+    report = RepairReport(repaired=[], skipped=[])
+    if not diff or "@@" not in diff:
+        return diff, report
+
+    lines = diff.splitlines(keepends=True)
+    out: list[str] = []
+    current_path = ""
+    changed = False
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("+++ "):
+            current_path = line[4:].strip().split("\t", 1)[0]
+            if current_path.startswith("b/"):
+                current_path = current_path[2:]
+            elif current_path == "/dev/null":
+                current_path = ""
+
+        match = _HUNK_COUNTS.match(line)
+        if match is None:
+            out.append(line)
+            index += 1
+            continue
+
+        body: list[str] = []
+        old_actual = 0
+        new_actual = 0
+        cursor = index + 1
+        while cursor < len(lines):
+            candidate = lines[cursor]
+            if candidate.startswith(("@@", "diff --git ")):
+                break
+            # Plain unified diffs can start the next file with ---/+++ and no
+            # diff --git metadata. Do not mistake a deleted/added source line
+            # for that pair unless the declared old-side count is incomplete.
+            if (
+                candidate.startswith("--- ")
+                and cursor + 1 < len(lines)
+                and lines[cursor + 1].startswith("+++ ")
+                and old_actual != int(match.group("old_count") or 1)
+            ):
+                break
+            marker = candidate[:1]
+            if marker not in {" ", "+", "-", "\\"}:
+                break
+            body.append(candidate)
+            if marker in {" ", "-"}:
+                old_actual += 1
+            if marker in {" ", "+"}:
+                new_actual += 1
+            cursor += 1
+
+        old_declared = int(match.group("old_count") or 1)
+        new_declared = int(match.group("new_count") or 1)
+        if old_actual != old_declared or new_actual != new_declared:
+            eol = match.group("eol") or ""
+            header = (
+                f"@@ -{match.group('old_start')},{old_actual} "
+                f"+{match.group('new_start')},{new_actual} @@"
+                f"{match.group('context')}{eol}"
+            )
+            out.append(header)
+            changed = True
+            path = current_path or f"hunk-{len(report.repaired) + 1}"
+            if path not in report.repaired:
+                report.repaired.append(path)
+        else:
+            out.append(line)
+        out.extend(body)
+        index = cursor
+
+    if not changed:
+        return diff, report
+    return "".join(out), report
 
 
 def _indent_of(line: str) -> int:
