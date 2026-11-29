@@ -1798,7 +1798,9 @@ ApplicationWindow {
                                         ? Math.min(360, mainWorkspacePane.width * 0.31)
                                         : mainWorkspacePane.width < 900 ? 220 : 270 : 0
                                 Layout.preferredHeight: visible
-                                    ? window.activePage === "forge" ? 142
+                                    ? window.activePage === "forge"
+                                        ? window.height < 820 ? 92
+                                            : window.height < 900 ? 112 : 142
                                         : window.height < 820 ? 92
                                             : window.height < 900 ? 112 : 130 : 0
                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -2106,6 +2108,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             visible: !bridge.goalRuntimeReady || !!bridge.startupMessage || window.activePage !== "settings"
             Rectangle {
+                id: runtimeStatusDot
                 width: 6
                 height: 6
                 radius: 3
@@ -2114,7 +2117,7 @@ ApplicationWindow {
                 SequentialAnimation on scale {
                     running: bridge.running && bridge.motionEnabled
                     loops: Animation.Infinite
-                    onStopped: parent.scale = 1
+                    onStopped: runtimeStatusDot.scale = 1
                     NumberAnimation { to: 1.35; duration: 760; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1; duration: 760; easing.type: Easing.InOutSine }
                 }

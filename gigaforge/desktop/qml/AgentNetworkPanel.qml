@@ -9,6 +9,7 @@ Item {
     property var host
     property string activeView: "graph"
     property string selectedAgentName: ""
+    property real flowPhase: 0
 
     readonly property real densityScale: host ? host.densityScale : 1.0
     readonly property var participants: host ? host.contextActiveAgents : []
@@ -124,6 +125,56 @@ Item {
                         Layout.fillWidth: true
                     }
                 }
+                Item {
+                    id: movePositionButton
+                    objectName: "agentNetworkMovePositionButton"
+                    Layout.preferredWidth: 27 * root.densityScale
+                    Layout.preferredHeight: 27 * root.densityScale
+                    property real pressX: 0
+                    Accessible.name: root.host.tr(
+                        bridge.agentNetworkPanelOnLeft
+                            ? "Переместить граф направо" : "Переместить граф налево",
+                        bridge.agentNetworkPanelOnLeft
+                            ? "Move graph to the right" : "Move graph to the left")
+                    Accessible.role: Accessible.Button
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: bridge.toggleAgentNetworkPanelPosition()
+                    Keys.onReturnPressed: bridge.toggleAgentNetworkPanelPosition()
+                    ToolTip.visible: movePositionHover.hovered
+                    ToolTip.delay: 350
+                    ToolTip.text: Accessible.name + root.tr(" · щёлкните или перетащите", " · click or drag")
+                    HoverHandler {
+                        id: movePositionHover
+                        cursorShape: Qt.OpenHandCursor
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: movePositionHover.hovered ? tokens.aquaTint : tokens.surface2
+                        border.color: tokens.lineSoft
+                    }
+                    Text {
+                        anchors.fill: parent
+                        text: "↔"
+                        color: tokens.aqua
+                        font.pixelSize: Math.round(14 * root.host.textScale)
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        onPressed: function(mouse) { movePositionButton.pressX = mouse.x }
+                        onReleased: function(mouse) {
+                            const delta = mouse.x - movePositionButton.pressX
+                            if (Math.abs(delta) >= 36)
+                                bridge.setAgentNetworkPanelPosition(delta < 0)
+                            else
+                                bridge.toggleAgentNetworkPanelPosition()
+                        }
+                    }
+                }
                 Button {
                     objectName: "agentNetworkOpenCatalog"
                     text: root.tr("Агенты", "Agents")
@@ -210,24 +261,88 @@ Item {
                             return
                         const cx = width * 0.5
                         const cy = height * 0.5
-                        ctx.lineWidth = 1.1
+                        const orbitX = Math.min(width * 0.24, 142)
+                        const orbitY = Math.min(height * 0.19, 96)
+                        ctx.globalCompositeOperation = "lighter"
+                        for (let orbit = 0; orbit < 2; orbit++) {
+                            const tilt = orbit === 0 ? -0.24 : 0.34
+                            const factor = orbit === 0 ? 0.82 : 1.08
+                            const orbitGradient = ctx.createLinearGradient(
+                                cx - orbitX * factor, cy,
+                                cx + orbitX * factor, cy)
+                            orbitGradient.addColorStop(0, tokens.aqua.toString())
+                            orbitGradient.addColorStop(0.52, tokens.cobalt.toString())
+                            orbitGradient.addColorStop(1, tokens.lilac.toString())
+                            ctx.beginPath()
+                            ctx.ellipse(cx, cy, orbitX * factor, orbitY * factor,
+                                tilt, 0, Math.PI * 2)
+                            ctx.globalAlpha = orbit === 0 ? 0.20 : 0.14
+                            ctx.strokeStyle = orbitGradient
+                            ctx.lineWidth = 1.1
+                            ctx.stroke()
+
+                            const angle = root.flowPhase * Math.PI * 2 + orbit * Math.PI
+                            const localX = Math.cos(angle) * orbitX * factor
+                            const localY = Math.sin(angle) * orbitY * factor
+                            const sparkX = cx + localX * Math.cos(tilt) - localY * Math.sin(tilt)
+                            const sparkY = cy + localX * Math.sin(tilt) + localY * Math.cos(tilt)
+                            ctx.globalAlpha = 0.82
+                            ctx.beginPath()
+                            ctx.arc(sparkX, sparkY, 2.8, 0, Math.PI * 2)
+                            ctx.fillStyle = orbit === 0 ? tokens.aqua.toString() : tokens.lilac.toString()
+                            ctx.fill()
+                        }
+
                         for (let index = 0; index < root.participants.length && index < 6; index++) {
                             const agent = root.participants[index] || ({})
                             const point = root.pointFor(index, Math.min(root.participants.length, 6), width, height)
+                            const deltaX = point.x - cx
+                            const deltaY = point.y - cy
+                            const distance = Math.max(1, Math.hypot(deltaX, deltaY))
+                            const normalX = -deltaY / distance
+                            const normalY = deltaX / distance
                             const gradient = ctx.createLinearGradient(cx, cy, point.x, point.y)
                             gradient.addColorStop(0, tokens.aqua.toString())
                             gradient.addColorStop(1, String(agent.statusColor || tokens.primary.toString()))
+                            ctx.lineCap = "round"
+                            for (let strand = -1; strand <= 1; strand++) {
+                                const sway = Math.sin(root.flowPhase * Math.PI * 2
+                                    + index * 0.83 + strand * 0.72) * 2.2
+                                const lane = strand * 3.6 + sway
+                                const c1x = cx + deltaX * 0.28 + normalX * lane
+                                const c1y = cy + deltaY * 0.18 + normalY * lane
+                                const c2x = cx + deltaX * 0.78 + normalX * lane * 0.72
+                                const c2y = cy + deltaY * 0.82 + normalY * lane * 0.72
+                                ctx.beginPath()
+                                ctx.moveTo(cx, cy)
+                                ctx.bezierCurveTo(c1x, c1y, c2x, c2y, point.x, point.y)
+                                ctx.strokeStyle = gradient
+                                ctx.globalAlpha = strand === 0 ? 0.72 : 0.28
+                                ctx.lineWidth = strand === 0 ? 1.35 : 0.86
+                                ctx.stroke()
+                            }
+
+                            const progress = (root.flowPhase + index * 0.173) % 1
+                            const inverse = 1 - progress
+                            const pulseX = inverse * inverse * inverse * cx
+                                + 3 * inverse * inverse * progress * (cx + deltaX * 0.28)
+                                + 3 * inverse * progress * progress * (cx + deltaX * 0.78)
+                                + progress * progress * progress * point.x
+                            const pulseY = inverse * inverse * inverse * cy
+                                + 3 * inverse * inverse * progress * (cy + deltaY * 0.18)
+                                + 3 * inverse * progress * progress * (cy + deltaY * 0.82)
+                                + progress * progress * progress * point.y
+                            ctx.globalAlpha = 0.42
+                            ctx.lineWidth = 1.1
                             ctx.beginPath()
-                            ctx.moveTo(cx, cy)
-                            ctx.bezierCurveTo(
-                                cx + (point.x - cx) * 0.28,
-                                cy + (point.y - cy) * 0.18,
-                                cx + (point.x - cx) * 0.78,
-                                cy + (point.y - cy) * 0.82,
-                                point.x, point.y)
-                            ctx.globalAlpha = 0.34
-                            ctx.strokeStyle = gradient
+                            ctx.arc(pulseX, pulseY, 7.2, 0, Math.PI * 2)
+                            ctx.strokeStyle = String(agent.statusColor || tokens.aqua.toString())
                             ctx.stroke()
+                            ctx.globalAlpha = 0.92
+                            ctx.beginPath()
+                            ctx.arc(pulseX, pulseY, 2.8, 0, Math.PI * 2)
+                            ctx.fillStyle = String(agent.statusColor || tokens.aqua.toString())
+                            ctx.fill()
                             ctx.globalAlpha = 1
                         }
                     }
@@ -243,6 +358,17 @@ Item {
                         target: bridge
                         function onEventsChanged() { networkLinks.requestPaint() }
                         function onStateChanged() { networkLinks.requestPaint() }
+                    }
+                }
+
+                Timer {
+                    interval: 48
+                    repeat: true
+                    running: bridge.motionEnabled && root.visible
+                        && root.activeView === "graph" && root.participants.length > 0
+                    onTriggered: {
+                        root.flowPhase = (root.flowPhase + 0.018) % 1
+                        networkLinks.requestPaint()
                     }
                 }
 

@@ -188,6 +188,7 @@ def _field_colour(root) -> tuple[int, int, int] | None:
 
 def render(
     theme: str,
+    density: str,
     width: int,
     height: int,
     out: Path,
@@ -214,6 +215,9 @@ def render(
     assert_overview_team_scope: bool = False,
     exercise_composer_modes: bool = False,
     exercise_agent_network: bool = False,
+    exercise_workspace_split: bool = False,
+    exercise_terminal_layout: bool = False,
+    exercise_task_progress: bool = False,
     capture_screenshot: bool = True,
 ) -> dict:
     """Load Main.qml with the real offline bridge, grab a frame, summarise it."""
@@ -226,7 +230,7 @@ def render(
         os.environ.setdefault("QT_QUICK_BACKEND", "software")
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
-    from PySide6.QtCore import QMetaObject, QObject, QSettings, QUrl, Qt
+    from PySide6.QtCore import QMetaObject, QObject, QPoint, QPointF, QSettings, QUrl, Qt
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickItem
@@ -268,6 +272,7 @@ def render(
     Bridge = _make_bridge_types(qt)
     bridge = Bridge(ctx, startup_message="Offline preview", view=view, offline=True)
     bridge.setAppearanceTheme(theme)
+    bridge.setDensity(density)
     if sample_context_history:
         bridge._goal_history = [
             {
@@ -417,7 +422,192 @@ def render(
                     f"buttonFound={button is not None} clicked={invoked} "
                     f"active={panel.property('activeView')} content={state}"
                 )
-        print("agent-network graph=ok flow=ok tasks=ok passed")
+        split_items = []
+        pending_split_items = [window.findChild(QQuickItem, "forgeTaskSplit")]
+        while pending_split_items:
+            item = pending_split_items.pop()
+            if item is None:
+                continue
+            split_items.append(item)
+            pending_split_items.extend(item.childItems())
+        split_named_items = {
+            item.objectName(): item for item in split_items if item.objectName()
+        }
+        move_button = network_named_items.get("agentNetworkMovePositionButton")
+        chat = split_named_items.get("forgeChatPane")
+        if move_button is None or chat is None:
+            raise SystemExit("Agent workspace panel position control is missing")
+        original_side = bool(bridge.agentNetworkPanelOnLeft)
+        move_point = move_button.mapToScene(
+            QPointF(move_button.width() / 2, move_button.height() / 2)
+        )
+        move_start = QPoint(round(move_point.x()), round(move_point.y()))
+        move_end = QPoint(move_start.x() + (76 if original_side else -76), move_start.y())
+        QTest.mousePress(window, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, move_start)
+        QTest.qWait(40)
+        QTest.mouseMove(window, move_end, 120)
+        QTest.mouseRelease(window, Qt.MouseButton.LeftButton,
+                           Qt.KeyboardModifier.NoModifier, move_end)
+        QTest.qWait(80)
+        app.processEvents()
+        network_x = float(panel.x())
+        chat_x = float(chat.x())
+        side_changed = bool(bridge.agentNetworkPanelOnLeft) != original_side
+        order_matches = network_x < chat_x if bridge.agentNetworkPanelOnLeft else chat_x < network_x
+        if not side_changed or not order_matches:
+            if bool(bridge.agentNetworkPanelOnLeft) != original_side:
+                bridge.toggleAgentNetworkPanelPosition()
+            raise SystemExit(
+                "Agent workspace panel drag did not move it to the opposite side: "
+                f"onLeft={bridge.agentNetworkPanelOnLeft} "
+                f"chatX={chat_x:.1f} networkX={network_x:.1f}"
+            )
+        new_side = "left" if bridge.agentNetworkPanelOnLeft else "right"
+        click_point = move_button.mapToScene(
+            QPointF(move_button.width() / 2, move_button.height() / 2)
+        )
+        QTest.mouseClick(
+            window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(round(click_point.x()), round(click_point.y())),
+        )
+        QTest.qWait(80)
+        app.processEvents()
+        if bool(bridge.agentNetworkPanelOnLeft) != original_side:
+            if bool(bridge.agentNetworkPanelOnLeft) != original_side:
+                bridge.toggleAgentNetworkPanelPosition()
+            raise SystemExit("Agent workspace panel click could not restore its original order")
+        tabs = window.findChild(QQuickItem, "forgeWorkspaceTabs")
+        tab_items = []
+        pending_tab_items = [tabs]
+        while pending_tab_items:
+            item = pending_tab_items.pop()
+            if item is None:
+                continue
+            tab_items.append(item)
+            pending_tab_items.extend(item.childItems())
+        visibility_button = next(
+            (item for item in tab_items if item.objectName() == "agentNetworkVisibilityButton"),
+            None,
+        )
+        if visibility_button is None or not visibility_button.isVisible():
+            ancestry = []
+            ancestor = visibility_button
+            while ancestor is not None and len(ancestry) < 8:
+                ancestry.append({
+                    "name": ancestor.objectName(),
+                    "visible": bool(ancestor.property("visible")),
+                    "isVisible": bool(ancestor.isVisible()),
+                    "size": [float(ancestor.width()), float(ancestor.height())],
+                })
+                ancestor = ancestor.parentItem()
+            raise SystemExit(
+                "Agent workspace graph visibility control is not visible: "
+                f"found={visibility_button is not None} "
+                f"visible={bool(visibility_button.isVisible()) if visibility_button else None} "
+                f"tabs={None if tabs is None else [float(tabs.width()), float(tabs.height()), bool(tabs.isVisible())]} "
+                f"ancestry={ancestry} "
+                f"toggle={bridge.agentNetworkPanelVisible} "
+                f"panel={bool(panel.isVisible())}"
+            )
+        original_visibility = bool(bridge.agentNetworkPanelVisible)
+        original_chat_width = float(chat.width())
+        original_network_width = float(panel.width())
+        visibility_point = visibility_button.mapToScene(
+            QPointF(visibility_button.width() / 2, visibility_button.height() / 2)
+        )
+        QTest.mouseClick(
+            window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(round(visibility_point.x()), round(visibility_point.y())),
+        )
+        QTest.qWait(100)
+        app.processEvents()
+        hidden = not bool(bridge.agentNetworkPanelVisible) and not panel.isVisible()
+        hidden_chat_width = float(chat.width())
+        saved_hidden = bool(bridge._settings.value(
+            "workspace/agentNetworkPanelVisible", True, type=bool
+        )) is False
+        invoked = QMetaObject.invokeMethod(visibility_button, "click")
+        QTest.qWait(100)
+        app.processEvents()
+        saved_restored = bool(bridge._settings.value(
+            "workspace/agentNetworkPanelVisible", False, type=bool
+        )) is original_visibility
+        chat_expanded = hidden_chat_width >= original_chat_width + max(
+            24.0, original_network_width * 0.4
+        )
+        if (
+            not hidden
+            or not saved_hidden
+            or not invoked
+            or not saved_restored
+            or not chat_expanded
+            or bool(bridge.agentNetworkPanelVisible) != original_visibility
+            or not panel.isVisible()
+        ):
+            bridge.setAgentNetworkPanelVisible(original_visibility)
+            raise SystemExit(
+                "Agent workspace graph did not collapse and restore: "
+                f"hidden={hidden} visible={bridge.agentNetworkPanelVisible} "
+                f"panelVisible={panel.isVisible()} savedHidden={saved_hidden} "
+                f"savedRestored={saved_restored} chatExpanded={chat_expanded} "
+                f"chatWidth={original_chat_width:.1f}->{hidden_chat_width:.1f}"
+            )
+        print(
+            f"agent-network graph=ok flow=ok tasks=ok drag={new_side} "
+            f"visibility=hide|restore chat={original_chat_width:.0f}->{hidden_chat_width:.0f} "
+            "persisted"
+        )
+    if exercise_workspace_split:
+        if view != "forge" or not (sample_chat or sample_goal):
+            raise SystemExit("workspace split exercise requires --view forge and --sample-chat or --sample-goal")
+        split = window.findChild(QQuickItem, "forgeTaskSplit")
+        chat = window.findChild(QQuickItem, "forgeChatPane")
+        network = window.findChild(QQuickItem, "forgeAgentNetwork")
+        if any(item is None or not item.isVisible() for item in (split, chat, network)):
+            raise SystemExit("resizable Agent workspace panels are not visible")
+        before_width = float(network.width())
+        visual_items = []
+        pending_items = [split]
+        while pending_items:
+            item = pending_items.pop()
+            if item is None:
+                continue
+            visual_items.append(item)
+            pending_items.extend(item.childItems())
+        handle = next((item for item in visual_items
+                       if item.objectName() == "forgeTaskSplitHandle" and item.isVisible()), None)
+        if handle is None:
+            raise SystemExit("Agent workspace resize handle was not created")
+        scene_point = handle.mapToScene(QPointF(handle.width() / 2, handle.height() / 2))
+        start = QPoint(round(scene_point.x()), round(scene_point.y()))
+        end = QPoint(start.x() + 72, start.y())
+        QTest.mousePress(window, Qt.MouseButton.LeftButton,
+                         Qt.KeyboardModifier.NoModifier, start)
+        QTest.mouseMove(window, end, 120)
+        QTest.mouseRelease(window, Qt.MouseButton.LeftButton,
+                           Qt.KeyboardModifier.NoModifier, end)
+        QTest.qWait(120)
+        app.processEvents()
+        after_width = float(network.width())
+        stored_width = float(bridge.agentNetworkPanelWidth)
+        if abs(after_width - before_width) < 12 or abs(stored_width - after_width) > 2:
+            raise SystemExit(
+                "Agent workspace split did not resize and persist: "
+                f"before={before_width:.1f} after={after_width:.1f} stored={stored_width:.1f} "
+                f"split={[float(split.width()), float(split.height())]} "
+                f"handle={[float(handle.x()), float(handle.y()), float(handle.width()), float(handle.height())]} "
+                f"chat={[float(chat.x()), float(chat.width())]} networkX={float(network.x()):.1f} "
+                f"onLeft={bridge.agentNetworkPanelOnLeft} density={bridge.density}"
+            )
+        print(
+            f"workspace-split resized={before_width:.0f}->{after_width:.0f} "
+            f"saved={stored_width:.0f} passed"
+        )
     living_field = window.findChild(QQuickItem, "livingField")
     field_renderer = str(living_field.property("rendererName") or "unknown") if living_field else "missing"
     field_scale = float(living_field.property("renderScale") or 0) if living_field else 0
@@ -492,21 +682,96 @@ def render(
         visible_agent_cards = [card for card in agent_cards if card.isVisible()]
         expected_visible = bool(sample_chat or sample_goal)
         expected_agents_visible = bool(sample_subagents)
+        progress_strip = window.findChild(QQuickItem, "forgeTaskProgressStrip")
+        expected_progress_visible = view == "forge" and expected_visible
         if (
             bool(visible_cards) != expected_visible
             or bool(visible_artifact_cards) != expected_visible
             or bool(visible_agent_cards) != expected_agents_visible
+            or (view == "forge" and progress_strip is None)
+            or (progress_strip is not None and progress_strip.isVisible() != expected_progress_visible)
         ):
             raise SystemExit(
                 "task-result card scope mismatch: "
                 f"mode={bridge.mode} reports={len(visible_cards)} "
                 f"artifacts={len(visible_artifact_cards)} "
-                f"agents={len(visible_agent_cards)}"
+                f"agents={len(visible_agent_cards)} "
+                f"progressStrip={progress_strip.isVisible() if progress_strip else 'missing'}"
             )
+        if expected_progress_visible:
+            phase_names = {
+                item.objectName() for item in visual_items if item.isVisible() and item.objectName()
+            }
+            missing = [
+                key for key in ("ready", "thinking", "research", "execution", "verification", "finish")
+                if "taskPhase_" + key not in phase_names
+            ]
+            if missing:
+                raise SystemExit(
+                    "task progress strip is missing one or more runtime phases: "
+                    f"{missing}"
+                )
+            phase_items = {
+                item.objectName().removeprefix("taskPhase_"): item
+                for item in visual_items
+                if item.objectName().startswith("taskPhase_")
+            }
+            if any(phase_items[key].property("phaseState") != "done"
+                   for key in ("ready", "thinking", "research", "execution", "verification", "finish")):
+                raise SystemExit("completed task progress strip does not reflect its verified events")
+            if exercise_task_progress:
+                original_events = bridge._events
+                original_running = bridge._running
+                original_goal_running = bridge._goal_runtime_running
+                report_index = next((
+                    index for index in range(len(original_events) - 1, -1, -1)
+                    if (original_events[index].get("data") or {}).get("completion_report") is True
+                ), -1)
+                if report_index < 0:
+                    raise SystemExit("task progress exercise requires a completion report")
+                active_states = {}
+                try:
+                    bridge._events = original_events[:report_index]
+                    bridge._running = not sample_goal
+                    bridge._goal_runtime_running = bool(sample_goal)
+                    bridge.eventsChanged.emit()
+                    bridge.stateChanged.emit()
+                    QTest.qWait(80)
+                    app.processEvents()
+                    active_visual_items = []
+                    active_pending_items = [window.contentItem()]
+                    while active_pending_items:
+                        item = active_pending_items.pop()
+                        if item is None:
+                            continue
+                        active_visual_items.append(item)
+                        active_pending_items.extend(item.childItems())
+                    active_phase_items = {
+                        item.objectName().removeprefix("taskPhase_"): item
+                        for item in active_visual_items
+                        if item.objectName().startswith("taskPhase_")
+                    }
+                    active_states = {
+                        key: str(item.property("phaseState"))
+                        for key, item in active_phase_items.items()
+                    }
+                finally:
+                    bridge._events = original_events
+                    bridge._running = original_running
+                    bridge._goal_runtime_running = original_goal_running
+                    bridge.eventsChanged.emit()
+                    bridge.stateChanged.emit()
+                    app.processEvents()
+                if active_states.get("verification") != "active" or active_states.get("finish") != "pending":
+                    raise SystemExit(
+                        "running task phase did not follow the live verification event: "
+                        f"{active_states}"
+                    )
+                print("task-progress running=verification complete=verified passed")
         print(
             f"task-card-scope mode={bridge.mode} "
             f"reports={len(visible_cards)} artifacts={len(visible_artifact_cards)} "
-            f"agents={len(visible_agent_cards)} passed"
+            f"agents={len(visible_agent_cards)} progress-strip={expected_progress_visible} passed"
         )
     if expand_task_checks:
         if not (sample_chat or sample_goal) or view != "forge":
@@ -745,6 +1010,71 @@ def render(
         if find_field.isVisible():
             raise SystemExit("Escape did not close editor search")
         print("editor-find query=property next_previous=passed ctrl_f_escape=passed")
+    if exercise_terminal_layout:
+        if view != "files":
+            raise SystemExit("terminal layout exercise requires --view files")
+        split = window.findChild(QQuickItem, "workspaceSplit")
+        button = window.findChild(QObject, "terminalLayoutButton")
+        if split is None or button is None or not split.isVisible() or not button.isVisible():
+            raise SystemExit("editor/terminal layout controls are not visible")
+        original_side_by_side = bool(bridge.terminalSideBySide)
+        button_clicks = [0]
+        button.clicked.connect(lambda: button_clicks.__setitem__(0, button_clicks[0] + 1))
+        click_point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2))
+        QTest.mouseClick(
+            window,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+            QPoint(round(click_point.x()), round(click_point.y())),
+        )
+        QTest.qWait(80)
+        app.processEvents()
+        first_click_count = button_clicks[0]
+        expected_orientation = Qt.Orientation.Vertical if original_side_by_side else Qt.Orientation.Horizontal
+        if (
+            bool(bridge.terminalSideBySide) == original_side_by_side
+            or split.property("orientation") != expected_orientation
+            or button_clicks[0] != 1
+        ):
+            raise SystemExit(
+                "terminal placement control did not update editor/console orientation: "
+                f"sideBySide={bridge.terminalSideBySide} orientation={split.property('orientation')} "
+                f"buttonSignals={button_clicks[0]}"
+            )
+        QTest.qWait(550)
+        app.processEvents()
+        # A second window-level synthetic pointer can be dropped by Qt while
+        # SplitView is rebuilding the scene after orientation changes. The
+        # first leg above is a physical QTest click; invoke the same QML
+        # control's click action for the reverse leg so its onClicked handler
+        # and the restored geometry are both exercised deterministically.
+        invoked = QMetaObject.invokeMethod(button, "click")
+        if not invoked:
+            bridge.setTerminalSideBySide(original_side_by_side)
+            raise SystemExit("terminal layout button click action could not be invoked")
+        QTest.qWait(80)
+        app.processEvents()
+        restored_orientation = (
+            Qt.Orientation.Horizontal if original_side_by_side else Qt.Orientation.Vertical
+        )
+        if (
+            bool(bridge.terminalSideBySide) != original_side_by_side
+            or split.property("orientation") != restored_orientation
+            or button_clicks[0] != 2
+        ):
+            bridge.setTerminalSideBySide(original_side_by_side)
+            raise SystemExit(
+                "terminal layout control could not restore the original arrangement: "
+                f"initial={original_side_by_side} buttonSignals={first_click_count}->{button_clicks[0]} "
+                f"window=({window.width()},{window.height()}) "
+                f"sideBySide={bridge.terminalSideBySide} buttonVisible={button.isVisible()} "
+                f"buttonEnabled={button.isEnabled()} buttonGeometry="
+                f"({button.x():.1f},{button.y():.1f},{button.width():.1f},{button.height():.1f}) "
+                f"orientation={split.property('orientation')}"
+            )
+        print(
+            "terminal-layout direction=side-by-side|below toggle=ok restore=ok passed"
+        )
     if exercise_artifact_open:
         if not sample_chat or view not in (None, "overview"):
             raise SystemExit("artifact-open preview requires --view overview --sample-chat")
@@ -989,6 +1319,7 @@ def summarise(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--theme", default="pearl", choices=["pearl", "graphite", "verdant"])
+    parser.add_argument("--density", default="airy", choices=["airy", "compact"])
     parser.add_argument("--width", type=int, default=1440)
     parser.add_argument("--height", type=int, default=900)
     parser.add_argument(
@@ -1111,11 +1442,27 @@ def main() -> int:
         action="store_true",
         help="Click Graph/Flow/Tasks in the Agent workspace and verify each live panel is revealed.",
     )
+    parser.add_argument(
+        "--exercise-workspace-split",
+        action="store_true",
+        help="Drag the Agent workspace splitter and verify the new panel width is saved.",
+    )
+    parser.add_argument(
+        "--exercise-terminal-layout",
+        action="store_true",
+        help="Toggle the editor/terminal split direction and verify the layout returns to its original state.",
+    )
+    parser.add_argument(
+        "--exercise-task-progress",
+        action="store_true",
+        help="Move a sample task back to its live verification step and confirm the phase strip updates.",
+    )
     parser.add_argument("--out", default="/tmp/qml.png")
     args = parser.parse_args()
 
     result = render(
         args.theme,
+        args.density,
         args.width,
         args.height,
         Path(args.out),
@@ -1142,6 +1489,9 @@ def main() -> int:
         assert_overview_team_scope=args.assert_overview_team_scope,
         exercise_composer_modes=args.exercise_composer_modes,
         exercise_agent_network=args.exercise_agent_network,
+        exercise_workspace_split=args.exercise_workspace_split,
+        exercise_terminal_layout=args.exercise_terminal_layout,
+        exercise_task_progress=args.exercise_task_progress,
         capture_screenshot=not args.no_screenshot,
     )
     if args.no_screenshot:

@@ -172,13 +172,15 @@ Item {
                                 }
                             }
                             Text {
-                                text: root.host.graphicsQualityState === "full"
-                                    ? root.host.tr("100% · авто", "100% · auto")
-                                    : root.host.graphicsQualityPressure === 1 ? "84%" : "68%"
+                                text: "LOD " + Math.round(root.host.graphicsRenderScale * 100) + "%"
                                 color: root.host.graphicsQualityPressure === 0
-                                    ? themeTokens.mint : themeTokens.aquaInk
+                                    ? themeTokens.mint
+                                    : root.host.graphicsQualityPressure === 1
+                                        ? themeTokens.aquaInk : themeTokens.amberInk
                                 font.family: themeTokens.mono
                                 font.pixelSize: Math.round(9.5 * root.host.textScale)
+                                Accessible.name: root.host.tr("Масштаб рендеринга ", "Render scale ")
+                                    + Math.round(root.host.graphicsRenderScale * 100) + "%"
                             }
                         }
                     }

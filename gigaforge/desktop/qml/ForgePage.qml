@@ -23,6 +23,8 @@ Item {
     readonly property var latestTaskReportData: latestTaskReportIndex >= 0
         ? ((root.host.chatTranscriptEvents[latestTaskReportIndex] || {}).data || ({})) : ({})
     readonly property bool hasTaskArtifacts: (latestTaskReportData.files || []).length > 0
+    readonly property real networkPanelMinimumWorkspaceWidth:
+        (390 + 12 + 24) * root.host.densityScale + 340
     readonly property real headerCoreSize: Math.round(
         Math.max(52, Math.min(96, root.width * 0.105)) * root.host.densityScale
     )
@@ -86,6 +88,23 @@ Item {
                     root.host.navigateTo("files", false)
             }
         }
+    }
+
+    function syncAgentNetworkPanelOrder() {
+        if (!taskWorkspaceBody || taskWorkspaceBody.count < 2)
+            return
+        let networkIndex = -1
+        let networkLastIndex = -1
+        for (let index = 0; index < taskWorkspaceBody.count; index++) {
+            const item = taskWorkspaceBody.itemAt(index)
+            if (item === agentNetworkPanel) {
+                networkIndex = index
+                networkLastIndex = bridge.agentNetworkPanelOnLeft ? 0 : taskWorkspaceBody.count - 1
+                break
+            }
+        }
+        if (networkIndex >= 0 && networkIndex !== networkLastIndex)
+            taskWorkspaceBody.moveItem(networkIndex, networkLastIndex)
     }
 
     ThemeTokens {
@@ -211,23 +230,57 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 38 * root.host.densityScale : 0
                 host: root.host
+                networkToggleVisible: root.width >= root.networkPanelMinimumWorkspaceWidth
                 onActivated: root.activateWorkspaceTab(key)
+            }
+            TaskProgressStrip {
+                objectName: "forgeTaskProgressStrip"
+                visible: bridge.mode !== "chat" && root.host.hasCurrentTask
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 30 * root.host.densityScale : 0
+                host: root.host
             }
             Rectangle { Layout.fillWidth: true
                 height: 1
                 color: themeTokens.rule }
-            RowLayout {
+            SplitView {
                 id: taskWorkspaceBody
+                objectName: "forgeTaskSplit"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 11 * root.host.densityScale
+                orientation: Qt.Horizontal
+                spacing: 4 * root.host.densityScale
+                handle: Rectangle {
+                    objectName: "forgeTaskSplitHandle"
+                    implicitWidth: 8 * root.host.densityScale
+                    implicitHeight: 28 * root.host.densityScale
+                    radius: width / 2
+                    color: "transparent"
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: taskWorkspaceBody.resizing ? 3 : 2
+                        height: taskWorkspaceBody.resizing ? 42 : 28
+                        radius: width / 2
+                        color: taskWorkspaceBody.resizing ? themeTokens.aqua : themeTokens.lineStrong
+                        Behavior on height {
+                            NumberAnimation {
+                                duration: bridge.motionEnabled ? 150 : 0
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                    }
+                }
+                onResizingChanged: {
+                    if (!resizing && agentNetworkPanel.visible)
+                        bridge.saveAgentNetworkPanelWidth(agentNetworkPanel.width)
+                }
 
                 Item {
                     id: chatPane
                     objectName: "forgeChatPane"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumWidth: 390 * root.host.densityScale
+                    SplitView.fillWidth: true
+                    SplitView.fillHeight: true
+                    SplitView.minimumWidth: 390 * root.host.densityScale
 
                     GlassCard {
                         anchors.fill: parent
@@ -879,14 +932,24 @@ Item {
                 }
 
                 AgentNetworkPanel {
+                    id: agentNetworkPanel
                     objectName: "forgeAgentNetwork"
                     host: root.host
-                    visible: bridge.mode !== "chat" && root.width >= 1080
-                    Layout.preferredWidth: visible
-                        ? Math.min(540 * root.host.densityScale, root.width * 0.42) : 0
-                    Layout.minimumWidth: visible ? 360 * root.host.densityScale : 0
-                    Layout.maximumWidth: 610 * root.host.densityScale
-                    Layout.fillHeight: true
+                    visible: bridge.mode !== "chat"
+                        && root.width >= root.networkPanelMinimumWorkspaceWidth
+                        && bridge.agentNetworkPanelVisible
+                    SplitView.preferredWidth: visible
+                        ? Math.min(bridge.agentNetworkPanelWidth,
+                            Math.max(360, root.width * 0.42)) : 0
+                    SplitView.minimumWidth: visible ? 340 : 0
+                    SplitView.maximumWidth: 760
+                    SplitView.fillHeight: true
+                }
+            }
+            Connections {
+                target: bridge
+                function onAgentNetworkPanelPositionChanged() {
+                    Qt.callLater(root.syncAgentNetworkPanelOrder)
                 }
             }
             RowLayout {
@@ -915,4 +978,6 @@ Item {
             }
         }
     }
+
+    Component.onCompleted: Qt.callLater(root.syncAgentNetworkPanelOrder)
 }

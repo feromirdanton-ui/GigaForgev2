@@ -41,11 +41,21 @@ Item {
     readonly property real deviceScale: Window.window ? Math.max(1, Window.window.devicePixelRatio) : 1
     readonly property real estimatedPixels: Math.max(1, width * height * deviceScale * deviceScale)
     readonly property real qualityScale: loadPressure === 0 ? 1.0
-        : loadPressure === 1 ? 0.84 : 0.68
-    readonly property real renderScale: Math.min(1, Math.sqrt(1250000 / estimatedPixels)) * qualityScale
+        : loadPressure === 1 ? 0.90 : 0.78
+    readonly property real renderPixelBudget: useGpuField ? 2800000 : 1250000
+    readonly property real renderScale: Math.min(1,
+        Math.sqrt(renderPixelBudget / estimatedPixels)) * qualityScale
+    readonly property real fiberBudget: loadPressure === 0 ? 1.0
+        : loadPressure === 1 ? 0.92 : 0.82
+    readonly property real particleBudget: loadPressure === 0 ? 1.0
+        : loadPressure === 1 ? 0.78 : 0.55
+    readonly property real opticsBudget: loadPressure === 0 ? 1.0
+        : loadPressure === 1 ? 0.82 : 0.60
+    readonly property real anatomyBudget: loadPressure === 0 ? 1.0
+        : loadPressure === 1 ? 0.88 : 0.72
     readonly property real detailLevel: Math.max(0.34,
         (estimatedPixels > 2200000 ? 0.48 : estimatedPixels > 1050000 ? 0.72 : 1.0)
-        * (loadPressure === 0 ? 1.0 : loadPressure === 1 ? 0.84 : 0.68))
+        * (loadPressure === 0 ? 1.0 : loadPressure === 1 ? 0.92 : 0.84))
     readonly property int baseFrameInterval: estimatedPixels > 2200000 ? 50
         : estimatedPixels > 1050000 ? 40 : 33
     readonly property int frameInterval: Math.round(baseFrameInterval
@@ -78,6 +88,8 @@ Item {
         property real energy: root.energyLevel
         property real fieldIntensity: root.fieldIntensity
         property real detailLevel: root.detailLevel
+        property vector4d renderBudget: Qt.vector4d(root.fiberBudget,
+            root.particleBudget, root.opticsBudget, root.anatomyBudget)
         property real aspect: width / Math.max(1, height)
         property color energyColor: root.energyColor
         property color secondaryColor: root.secondaryEnergyColor
@@ -101,6 +113,7 @@ Item {
         scale: root.renderScale > 0 ? 1 / root.renderScale : 1
         transformOrigin: Item.TopLeft
         visible: !root.useGpuField
+        z: 2
         renderStrategy: Canvas.Cooperative
         antialiasing: true
         contextType: "2d"
@@ -215,6 +228,56 @@ Item {
                 : cubicY(middle, secondPeak, secondValley, end, (progress - 0.5) * 2)
         }
 
+        function edgeFiber(ctx, side, lane, gradient, lineWidth, alpha) {
+            const inward = side === 0 ? 1 : -1
+            const spread = lane - 2
+            const motion = root.phase + lane * 0.47 + side * 1.3
+            const startX = side === 0 ? width * 0.012 : width * 0.988
+            const endX = side === 0
+                ? width * (0.19 + lane * 0.018)
+                : width * (0.81 - lane * 0.018)
+            const startY = height * (0.63 + lane * 0.018)
+            const endY = height * (0.965 + Math.sin(motion * 0.21) * 0.012)
+            const bend = Math.sin(motion * 0.28) * height * 0.025
+
+            ctx.beginPath()
+            ctx.moveTo(startX, startY)
+            ctx.bezierCurveTo(
+                startX + inward * width * (0.025 + lane * 0.004),
+                height * (0.76 + spread * 0.012),
+                startX + inward * width * (0.15 + lane * 0.01),
+                height * 0.92 + bend,
+                endX, endY)
+            ctx.strokeStyle = gradient
+            ctx.lineCap = "round"
+            ctx.lineJoin = "round"
+            ctx.globalAlpha = alpha * (0.72 + 0.28 * Math.sin(motion * 0.18 + lane))
+            ctx.lineWidth = lineWidth * 3.0
+            ctx.stroke()
+            ctx.globalAlpha *= 0.72
+            ctx.lineWidth *= 0.48
+            ctx.stroke()
+            ctx.globalAlpha = 1
+        }
+
+        function orbitalCurrent(ctx, cx, cy, rx, ry, rotation,
+                                colour, lineWidth, alpha) {
+            ctx.save()
+            ctx.globalCompositeOperation = "lighter"
+            ctx.globalAlpha = alpha
+            ctx.strokeStyle = rgba(colour, 0.74)
+            ctx.lineWidth = lineWidth * 2.8
+            ctx.lineCap = "round"
+            ctx.beginPath()
+            ctx.ellipse(cx, cy, rx, ry, rotation, 0, Math.PI * 2)
+            ctx.stroke()
+            ctx.globalAlpha *= 0.62
+            ctx.strokeStyle = rgba(colour, 0.86)
+            ctx.lineWidth = Math.max(0.45, lineWidth * 0.58)
+            ctx.stroke()
+            ctx.restore()
+        }
+
         function photon(ctx, x, y, radius, colour, strength) {
             const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 3.8)
             halo.addColorStop(0, rgba(colour, strength * 0.48))
@@ -264,7 +327,8 @@ Item {
             const amplitude = Math.min(height * 0.082, 70)
             ribbon(ctx, textClearStart, width, topY, amplitude * 0.76, 0, palette,
                 Math.max(0.9, width * 0.00125), root.fieldIntensity * 0.58)
-            const upperCount = root.detailLevel > 0.72 ? 9 : root.detailLevel > 0.48 ? 6 : 4
+            const upperBaseCount = root.detailLevel > 0.72 ? 9 : root.detailLevel > 0.48 ? 6 : 4
+            const upperCount = Math.max(3, Math.round(upperBaseCount * root.fiberBudget))
             for (let lane = 0; lane < upperCount; lane++) {
                 const spread = lane - (upperCount - 1) * 0.5
                 flowFiber(ctx, width * 0.46, width, topY, amplitude * 0.72,
@@ -272,7 +336,8 @@ Item {
                     Math.max(0.68, width * 0.00068), root.fieldIntensity * 0.42)
             }
 
-            const photonCount = root.detailLevel > 0.72 ? 5 : root.detailLevel > 0.48 ? 3 : 1
+            const photonBaseCount = root.detailLevel > 0.72 ? 5 : root.detailLevel > 0.48 ? 3 : 1
+            const photonCount = Math.max(1, Math.round(photonBaseCount * root.particleBudget))
             for (let index = 0; index < photonCount; index++) {
                 const progress = 0.5 + ((phase * 0.055 + index * 0.193) % 0.5)
                 const x = width * progress
@@ -282,47 +347,99 @@ Item {
                     spread * height * 0.008, spread * 0.12)
                 const colour = progress > 0.76 ? root.tertiaryEnergyColor : root.secondaryEnergyColor
                 photon(ctx, x, y, Math.max(2.2, Math.min(width, height) * 0.0048),
-                    colour, root.fieldIntensity * (0.58 + root.energyLevel * 0.24))
+                    colour, root.fieldIntensity * root.particleBudget
+                        * (0.58 + root.energyLevel * 0.24))
             }
 
-            const midY = height * (0.4 + Math.sin(phase * 0.18) * 0.018)
+            const midY = height * (0.50 + Math.sin(phase * 0.18) * 0.022)
             if (root.detailLevel > 0.56) {
                 for (let lane = 0; lane < 4; lane++) {
                     const spread = lane - 1.5
-                    flowFiber(ctx, width * 0.52, width, midY,
+                    flowFiber(ctx, width * 0.12, width * 0.94, midY,
                         Math.min(height * 0.054, 44), spread * height * 0.006,
                         1.2 + spread * 0.12, palette,
-                        Math.max(0.56, width * 0.00056), root.fieldIntensity * 0.19)
+                        Math.max(0.56, width * 0.00056),
+                        root.fieldIntensity * root.fiberBudget * 0.22)
                 }
+            }
+
+            // Orbiting currents frame the living core; paired edge braids add
+            // depth without sending bright strands through the text column.
+            const coreX = width * 0.77
+            const coreY = height * 0.19
+            const orbitBaseX = Math.min(width * 0.12, height * 0.22)
+            const orbitBaseY = Math.min(height * 0.09, width * 0.07)
+            const orbitCount = Math.max(1, Math.ceil(3 * root.opticsBudget))
+            for (let orbit = 0; orbit < orbitCount; orbit++) {
+                const factor = 0.72 + orbit * 0.22
+                const orbitColour = orbit === 1
+                    ? root.tertiaryEnergyColor : root.secondaryEnergyColor
+                orbitalCurrent(ctx, coreX, coreY, orbitBaseX * factor,
+                    orbitBaseY * (1.16 - orbit * 0.06),
+                    Math.sin(phase * 0.11 + orbit) * 0.16 + (orbit - 1) * 0.18,
+                    orbitColour, Math.max(0.58, width * 0.00048),
+                    root.fieldIntensity * root.opticsBudget * (0.14 - orbit * 0.018))
+            }
+            const orbitAngle = phase * 0.21
+            const orbitSparkX = coreX + Math.cos(orbitAngle) * orbitBaseX * 0.92
+            const orbitSparkY = coreY + Math.sin(orbitAngle) * orbitBaseY * 1.08
+            ctx.fillStyle = rgba(root.secondaryEnergyColor, 0.92)
+            ctx.beginPath()
+            ctx.arc(orbitSparkX, orbitSparkY,
+                Math.max(1.15, Math.min(width, height) * 0.0024), 0, Math.PI * 2)
+            ctx.fill()
+            if (root.detailLevel > 0.48 && root.opticsBudget > 0.55) {
+                ctx.fillStyle = rgba(root.tertiaryEnergyColor, 0.84)
+                ctx.beginPath()
+                ctx.arc(coreX + Math.cos(orbitAngle + Math.PI) * orbitBaseX * 0.92,
+                    coreY + Math.sin(orbitAngle + Math.PI) * orbitBaseY * 1.08,
+                    Math.max(0.95, Math.min(width, height) * 0.0019), 0, Math.PI * 2)
+                ctx.fill()
             }
 
             const lowerY = height * (0.985 + Math.sin(phase * 0.19) * 0.008)
             ribbon(ctx, width * 0.04, width, lowerY, Math.min(height * 0.034, 32),
-                -height * 0.01, palette, Math.max(0.75, width * 0.0010), root.fieldIntensity * 0.41)
-            const lowerCount = root.detailLevel > 0.72 ? 7 : root.detailLevel > 0.48 ? 5 : 4
+                -height * 0.01, palette, Math.max(0.75, width * 0.0010),
+                root.fieldIntensity * root.fiberBudget * 0.41)
+            const lowerBaseCount = root.detailLevel > 0.72 ? 7 : root.detailLevel > 0.48 ? 5 : 4
+            const lowerCount = Math.max(3, Math.round(lowerBaseCount * root.fiberBudget))
             for (let lane = 0; lane < lowerCount; lane++) {
                 const spread = lane - (lowerCount - 1) * 0.5
                 flowFiber(ctx, 0, width, lowerY, Math.min(height * 0.042, 38),
                     spread * height * 0.008, 2.3 + spread * 0.12, palette,
-                    Math.max(0.68, width * 0.00068), root.fieldIntensity * 0.36)
+                    Math.max(0.68, width * 0.00068),
+                    root.fieldIntensity * root.fiberBudget * 0.36)
+            }
+
+            const edgeBaseCount = root.detailLevel > 0.72 ? 5 : root.detailLevel > 0.48 ? 4 : 3
+            const edgeCount = Math.max(2, Math.round(edgeBaseCount * root.anatomyBudget))
+            for (let lane = 0; lane < edgeCount; lane++) {
+                edgeFiber(ctx, 0, lane, palette,
+                    Math.max(0.62, width * 0.00062),
+                    root.fieldIntensity * root.anatomyBudget * 0.29)
+                edgeFiber(ctx, 1, lane, palette,
+                    Math.max(0.62, width * 0.00062),
+                    root.fieldIntensity * root.anatomyBudget * 0.25)
             }
 
             glow(ctx, width * 0.76, height * 0.2, Math.min(width, height) * 0.25,
-                root.energyColor, root.fieldIntensity * (0.045 + root.energyLevel * 0.045))
+                root.energyColor, root.fieldIntensity * root.opticsBudget
+                    * (0.045 + root.energyLevel * 0.045))
             glow(ctx, width * 0.82, height * 0.18, Math.min(width, height) * 0.12,
-                root.stateColor, root.fieldIntensity * 0.025)
+                root.stateColor, root.fieldIntensity * root.opticsBudget * 0.025)
             glow(ctx, width * 0.68, height * 0.17, Math.min(width, height) * 0.17,
-                root.tertiaryEnergyColor, root.fieldIntensity * 0.085)
-            if (root.detailLevel > 0.5) {
+                root.tertiaryEnergyColor, root.fieldIntensity * root.opticsBudget * 0.085)
+            if (root.detailLevel > 0.5 && root.opticsBudget > 0.5) {
                 glow(ctx, width * 0.93, height * 0.72, Math.min(width, height) * 0.2,
-                    root.secondaryEnergyColor, root.fieldIntensity * 0.045)
+                    root.secondaryEnergyColor, root.fieldIntensity * root.opticsBudget * 0.045)
             }
             const pulseX = width * (0.48 + ((phase * 0.055) % 1) * 0.5)
             const pulseY = topY + Math.sin(phase * 0.58) * amplitude * 0.55
             const pulseColor = pulseX > width * 0.64
                 ? root.tertiaryEnergyColor : root.secondaryEnergyColor
             glow(ctx, pulseX, pulseY, Math.min(width, height) * 0.055,
-                pulseColor, root.fieldIntensity * (0.13 + root.energyLevel * 0.12))
+                pulseColor, root.fieldIntensity * root.opticsBudget
+                    * (0.13 + root.energyLevel * 0.12))
             if (root.pointerStrength > 0.01) {
                 glow(ctx, root.pointerX * width, root.pointerY * height,
                     Math.min(width, height) * 0.18,

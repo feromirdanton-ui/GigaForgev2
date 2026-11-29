@@ -6,6 +6,7 @@ Item {
     id: root
     objectName: "agentTaskWorkspaceTabs"
     property var host
+    property bool networkToggleVisible: false
     signal activated(string key)
 
     readonly property string activeKey: root.host ? root.host.activeWorkspaceTab : "dialog"
@@ -89,6 +90,56 @@ Item {
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
+                    }
+                }
+            }
+
+            Button {
+                objectName: "agentNetworkVisibilityButton"
+                visible: root.networkToggleVisible
+                Layout.preferredWidth: visible ? 104 * root.host.densityScale : 0
+                Layout.preferredHeight: 30 * root.host.densityScale
+                Accessible.name: bridge.agentNetworkPanelVisible
+                    ? root.host.tr("Скрыть граф агентов", "Hide agent graph")
+                    : root.host.tr("Показать граф агентов", "Show agent graph")
+                ToolTip.visible: hovered
+                ToolTip.delay: 350
+                ToolTip.text: Accessible.name
+                onClicked: bridge.setAgentNetworkPanelVisible(!bridge.agentNetworkPanelVisible)
+
+                background: Rectangle {
+                    radius: themeTokens.radiusPill
+                    color: bridge.agentNetworkPanelVisible
+                        ? themeTokens.aquaTint
+                        : parent.hovered ? themeTokens.surface2 : "transparent"
+                    border.color: bridge.agentNetworkPanelVisible
+                        ? themeTokens.lineStrong : themeTokens.lineSoft
+                    Behavior on color {
+                        ColorAnimation { duration: bridge.motionEnabled ? 150 : 0 }
+                    }
+                }
+
+                contentItem: RowLayout {
+                    spacing: 5 * root.host.densityScale
+                    SmartIcon {
+                        Layout.preferredWidth: 16 * root.host.densityScale
+                        Layout.preferredHeight: 16 * root.host.densityScale
+                        kind: "subagents"
+                        accent: bridge.agentNetworkPanelVisible
+                            ? themeTokens.aqua : themeTokens.ink3
+                        selected: bridge.agentNetworkPanelVisible
+                        ring: "transparent"
+                    }
+                    Text {
+                        text: bridge.agentNetworkPanelVisible
+                            ? root.host.tr("Скрыть", "Hide")
+                            : root.host.tr("Граф", "Graph")
+                        color: bridge.agentNetworkPanelVisible ? themeTokens.ink : themeTokens.ink2
+                        font.family: themeTokens.text
+                        font.pixelSize: Math.round(8 * root.host.textScale)
+                        font.bold: bridge.agentNetworkPanelVisible
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
                     }
                 }
             }

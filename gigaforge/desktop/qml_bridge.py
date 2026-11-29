@@ -251,6 +251,8 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
         """Typed, thread-safe QML boundary around :class:`AppContext`."""
 
         stateChanged = Signal()
+        agentNetworkPanelPositionChanged = Signal()
+        agentNetworkPanelVisibilityChanged = Signal()
         eventsChanged = Signal()
         filesChanged = Signal()
         editorChanged = Signal()
@@ -1045,6 +1047,18 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
         def contextPanelWidth(self) -> float:
             return self._read_layout_value("workspace/contextPanelWidth", 276.0, 240.0, 420.0)
 
+        @Property(float, notify=stateChanged)
+        def agentNetworkPanelWidth(self) -> float:
+            return self._read_layout_value("workspace/agentNetworkPanelWidth", 480.0, 340.0, 760.0)
+
+        @Property(bool, notify=agentNetworkPanelPositionChanged)
+        def agentNetworkPanelOnLeft(self) -> bool:
+            return bool(self._settings.value("workspace/agentNetworkPanelOnLeft", False, type=bool))
+
+        @Property(bool, notify=agentNetworkPanelVisibilityChanged)
+        def agentNetworkPanelVisible(self) -> bool:
+            return bool(self._settings.value("workspace/agentNetworkPanelVisible", True, type=bool))
+
         @Property(bool, notify=stateChanged)
         def contextPanelVisible(self) -> bool:
             return bool(self._settings.value("workspace/contextPanelVisible", True, type=bool))
@@ -1106,6 +1120,38 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
                 max(240.0, min(420.0, float(context_width))),
             )
             self._settings.sync()
+
+        @Slot(float)
+        def saveAgentNetworkPanelWidth(self, width: float) -> None:
+            self._settings.setValue(
+                "workspace/agentNetworkPanelWidth",
+                max(340.0, min(760.0, float(width))),
+            )
+            self._settings.sync()
+
+        @Slot(result=bool)
+        def toggleAgentNetworkPanelPosition(self) -> bool:
+            return self.setAgentNetworkPanelPosition(not self.agentNetworkPanelOnLeft)
+
+        @Slot(bool, result=bool)
+        def setAgentNetworkPanelPosition(self, on_left: bool) -> bool:
+            on_left = bool(on_left)
+            if on_left == self.agentNetworkPanelOnLeft:
+                return on_left
+            self._settings.setValue("workspace/agentNetworkPanelOnLeft", on_left)
+            self._settings.sync()
+            self.agentNetworkPanelPositionChanged.emit()
+            return on_left
+
+        @Slot(bool, result=bool)
+        def setAgentNetworkPanelVisible(self, visible: bool) -> bool:
+            visible = bool(visible)
+            if visible == self.agentNetworkPanelVisible:
+                return visible
+            self._settings.setValue("workspace/agentNetworkPanelVisible", visible)
+            self._settings.sync()
+            self.agentNetworkPanelVisibilityChanged.emit()
+            return visible
 
         @Slot(bool)
         def setContextPanelVisible(self, visible: bool) -> None:

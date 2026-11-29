@@ -253,6 +253,7 @@ Item {
             }
             SplitView {
                 id: workspaceSplit
+                objectName: "workspaceSplit"
                 SplitView.minimumWidth: 430
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true

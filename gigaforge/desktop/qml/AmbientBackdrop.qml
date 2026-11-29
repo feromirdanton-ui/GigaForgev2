@@ -29,6 +29,35 @@ Item {
         color: root.fieldColor
     }
 
+    // A low contrast pigment wash sits below the animated field. The paired
+    // gradients give the graphite/verdant materials the reference's teal →
+    // indigo → mint atmosphere without adding another full-screen shader pass.
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.light
+        opacity: 0.82 + root.energyLevel * 0.18
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: root.themeName === "verdant" ? "#1424A879" : "#1428E8C5" }
+            GradientStop { position: 0.28; color: "#00070B12" }
+            GradientStop { position: 0.70; color: root.themeName === "verdant" ? "#104D9FFF" : "#124D9FFF" }
+            GradientStop { position: 1.0; color: root.themeName === "verdant" ? "#18B5A0E8" : "#1BA58BFA" }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.light
+        opacity: 0.72 + root.energyLevel * 0.22
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop { position: 0.0; color: "#1028E8C5" }
+            GradientStop { position: 0.30; color: "#00070B12" }
+            GradientStop { position: 0.68; color: root.themeName === "verdant" ? "#0C44C6A0" : "#104D9FFF" }
+            GradientStop { position: 1.0; color: root.themeName === "verdant" ? "#1644C6A0" : "#16A58BFA" }
+        }
+    }
+
     Image {
         id: watercolorWash
         anchors.fill: parent

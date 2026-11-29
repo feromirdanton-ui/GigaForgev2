@@ -7,7 +7,7 @@ GlassCard {
     property var host
     property real workspaceWidth: 0
     property alias inputField: composer
-    readonly property bool compactDock: root.host.height < 1080 || root.workspaceWidth < 1160
+    readonly property bool compactDock: root.host.height < 1180 || root.workspaceWidth < 1450
     readonly property color ink: root.host.ink
     readonly property color inkSoft: root.host.inkSoft
     readonly property color ocean: root.host.ocean
@@ -27,9 +27,8 @@ GlassCard {
     visible: root.host.activePage !== "settings" && root.host.activePage !== "files"
     Layout.fillWidth: true
     Layout.preferredHeight: (root.compactDock
-        ? (bridge.mode === "chat" ? 132 : bridge.mode === "goal" ? 180 : 150)
-        : (bridge.mode === "chat" ? 172 : bridge.mode === "goal" ? 228 : 194)
-            + (bridge.mode !== "chat" ? 30 : 0))
+        ? (bridge.mode === "chat" ? 112 : bridge.mode === "goal" ? 160 : 138)
+        : (bridge.mode === "chat" ? 136 : bridge.mode === "goal" ? 192 : 166))
         + (bridge.attachments.length ? (root.compactDock ? 22 : 32) : 0)
         + (root.host.adaptiveWorkspaceIntent !== "general"
             ? (root.compactDock ? 20 : 30) : 0)
@@ -407,7 +406,7 @@ GlassCard {
             Accessible.name: root.host.tr("Описание задачи", "Task description")
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: (root.compactDock ? 40 : 58) * root.host.densityScale
+            Layout.minimumHeight: (root.compactDock ? 38 : 50) * root.host.densityScale
             onTextChanged: {
                 const cleaned = bridge.consumeGoalCommand(text)
                 if (cleaned !== text) {

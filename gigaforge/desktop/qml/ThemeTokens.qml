@@ -16,8 +16,8 @@ QtObject {
     readonly property color field: light ? "#E7EFF3" : graphiteTheme ? "#070B12" : "#08201D"
     readonly property color field2: light ? "#DCE7EC" : graphiteTheme ? "#0E1520" : "#041815"
     readonly property color surface: light ? "#D7F3F8F7" : graphiteTheme ? "#66151E2B" : "#1896D4B5"
-    readonly property color surface2: light ? "#EAF9FCFB" : graphiteTheme ? "#CC151E2B" : "#CA103027"
-    readonly property color surface3: light ? "#F7FCFEFF" : graphiteTheme ? "#E61B2836" : "#E50C3429"
+    readonly property color surface2: light ? "#EAF9FCFB" : graphiteTheme ? "#99151E2B" : "#99103027"
+    readonly property color surface3: light ? "#F7FCFEFF" : graphiteTheme ? "#D01B2836" : "#D30C3429"
     readonly property color line: light ? "#FFD0DEE2" : graphiteTheme ? "#59253344" : "#3189D4BD"
     readonly property color lineSoft: light ? "#FFE3EDF0" : graphiteTheme ? "#30253344" : "#1D89D4BD"
     readonly property color lineStrong: light ? "#FFAAC1C9" : graphiteTheme ? "#8C253344" : "#5D89D4BD"
@@ -114,8 +114,8 @@ QtObject {
     readonly property color glassHighlight: light ? "#EDFFFFFF" : graphiteTheme ? "#20EAF1F8" : "#18DCFFF0"
     // Stronger surfaces stand in for backdrop blur on Qt Quick platforms where
     // native background blur is unavailable, keeping floating tools legible.
-    readonly property color glassTop: light ? "#F3FFFFFF" : graphiteTheme ? "#B3151E2B" : "#F00B2B22"
-    readonly property color glassBottom: light ? "#E8F4F9FA" : graphiteTheme ? "#C00E1520" : "#EC0A241C"
+    readonly property color glassTop: light ? "#F3FFFFFF" : graphiteTheme ? "#98151E2B" : "#A00B2B22"
+    readonly property color glassBottom: light ? "#E8F4F9FA" : graphiteTheme ? "#A00E1520" : "#9A0A241C"
 
     readonly property color actionInk: light ? "#FFFFFF" : graphiteTheme ? "#07121B" : "#06251B"
 
