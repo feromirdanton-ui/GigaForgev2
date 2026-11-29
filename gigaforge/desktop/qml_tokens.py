@@ -50,7 +50,7 @@ QML_DIR = Path(__file__).resolve().parent / "qml"
 THEME_FILE = QML_DIR / "ThemeTokens.qml"
 
 #: The three palettes ``ThemeTokens.qml`` carries.
-THEMES = ("pearl", "graphite", "verdant")
+THEMES = ("pearl", "graphite", "verdant", "symbiotic")
 
 #: Surfaces text is painted on, in the order a page stacks them.  Each is
 #: composited over ``field`` before use, because they carry alpha.
@@ -181,6 +181,8 @@ def _evaluate(expression: str, theme: str, colours: dict[str, str]) -> str | Non
         chosen = when_true if theme == "pearl" else when_false
     elif condition == "graphiteTheme":
         chosen = when_true if theme == "graphite" else when_false
+    elif condition == "symbioticTheme":
+        chosen = when_true if theme == "symbiotic" else when_false
     else:
         return None
     return _evaluate(chosen, theme, colours)

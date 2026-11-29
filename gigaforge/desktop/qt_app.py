@@ -1538,7 +1538,7 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
                 "system": "pearl" if self._system_prefers_light() else "graphite",
             }
             value = legacy.get(value, value)
-            return value if value in {"pearl", "graphite", "verdant"} else "pearl"
+            return value if value in {"pearl", "graphite", "verdant", "symbiotic"} else "pearl"
 
         def _system_prefers_light(self) -> bool:
             try:
@@ -1572,7 +1572,7 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
         def setAppearanceTheme(self, mode: str) -> None:
             normalized = str(mode or "").strip().lower()
             normalized = {"light": "pearl", "dark": "verdant"}.get(normalized, normalized)
-            if normalized not in {"pearl", "graphite", "verdant"}:
+            if normalized not in {"pearl", "graphite", "verdant", "symbiotic"}:
                 return
             self._settings.setValue("ui/appearanceTheme", normalized)
             self._settings.sync()

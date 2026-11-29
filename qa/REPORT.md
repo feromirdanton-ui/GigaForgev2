@@ -218,6 +218,13 @@
 | verdant | primaryInk | 7.96 | 6.54 |
 | verdant | aquaInk | 12.51 | 10.28 |
 | verdant | mintInk | 13.26 | 10.90 |
+| symbiotic | ink | 17.66 | 12.12 |
+| symbiotic | ink2 | 13.43 | 9.22 |
+| symbiotic | ink3 | 8.41 | 5.77 |
+| symbiotic | ink4 | 6.59 | 4.52 |
+| symbiotic | primaryInk | 14.76 | 10.12 |
+| symbiotic | aquaInk | 10.73 | 7.36 |
+| symbiotic | mintInk | 14.44 | 9.91 |
 
 ### Gates
 
@@ -226,6 +233,7 @@
 | QML pearl | 0 failing pairs |
 | QML graphite | 0 failing pairs |
 | QML verdant | 0 failing pairs |
+| QML symbiotic | 0 failing pairs |
 
 ## 5. Оговорки о честности замеров
 

@@ -606,7 +606,7 @@ ApplicationWindow {
     }
 
     function cycleAppearanceTheme() {
-        const themes = ["pearl", "graphite", "verdant"]
+        const themes = ["pearl", "graphite", "verdant", "symbiotic"]
         const current = themes.indexOf(bridge.appearanceTheme)
         bridge.setAppearanceTheme(themes[(current + 1) % themes.length])
     }
@@ -774,6 +774,23 @@ ApplicationWindow {
         Rectangle {
             anchors.fill: parent
             color: themeTokens.field
+        }
+        // The living field, ported from the Jubilee reference.  It is only
+        // painted in the symbiotic theme: the other three are flat materials
+        // by design, and a drifting fibre lattice behind pearl's pale glass
+        // would fight the watercolour wash rather than sit under it.
+        LivingField {
+            objectName: "livingField"
+            anchors.fill: parent
+            visible: themeTokens.symbioticTheme
+            motionEnabled: bridge.motionEnabled
+            base: themeTokens.field
+            accent: themeTokens.primary
+            secondary: themeTokens.aqua
+            tertiary: themeTokens.lilac
+            energy: bridge.running ? 0.85
+                : bridge.terminalBusy ? 0.6
+                : bridge.lastSteps.length > 0 ? 0.4 : 0.25
         }
         Image {
             anchors.fill: parent
@@ -1084,7 +1101,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Button {
+                GfButton {
                     objectName: "keyboardHelpButton"
                     Accessible.name: window.tr("Показать сочетания клавиш", "Show keyboard shortcuts")
                     ToolTip.visible: hovered
@@ -1093,22 +1110,10 @@ ApplicationWindow {
                     onClicked: keyboardHelpPopup.open()
                     Layout.preferredWidth: 26
                     Layout.preferredHeight: 26
-                    background: Rectangle {
-                        radius: themeTokens.radiusControl
-                        color: "transparent"
-                        border.color: parent.activeFocus ? themeTokens.ember : themeTokens.controlLine
-                        border.width: 1
-                    }
-                    contentItem: Text {
-                        text: parent.text
-                        color: parent.activeFocus ? themeTokens.ember : themeTokens.graphite
-                        font.family: themeTokens.mono
-                        font.pixelSize: Math.round(11 * window.textScale)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    compactButton: true
+                    glyphFamily: themeTokens.mono
                 }
-                Button {
+                GfButton {
                     objectName: "floatingTerminalButton"
                     Accessible.name: window.tr("Открыть плавающую консоль", "Open floating terminal")
                     ToolTip.visible: hovered
@@ -1117,34 +1122,26 @@ ApplicationWindow {
                     onClicked: window.toggleTerminalWindow()
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 26
-                    background: Rectangle {
-                        radius: themeTokens.radiusControl
-                        color: window.terminalWindowOpen ? themeTokens.primaryTint : themeTokens.surface
-                        border.color: window.terminalWindowOpen ? themeTokens.lineStrong : themeTokens.controlLine
-                    }
-                    contentItem: Item {
-                        Text {
-                            anchors.centerIn: parent
-                            text: parent.parent.text
-                            color: bridge.terminalBusy ? themeTokens.amber : themeTokens.aqua
-                            font.family: themeTokens.mono
-                            font.pixelSize: Math.round(10 * window.textScale)
-                            font.bold: true
-                        }
-                        Rectangle {
-                            visible: bridge.terminalRunning
-                            width: 5
-                            height: 5
-                            radius: 3
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.rightMargin: 2
-                            anchors.topMargin: 2
-                            color: bridge.terminalBusy ? themeTokens.amber : themeTokens.mint
-                        }
+                    compactButton: true
+                    variant: window.terminalWindowOpen ? "soft" : "ghost"
+                    checked: window.terminalWindowOpen
+                    glyphFamily: themeTokens.mono
+                    // The busy dot is a status light, not a label: it keeps the
+                    // fill token because it is seen, not read.
+                    property color statusDot: bridge.terminalBusy ? themeTokens.amber : themeTokens.mint
+                    Rectangle {
+                        visible: bridge.terminalRunning
+                        width: 5
+                        height: 5
+                        radius: 3
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.rightMargin: 2
+                        anchors.topMargin: 2
+                        color: parent.statusDot
                     }
                 }
-                Button {
+                GfButton {
                     objectName: "floatingChatButton"
                     Accessible.name: window.tr("Открыть плавающий чат", "Open floating chat")
                     ToolTip.visible: hovered
@@ -1153,22 +1150,13 @@ ApplicationWindow {
                     onClicked: window.toggleChatWindow()
                     Layout.preferredWidth: 30
                     Layout.preferredHeight: 26
-                    background: Rectangle {
-                        radius: themeTokens.radiusControl
-                        color: window.chatWindowOpen ? themeTokens.primaryTint : themeTokens.surface
-                        border.color: window.chatWindowOpen ? themeTokens.lineStrong : themeTokens.controlLine
-                    }
-                    contentItem: Text {
-                        text: parent.text
-                        // A glyph is text: it is read, so it takes the ink token.
-                        color: themeTokens.aquaInk
-                        font.family: "Segoe MDL2 Assets"
-                        font.pixelSize: Math.round(13 * window.textScale)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    compactButton: true
+                    variant: window.chatWindowOpen ? "soft" : "ghost"
+                    checked: window.chatWindowOpen
+                    glyphFamily: "Segoe MDL2 Assets"
+                    glyphSize: 13
                 }
-                Button {
+                GfButton {
                     objectName: "contextToggleButton"
                     enabled: window.width >= 1120
                     Accessible.name: window.contextVisible
@@ -1191,20 +1179,7 @@ ApplicationWindow {
                     }
                     Layout.preferredWidth: !window.contextVisible && window.width >= 1320 ? 88 : 28
                     Layout.preferredHeight: 28
-                    background: Rectangle {
-                        radius: themeTokens.radiusControl
-                        color: parent.hovered ? themeTokens.surface2 : "transparent"
-                        border.color: parent.activeFocus ? themeTokens.ember : themeTokens.controlLine
-                        border.width: 1
-                    }
-                    contentItem: Text {
-                        text: parent.text
-                        color: themeTokens.graphite
-                        font.pixelSize: Math.round((window.contextVisible ? 16 : 10.5) * window.textScale)
-                        font.bold: !window.contextVisible
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    compactButton: true
                 }
             }
         }
