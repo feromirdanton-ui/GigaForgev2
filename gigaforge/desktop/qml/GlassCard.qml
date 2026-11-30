@@ -7,6 +7,11 @@ Rectangle {
     property int inset: 16
     property bool flat: false
     property bool dark: false
+    // ``dark`` used to force a square, borderless card, which is why setting a
+    // radius on the sidebar had no effect at all: GlassCard overwrote it.  The
+    // reference draws the rail as a rounded floating card, so the square look
+    // is now its own opt-in flag rather than a side effect of being dark.
+    property bool square: root.dark
     property bool glass: false
     property color glassTint: themeTokens.light ? "#B8DFF0E5" : "#CC0B251B"
     property color surface: "transparent"
@@ -16,7 +21,7 @@ Rectangle {
                                   ? root.surface
                                   : (root.dark ? themeTokens.rail : themeTokens.surface)
 
-    radius: root.dark ? 0 : themeTokens.radius
+    radius: root.square ? 0 : themeTokens.radius
     color: root.face
     gradient: Gradient {
         GradientStop {
@@ -31,7 +36,7 @@ Rectangle {
         }
     }
     border.color: root.dark ? "#00000000" : root.glass ? themeTokens.lineStrong : themeTokens.line
-    border.width: root.flat || root.dark ? 0 : 1
+    border.width: root.flat || root.square ? 0 : 1
 
     Rectangle {
         visible: root.glass && !root.dark

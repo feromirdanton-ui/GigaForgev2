@@ -906,12 +906,16 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 0
+        // The reference shell is `padding: 0 12px 12px` -- the panels float
+        // inside a 12px gutter instead of running to the window edge, and the
+        // header keeps its full width at the top.
+        anchors.margins: 12 * window.densityScale
+        anchors.topMargin: 0
         spacing: 0 * window.densityScale
 
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 54
+            Layout.preferredHeight: 52
 
             Rectangle {
                 anchors.fill: parent
@@ -920,13 +924,9 @@ ApplicationWindow {
                     GradientStop { position: 1.0; color: themeTokens.topbarBottom }
                 }
             }
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: chatHistoryPanel.width
-                color: themeTokens.rail
-            }
+            // The rail is a floating card now, so the header no longer paints a
+            // rail-coloured strip behind its own left end -- that strip was what
+            // made the sidebar read as welded to the window edge.
             Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -1245,7 +1245,9 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: Qt.Horizontal
-            spacing: 0
+            // 10px between the rail, the workspace and the context panel -- the
+            // reference's `gap: 10px` on the shell grid.
+            spacing: 10 * window.densityScale
             handle: Rectangle {
                 implicitWidth: 4
                 implicitHeight: 8
@@ -1267,10 +1269,11 @@ ApplicationWindow {
             ChatHistoryPanel {
                 id: chatHistoryPanel
                 objectName: "chatHistoryPanel"
+                // The reference's left column is `--left: 244px`.
                 SplitView.minimumWidth: window.chatHistoryVisible && !window.focusMode ? 212 : 38
                 SplitView.preferredWidth: window.chatHistoryVisible && !window.focusMode
-                    ? Math.max(212, Math.min(280, bridge.navigationPanelWidth)) : 38
-                SplitView.maximumWidth: window.chatHistoryVisible && !window.focusMode ? 280 : 38
+                    ? Math.max(212, Math.min(300, bridge.navigationPanelWidth)) : 38
+                SplitView.maximumWidth: window.chatHistoryVisible && !window.focusMode ? 300 : 38
                 SplitView.fillHeight: true
                 language: window.lang
                 textScale: Math.min(window.textScale, 1.15) * window.densityScale
@@ -1297,7 +1300,7 @@ ApplicationWindow {
                 SplitView.minimumWidth: 430
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
-                spacing: 9 * window.densityScale
+                spacing: 10 * window.densityScale
 
                 Item {
                     id: pageHeading
@@ -2507,7 +2510,10 @@ ApplicationWindow {
                                                     Layout.minimumWidth: 0
                                                     anchors.fill: parent
                                                     anchors.margins: 5 * window.densityScale
-                                                    energy: 0.2
+                                                    // Reads the state bar instead of a
+                                                    // literal, so the orb actually
+                                                    // responds to a run.
+                                                    energy: welcomeStateBar ? welcomeStateBar.energy : 0.12
                                                     accent: themeTokens.aqua
                                                     secondary: themeTokens.cobalt
                                                     active: bridge.motionEnabled
@@ -2622,6 +2628,24 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
+                                        }
+                                        // The reference's seven-phase state bar sits
+                                        // directly under the hero copy.  It was written
+                                        // in an earlier round and never instantiated --
+                                        // the welcome block still hard-coded
+                                        // ``energy: 0.2`` into LivingCore, so the core
+                                        // never reacted to a run.  The bar derives its
+                                        // phase from the bridge, and the core now reads
+                                        // the bar's energy instead of a literal.
+                                        GfStateBar {
+                                            id: welcomeStateBar
+                                            objectName: "welcomeStateBar"
+                                            Layout.minimumWidth: 0
+                                            Layout.fillWidth: true
+                                            bridge: bridge
+                                            themeTokens: themeTokens
+                                            textScale: window.textScale
+                                            language: window.lang
                                         }
                                         GridLayout {
                                             Layout.minimumWidth: 0
@@ -5360,10 +5384,11 @@ ApplicationWindow {
                 id: contextPane
                 objectName: "contextPane"
                 visible: window.contextVisible && !window.focusMode && window.width >= 1120
-                SplitView.minimumWidth: window.width < themeTokens.bpWide ? 260 : 300
+                // The reference's right column is `--right: 302px`.
+                SplitView.minimumWidth: window.width < themeTokens.bpWide ? 260 : 302
                 SplitView.preferredWidth: window.width < themeTokens.bpWide
-                    ? Math.max(280, Math.min(300, bridge.contextPanelWidth))
-                    : Math.max(320, bridge.contextPanelWidth)
+                    ? Math.max(280, Math.min(302, bridge.contextPanelWidth))
+                    : Math.max(302, bridge.contextPanelWidth)
                 SplitView.maximumWidth: 400
                 SplitView.fillHeight: true
                 color: themeTokens.plate

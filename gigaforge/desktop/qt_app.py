@@ -1134,11 +1134,14 @@ def _make_bridge_types(qt: tuple[Any, Any, Any, Any, Any, Any]) -> type:
 
         @Property(float, notify=stateChanged)
         def navigationPanelWidth(self) -> float:
-            return self._read_layout_value("workspace/navigationPanelWidth", 198.0, 168.0, 300.0)
+            # 244 is the reference's `--left`; the old 198 default left the rail
+            # 46px narrower than the design it is meant to match.
+            return self._read_layout_value("workspace/navigationPanelWidth", 244.0, 168.0, 300.0)
 
         @Property(float, notify=stateChanged)
         def contextPanelWidth(self) -> float:
-            return self._read_layout_value("workspace/contextPanelWidth", 276.0, 240.0, 420.0)
+            # 302 is the reference's `--right`.
+            return self._read_layout_value("workspace/contextPanelWidth", 302.0, 240.0, 420.0)
 
         @Property(bool, notify=stateChanged)
         def contextPanelVisible(self) -> bool:

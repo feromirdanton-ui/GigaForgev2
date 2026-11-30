@@ -66,7 +66,11 @@ Item {
         objectName: "sidebarSurface"
         anchors.fill: parent
         dark: true
-        radius: 0
+        // The reference draws the rail as a floating card inset from the window
+        // edge, not as a strip welded to it: 22px radius, 12px page padding.
+        // ``square`` is left false so the radius actually applies.
+        square: false
+        radius: themeTokens.radius
         inset: 0
 
         ColumnLayout {
@@ -555,7 +559,11 @@ Item {
                 section.delegate: Item {
                     objectName: "chatHistoryDateSection"
                     required property string section
-                    width: chatList.width
+                    // ``chatList.width`` includes the vertical scrollbar, so a
+                    // delegate sized to it was 8-28px wider than the viewport
+                    // and got clipped on every narrow width.  ``availableWidth``
+                    // is the viewport the rows actually live in.
+                    width: chatList.availableWidth
                     height: 21 * root.densityScale
                     Text {
                         anchors.left: parent.left
@@ -575,7 +583,7 @@ Item {
                     id: chatRowButton
                     required property var modelData
                     objectName: "chatHistory_" + modelData.id
-                    width: chatList.width
+                    width: chatList.availableWidth
                     height: 35 * root.densityScale
                     padding: 2 * root.densityScale
                     enabled: !bridge.running

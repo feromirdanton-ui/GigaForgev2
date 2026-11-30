@@ -266,10 +266,14 @@ def _walk(item, parent_clip, out, depth=0):
             # A horizontally-scrolling Flickable's content is *supposed* to be
             # wider than its viewport -- that is the mechanism the plan asks
             # for.  Its contentItem and everything inside it are reachable by
-            # dragging, so they are not overflow defects.  The clip we compare
-            # against is usually the Flickable's contentItem, so the Flickable
-            # itself is one level up.
-            if _scrolls_horizontally(parent_clip) or _scrolls_horizontally(parent_clip.parentItem()):
+            # dragging, so they are not overflow defects.  The walk has to start
+            # at the CHILD, not at the clip: the state bar's own Flickable sits
+            # *below* the panel that clips it, so looking only upward from
+            # parent_clip missed it and reported the seven phases as 18
+            # violations on every narrow width.
+            if (_scrolls_horizontally(child)
+                    or _scrolls_horizontally(parent_clip)
+                    or _scrolls_horizontally(parent_clip.parentItem())):
                 right_over = 0.0
             if right_over > 1.0 or (bottom_over > 1.0 and not scrollable):
                 out.append({

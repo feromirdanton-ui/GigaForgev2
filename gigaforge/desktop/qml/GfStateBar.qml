@@ -75,6 +75,12 @@ Item {
     implicitWidth: 0
     Layout.minimumWidth: 0
     Layout.fillWidth: true
+    // Inside a ColumnLayout the bar has no intrinsic height of its own once
+    // ``implicitHeight`` is overridden by the Flickable child, so it collapsed
+    // to a sliver and the phases were cut off.  Pin the row height explicitly.
+    Layout.preferredHeight: 30
+    Layout.minimumHeight: 30
+    Layout.maximumHeight: 30
 
     Flickable {
         id: strip
