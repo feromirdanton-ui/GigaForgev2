@@ -19,6 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 QML_DIR = Path(__file__).resolve().parents[1] / "gigaforge" / "desktop" / "qml"
 
+_BRIDGE_REF = None
+
 
 def _set_theme(root, theme: str) -> bool:
     if root is None:
@@ -65,6 +67,15 @@ def main() -> int:
     ctx = _fallback_context()
     Bridge = _make_bridge_types(_qt_bindings())
     bridge = Bridge(ctx, startup_message="Offline preview", view=None, offline=True)
+
+    # Keep a Python reference for the whole run.  ``setContextProperty`` does
+    # not take ownership, so a local ``bridge`` is collected as soon as the
+    # function's frame is reused -- every child component then reads
+    # ``bridge.appearanceTheme`` off a null and falls back to its own defaults,
+    # which is how an earlier version of this script produced a frame that
+    # looked plausible and measured nothing.
+    global _BRIDGE_REF
+    _BRIDGE_REF = bridge
 
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge)

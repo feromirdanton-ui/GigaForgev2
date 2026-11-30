@@ -379,6 +379,19 @@ ApplicationWindow {
             ? window.tr("Пока нет активных задач", "No active tasks yet")
             : lastGoal
     }
+    // Whether the "active work" panel has anything to say.  It used to be a
+    // fixed 204-224px block that read "No active tasks yet" on a fresh
+    // workspace -- 40% of the fold spent on a sentence that says nothing.
+    // The panel now collapses to a single line when there is no task, and the
+    // three action cards move up into the space it frees.
+    readonly property bool hasActiveWork: {
+        if (bridge.running)
+            return true
+        if (String(bridge.lastGoal || "") !== ""
+                && String(bridge.lastGoal) !== "Пока нет активных задач")
+            return true
+        return window.recentActivity.length > 0
+    }
     readonly property string contextTaskStatus: hasCurrentTask
         ? window.displayStatusText : window.displayRunStatus
     readonly property var agentCatalogStats: {
@@ -1367,12 +1380,11 @@ ApplicationWindow {
                     Layout.rightMargin: 24 * window.densityScale
                     Layout.topMargin: 8 * window.densityScale
                     spacing: 12 * window.densityScale
-                    Rectangle { width: 5; height: 5; radius: 3; color: bridge.running ? themeTokens.aqua : themeTokens.mint }
-                    Text {
+                    StatusChip {
+                        objectName: "projectStatusChip"
                         text: window.tr("проект ", "project ") + bridge.projectName
-                        color: themeTokens.ink3
-                        font.family: themeTokens.mono
-                        font.pixelSize: Math.round(9.5 * window.textScale)
+                        tone: bridge.running ? "info" : "mint"
+                        dot: true
                     }
                     Rectangle { width: 1; height: 10; color: themeTokens.line }
                     Text {
@@ -1443,7 +1455,9 @@ ApplicationWindow {
                                 GlassCard {
                                     anchors.fill: parent
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: overviewPage.compactTaskLayout ? 204 : 224
+                                    Layout.preferredHeight: !window.hasActiveWork
+                                        ? (overviewPage.compactTaskLayout ? 64 : 72)
+                                        : (overviewPage.compactTaskLayout ? 204 : 224)
                                     inset: 0
                                     glass: true
                                     glassTint: themeTokens.mintGlass
@@ -4374,6 +4388,12 @@ ApplicationWindow {
                     Layout.bottomMargin: 14 * window.densityScale
                     inset: 14
                     glass: true
+                    // The composer floats over the page, so its body has to be
+                    // opaque enough that the panels behind it do not read
+                    // through the text.  The default glass tint is ~80%
+                    // transparent, which is right for a card sitting on a
+                    // plain field and wrong for one sitting on a list.
+                    glassTint: themeTokens.light ? "#F2F7FBFD" : "#F20A1F18"
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 7 * window.densityScale
