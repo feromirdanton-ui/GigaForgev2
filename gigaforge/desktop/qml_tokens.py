@@ -83,6 +83,11 @@ TEXT_TOKENS: dict[str, tuple[str, ...]] = {
     # The console is its own dark surface.
     "consoleInk": ("consoleBg", "console2", "console3"),
     "consoleDim": ("consoleBg", "console2", "console3"),
+    # The demo transcript's two inks: the glyph inside the user's avatar and
+    # the monospace event log.  Both sit on the nested-block fill, which is the
+    # same rung as ``surface2``/``surface3``.
+    "avatarInk": ("surface2", "surface3"),
+    "traceInk": ("surface2", "surface3"),
 }
 
 #: Foregrounds drawn on a *fill* rather than on a surface: the label on a

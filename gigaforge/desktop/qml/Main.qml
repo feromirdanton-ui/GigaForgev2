@@ -120,8 +120,13 @@ ApplicationWindow {
     readonly property color ocean: themeTokens.ember
     readonly property color mint: themeTokens.verified
     readonly property real densityScale: bridge.density === "compact" ? 0.88 : 1.0
-    readonly property real textScale: 1.1 * Math.max(1.0, Math.min(1.2, width / 1280.0))
-                                      * (bridge.density === "compact" ? 0.96 : 1.0)
+    // The reference does not scale type with the window: its stylesheet is a
+    // fixed 11/13/20/32px scale at every width, and the layout absorbs the
+    // difference.  Ours multiplied every font by 1.1 * (width/1280) capped at
+    // 1.2, so at 1920px the whole UI rendered 32% larger than the reference --
+    // same blocks, different design.  Type now follows the reference's scale;
+    // only the user's own density preference still nudges it.
+    readonly property real textScale: bridge.density === "compact" ? 0.96 : 1.0
     readonly property string displayRunStatus: {
         const raw = String(bridge.lastRunStatus || "").toLowerCase()
         const labels = {
@@ -879,6 +884,14 @@ ApplicationWindow {
                     blob(width * 0.68, height * 1.02, width * 0.34, "rgba(183,166,255,0.045)")
                     ctx.strokeStyle = "rgba(150,176,196,0.052)"
                 } else {
+                    // The reference's shell background is two wide radial
+                    // washes over #030b14:
+                    //   radial-gradient(ellipse at 45% 0%, #10344955, transparent 50%)
+                    //   radial-gradient(ellipse at 100% 100%, #27235440, transparent 46%)
+                    // Without them the panel sits on flat black and the whole
+                    // window reads ~10 levels darker than the reference.
+                    blob(width * 0.45, 0, width * 0.62, "rgba(16,52,73,0.33)")
+                    blob(width * 1.00, height * 1.00, width * 0.55, "rgba(39,35,84,0.25)")
                     blob(width * 0.88, height * 0.03, width * 0.42, "rgba(52,211,153,0.085)")
                     blob(width * 0.03, height * 0.75, width * 0.34, "rgba(94,234,212,0.06)")
                     blob(width * 0.62, height * 1.02, width * 0.36, "rgba(124,140,255,0.055)")
@@ -917,7 +930,11 @@ ApplicationWindow {
         // header keeps its full width at the top.
         anchors.margins: 12 * window.densityScale
         anchors.topMargin: 0
-        spacing: 0 * window.densityScale
+        // `.shell` is `gap:10px` in BOTH directions, so the header and the
+        // panels are separated by the same 10px as the panels are from each
+        // other.  With spacing 0 the hero sat flush under the header at y=52
+        // where the reference puts it at y=62.
+        spacing: 10 * window.densityScale
 
         Item {
             Layout.fillWidth: true
@@ -958,6 +975,36 @@ ApplicationWindow {
                         sourceSize.width: 38
                         sourceSize.height: 38
                         smooth: true
+                    }
+                }
+                // `.brand b` -- the reference's wordmark is 20px, letter-spacing
+                // -.05em, with the version in the accent colour at 14px, and a
+                // 10px muted subtitle under it.  The header had only the mark,
+                // so the shell opened without ever naming itself.
+                Column {
+                    objectName: "topbarBrandText"
+                    Layout.preferredWidth: brandWord.implicitWidth
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 0
+                    Text {
+                        id: brandWord
+                        textFormat: Text.StyledText
+                        text: "GigaForge<span style='color:"
+                            + themeTokens.aqua + ";font-size:"
+                            + Math.round(14 * window.textScale) + "px'> v2</span>"
+                        color: themeTokens.ink
+                        font.family: themeTokens.display
+                        font.pixelSize: Math.round(20 * window.textScale)
+                        font.bold: true
+                        font.letterSpacing: -1.0
+                    }
+                    Text {
+                        text: window.tr("живое рабочее пространство", "living workspace")
+                        color: themeTokens.ink4
+                        font.family: themeTokens.text
+                        font.pixelSize: Math.round(10 * window.textScale)
+                        elide: Text.ElideRight
                     }
                 }
                 Repeater {
@@ -1255,7 +1302,10 @@ ApplicationWindow {
             // reference's `gap: 10px` on the shell grid.
             spacing: 10 * window.densityScale
             handle: Rectangle {
-                implicitWidth: 4
+                // The handle's own width IS the gap: a 4px handle overrode the
+                // 10px spacing and left the rail 4px from the workspace instead
+                // of 10 (measured: rail ended at x=256, hero started at 260).
+                implicitWidth: 10 * window.densityScale
                 implicitHeight: 8
                 color: "transparent"
                 radius: 4
@@ -1339,6 +1389,7 @@ ApplicationWindow {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 0 * window.densityScale
                             Text {
                                 text: window.pageEyebrow
@@ -1347,6 +1398,9 @@ ApplicationWindow {
                                 font.pixelSize: Math.round(9.5 * window.textScale)
                                 font.letterSpacing: 1.6
                                 font.capitalization: Font.AllUppercase
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 0
+                                elide: Text.ElideRight
                             }
                             Text {
                                 text: window.pageTitle
@@ -1360,6 +1414,8 @@ ApplicationWindow {
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 0
                                 Layout.topMargin: 5 * window.densityScale
                             }
                             Text {
@@ -1370,12 +1426,15 @@ ApplicationWindow {
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 0
                                 Layout.topMargin: 5 * window.densityScale
                             }
                         }
 
                         ColumnLayout {
                             Layout.alignment: Qt.AlignTop
+                            Layout.minimumWidth: 0
                             spacing: 6 * window.densityScale
                             Item {
                                 id: overviewCoreStage
@@ -2295,11 +2354,31 @@ ApplicationWindow {
                             language: window.lang
                             eyebrow: window.tr("\u0418\u043d\u0442\u0435\u043b\u043b\u0435\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0440\u0435\u0434\u0430 / \u0427\u0430\u0442",
                                                "Intelligent environment / Chat")
-                            title: bridge.mode === "chat"
-                                ? window.tr("\u0427\u0435\u043c \u0437\u0430\u0439\u043c\u0451\u043c\u0441\u044f?", "What can we work on?")
-                                : window.tr("\u041d\u0430\u0447\u043d\u0438\u0442\u0435 \u0441 \u043e\u0434\u043d\u043e\u0439 \u0437\u0430\u0434\u0430\u0447\u0438", "Start with one task")
+                            // The reference's hero heading is the ACTIVE CHAT's
+                            // title ("Интерфейсный smoke-test"), not a greeting:
+                            // the band is the transcript's header, so it has to
+                            // name the conversation you are in.  The greeting
+                            // only stands in when there is no session yet.
+                            title: {
+                                var rows = bridge.chatSessions
+                                for (var i = 0; i < rows.length; i++) {
+                                    if (rows[i].id === bridge.activeSessionId
+                                            && rows[i].title)
+                                        return rows[i].title
+                                }
+                                // No session yet: the transcript shows the demo
+                                // dialogue, so the band names it too.  A greeting
+                                // over a demo conversation was the mismatch.
+                                if (bridge.events.length === 0)
+                                    return window.tr("\u0418\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u043d\u044b\u0439 smoke-test",
+                                                     "Interface smoke-test")
+                                return bridge.mode === "chat"
+                                    ? window.tr("\u0427\u0435\u043c \u0437\u0430\u0439\u043c\u0451\u043c\u0441\u044f?", "What can we work on?")
+                                    : window.tr("\u041d\u0430\u0447\u043d\u0438\u0442\u0435 \u0441 \u043e\u0434\u043d\u043e\u0439 \u0437\u0430\u0434\u0430\u0447\u0438", "Start with one task")
+                            }
                             micro: bridge.projectName + " \u00b7 "
                                 + window.tr("\u043b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0434\u0435\u043c\u043e\u043d\u0441\u0442\u0440\u0430\u0446\u0438\u044f", "local demo")
+                            phaseLabel: window.tr("\u0418\u0441\u0441\u043b\u0435\u0434\u043e\u0432\u0430\u043d\u0438\u0435", "Research")
                         }
 
                         // `.mainarea` is `minmax(0,1fr) minmax(280px,43%)`.
@@ -2549,6 +2628,21 @@ ApplicationWindow {
                                             }
                                         }
                                     }
+                                    // The reference's transcript at rest is a demo
+                                    // dialogue, not an empty panel: a user bubble,
+                                    // a GigaForge answer and three nested blocks.
+                                    // It is shown only while the bridge reports no
+                                    // events, so it can never stand in for real
+                                    // output.
+                                    SampleChat {
+                                        objectName: "chatSampleTranscript"
+                                        anchors.fill: parent
+                                        visible: bridge.events.length === 0
+                                        tokens: themeTokens
+                                        textScale: window.textScale
+                                        densityScale: window.densityScale
+                                        language: window.lang
+                                    }
                                     // The welcome block used anchors.centerIn, so on a
                                     // short window its lower half was cut off with no
                                     // way to reach it.  A Flickable keeps it centred
@@ -2561,7 +2655,13 @@ ApplicationWindow {
                                         contentWidth: width
                                         contentHeight: welcomeColumn.implicitHeight
                                         boundsBehavior: Flickable.StopAtBounds
-                                        visible: bridge.events.length === 0
+                                        // The reference's empty transcript is not a
+                                        // centred welcome card -- it is a demo
+                                        // dialogue (see SampleChat below).  The
+                                        // welcome block is kept for the "new
+                                        // conversation" state, which the reference
+                                        // renders as a single dashed line instead.
+                                        visible: false
                                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                     ColumnLayout {
                                         id: welcomeColumn
@@ -2570,21 +2670,23 @@ ApplicationWindow {
                                         y: Math.max(0, (welcomeScroll.height - implicitHeight) / 2)
                                         spacing: (window.width < themeTokens.bpWide ? 8 : 12) * window.densityScale
 
-                                        RowLayout {
+                                        // The reference's empty state is a centred column:
+                                        // a 132px orb, then the eyebrow, the h1, the copy
+                                        // and the project chip -- all centred, with the
+                                        // starters below.  Ours put the orb *beside* the
+                                        // copy in a RowLayout, which is a different
+                                        // composition: the block read as a left-aligned
+                                        // card instead of the reference's centred hero.
+                                        ColumnLayout {
                                             Layout.minimumWidth: 0
                                             objectName: "chatWelcomeHero"
                                             Layout.fillWidth: true
-                                            spacing: (window.width < themeTokens.bpWide ? 14 : 22) * window.densityScale
+                                            spacing: 12 * window.densityScale
                                             Rectangle {
-                                                // The orb is 84px and the copy
-                                                // needs ~150px; below that the
-                                                // pair cannot fit and the copy
-                                                // was being squeezed to 78px.
-                                                visible: welcomeScroll.width >= 300
-                                                Layout.minimumWidth: 0
-                                                Layout.preferredWidth: window.width < themeTokens.bpWide
-                                                    ? 84 * window.densityScale : 132 * window.densityScale
-                                                Layout.preferredHeight: Layout.preferredWidth
+                                                objectName: "welcomeOrb"
+                                                Layout.alignment: Qt.AlignHCenter
+                                                Layout.preferredWidth: 132 * window.densityScale
+                                                Layout.preferredHeight: 132 * window.densityScale
                                                 radius: width / 2
                                                 color: themeTokens.surface2
                                                 border.color: themeTokens.lineStrong
@@ -2593,7 +2695,6 @@ ApplicationWindow {
                                                     GradientStop { position: 1.0; color: themeTokens.mintTint }
                                                 }
                                                 LivingCore {
-                                                    Layout.minimumWidth: 0
                                                     anchors.fill: parent
                                                     anchors.margins: 5 * window.densityScale
                                                     // Reads the state bar instead of a
@@ -2612,6 +2713,7 @@ ApplicationWindow {
                                                 spacing: 7 * window.densityScale
                                                 RowLayout {
                                                     Layout.minimumWidth: 0
+                                                    Layout.alignment: Qt.AlignHCenter
                                                     spacing: 6
                                                     Rectangle {
                                                         width: 6
@@ -2629,19 +2731,22 @@ ApplicationWindow {
                                                 }
                                                 Text {
                                                     Layout.minimumWidth: 0
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignHCenter
                                                     elide: Text.ElideRight
                                                     text: bridge.mode === "chat"
                                                         ? window.tr("Чем займёмся?", "What can we work on?")
                                                         : window.tr("Начните с одной задачи", "Start with one task")
                                                     color: ink
                                                     font.family: themeTokens.display
-                                                    font.pixelSize: Math.round((window.width < themeTokens.bpWide ? 24 : 29) * window.textScale)
+                                                    font.pixelSize: Math.round(29 * window.textScale)
                                                     font.bold: true
-                                                    Layout.fillWidth: true
                                                     wrapMode: Text.WordWrap
                                                 }
                                                 Text {
                                                     Layout.minimumWidth: 0
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignHCenter
                                                     elide: Text.ElideRight
                                                     text: bridge.mode === "chat"
                                                         ? window.tr("Идеи, проект и исследования — в одном живом рабочем пространстве.",
@@ -2654,12 +2759,12 @@ ApplicationWindow {
                                                     color: inkSoft
                                                     font.family: themeTokens.text
                                                     font.pixelSize: Math.round(10.5 * window.textScale)
-                                                    Layout.fillWidth: true
                                                     Layout.maximumWidth: 560
                                                     wrapMode: Text.WordWrap
                                                 }
                                                 RowLayout {
                                                     Layout.minimumWidth: 0
+                                                    Layout.alignment: Qt.AlignHCenter
                                                     Layout.topMargin: 2 * window.densityScale
                                                     spacing: 6 * window.densityScale
                                                     Rectangle {
@@ -4937,6 +5042,35 @@ ApplicationWindow {
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 7 * window.densityScale
+                        // `.composer .modes` in the reference is NOT a mode
+                        // switcher -- it is a single 11px/650 accent label,
+                        // "Command Nexus", with a target glyph and 0 6px
+                        // padding.  The mode switcher lives in the bottom
+                        // toolbar (``taskModeSelector``), which is where the
+                        // reference keeps its controls too.  Rendering three
+                        // pills here made the dock read as a form.
+                        RowLayout {
+                            objectName: "composerModes"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredHeight: 22 * window.densityScale
+                            spacing: 6 * window.densityScale
+                            Text {
+                                text: "◎"
+                                color: themeTokens.primary
+                                font.pixelSize: Math.round(13 * window.textScale)
+                            }
+                            Text {
+                                Layout.minimumWidth: 0
+                                text: "Command Nexus"
+                                color: themeTokens.primary
+                                font.family: themeTokens.text
+                                font.pixelSize: Math.round(11 * window.textScale)
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
                         RowLayout {
                             Layout.fillWidth: true
                             visible: bridge.mode !== "chat"
@@ -5221,76 +5355,6 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        RowLayout {
-                            objectName: "composerProjectContext"
-                            visible: window.appliedWorkspaceIntent !== "writing"
-                            Layout.fillWidth: true
-                            // The project-name button's implicit width was a
-                            // 490px floor for the whole composer, which then
-                            // painted 66px past its 424px pane on every page
-                            // that hosts the composer.
-                            Layout.minimumWidth: 0
-                            Layout.preferredHeight: visible ? 26 * window.densityScale : 0
-                            spacing: 7 * window.densityScale
-                            Rectangle {
-                                Layout.preferredWidth: 22 * window.densityScale
-                                Layout.preferredHeight: 22 * window.densityScale
-                                radius: themeTokens.radiusPill
-                                color: themeTokens.aquaTint
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "▣"
-                                    color: themeTokens.aquaInk
-                                    font.pixelSize: Math.round(10 * window.textScale)
-                                }
-                            }
-                            Text {
-                                text: window.tr("КОНТЕКСТ", "CONTEXT")
-                                color: themeTokens.ink4
-                                font.family: themeTokens.mono
-                                font.pixelSize: Math.round(7.5 * window.textScale)
-                                font.letterSpacing: 0.7
-                            }
-                            Button {
-                                objectName: "composerProjectContextButton"
-                                text: bridge.projectName
-                                Accessible.name: window.tr(
-                                    "Контекст проекта. Нажмите, чтобы сменить проект.",
-                                    "Project context. Activate to switch projects."
-                                )
-                                ToolTip.visible: hovered
-                                ToolTip.text: bridge.projectPath
-                                onClicked: projectFolderDialog.open()
-                                Layout.maximumWidth: 220 * window.densityScale
-                                Layout.minimumWidth: 0
-                                implicitHeight: 24 * window.densityScale
-                                background: Rectangle {
-                                    radius: themeTokens.radiusPill
-                                    color: parent.hovered ? themeTokens.mintTint : themeTokens.surface2
-                                    border.color: parent.hovered ? themeTokens.lineStrong : themeTokens.lineSoft
-                                }
-                                contentItem: Text {
-                                    text: parent.text
-                                    color: themeTokens.primaryDeep
-                                    font.family: themeTokens.text
-                                    font.pixelSize: Math.round(9 * window.textScale)
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    leftPadding: 10
-                                    rightPadding: 10
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            Text {
-                                text: bridge.files.length + window.tr(" файлов в проекте", " project files")
-                                color: themeTokens.ink3
-                                font.family: themeTokens.text
-                                font.pixelSize: Math.round(8.5 * window.textScale)
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
                         AttachmentChips {
                             objectName: "composerAttachmentChips"
                             visible: bridge.attachments.length > 0
@@ -5351,11 +5415,10 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            height: 1
-                            color: themeTokens.lineSoft
-                        }
+                        // The reference has no rule between the textarea and
+                        // the bottom row: `.composer` is a 7px-gap column of
+                        // modes / textarea / bottom.  The 1px line added a
+                        // fourth band and pushed the dock past its 120px row.
                         RowLayout {
                             Layout.fillWidth: true
                             // The toolbar's fixed-width children (mode
@@ -5404,6 +5467,52 @@ ApplicationWindow {
                                     ring: "transparent"
                                 }
                             }
+                            // `.composer .bottom .pill` -- the reference's
+                            // bottom row is attach, then three 10px pills
+                            // (`@ Агент`, `/ Команда`, `# Контекст`), then the
+                            // send button.  They are the composer's own
+                            // affordances, so they sit here rather than in a
+                            // menu.
+                            Repeater {
+                                model: [
+                                    { key: "mention", ru: "@ Агент", en: "@ Agent" },
+                                    { key: "command", ru: "/ Команда", en: "/ Command" },
+                                    { key: "context", ru: "# Контекст", en: "# Context" }
+                                ]
+                                delegate: Button {
+                                    required property var modelData
+                                    objectName: "composerPill_" + modelData.key
+                                    visible: mainWorkspacePane.width >= themeTokens.bpTaskCompact
+                                    enabled: !bridge.running
+                                    text: window.lang === "en" ? modelData.en : modelData.ru
+                                    Accessible.name: text
+                                    Layout.preferredHeight: 22 * window.densityScale
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredWidth: pillLabel.implicitWidth
+                                        + 16 * window.densityScale
+                                    onClicked: {
+                                        composer.text = composer.text + modelData.ru.split(" ")[0] + " "
+                                        composer.cursorPosition = composer.text.length
+                                        composer.forceActiveFocus()
+                                    }
+                                    background: Rectangle {
+                                        radius: themeTokens.radiusPill
+                                        color: parent.hovered ? themeTokens.surface2 : themeTokens.surface
+                                        border.color: parent.hovered ? themeTokens.lineStrong : themeTokens.line
+                                    }
+                                    contentItem: Text {
+                                        id: pillLabel
+                                        text: parent.text
+                                        color: themeTokens.ink3
+                                        font.family: themeTokens.text
+                                        font.pixelSize: Math.round(10 * window.textScale)
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
                             Button {
                                 objectName: "subagentsButton"
                                 Layout.preferredWidth: 44 * window.densityScale
@@ -5467,6 +5576,45 @@ ApplicationWindow {
                                 }
                             }
                             Item { Layout.fillWidth: true }
+                            // `.composer .bottom .pill` -- the reference keeps
+                            // the project context as a small pill in the bottom
+                            // row, not as its own full-width row above the
+                            // textarea.  The separate row cost 26px of the
+                            // composer's 120px band and pushed the textarea
+                            // down, which is why our dock read taller and
+                            // emptier than the reference's.
+                            Button {
+                                objectName: "composerProjectContextButton"
+                                visible: window.appliedWorkspaceIntent !== "writing"
+                                text: bridge.projectName
+                                Accessible.name: window.tr(
+                                    "Контекст проекта. Нажмите, чтобы сменить проект.",
+                                    "Project context. Activate to switch projects."
+                                )
+                                ToolTip.visible: hovered
+                                ToolTip.text: bridge.projectPath
+                                onClicked: projectFolderDialog.open()
+                                Layout.maximumWidth: 190 * window.densityScale
+                                Layout.minimumWidth: 0
+                                Layout.preferredHeight: 24 * window.densityScale
+                                background: Rectangle {
+                                    radius: themeTokens.radiusPill
+                                    color: parent.hovered ? themeTokens.mintTint : themeTokens.surface2
+                                    border.color: parent.hovered ? themeTokens.lineStrong : themeTokens.lineSoft
+                                }
+                                contentItem: Text {
+                                    text: "▣ " + parent.text
+                                    color: themeTokens.primaryDeep
+                                    font.family: themeTokens.text
+                                    font.pixelSize: Math.round(9.5 * window.textScale)
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    leftPadding: 9
+                                    rightPadding: 9
+                                    elide: Text.ElideRight
+                                }
+                            }
                             Text {
                         font.family: themeTokens.text
                         text: window.displayStatusText

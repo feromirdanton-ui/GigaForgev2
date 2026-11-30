@@ -140,6 +140,13 @@ QtObject {
     readonly property color consoleInk: symbioticTheme ? "#D7E6EC" : light ? "#D7E6EC" : "#E4F2EC"
     readonly property color consoleDim: symbioticTheme ? "#8FA9B8" : light ? "#94ADB7" : "#91B5A2"
 
+    // The reference's demo transcript uses two inks that are not part of the
+    // panel palette: the glyph inside the user's avatar (``#a4d8ec``) and the
+    // monospace event log (``#a9c2ce``).  They are tokens rather than literals
+    // so the palette audit can measure them and they follow the theme.
+    readonly property color avatarInk: symbioticTheme ? "#A4D8EC" : light ? "#256F7B" : graphiteTheme ? "#A4D8EC" : "#A1EBDD"
+    readonly property color traceInk: symbioticTheme ? "#A9C2CE" : light ? "#3C5563" : graphiteTheme ? "#A9C2CE" : "#A9C2CE"
+
     readonly property color topbarTop: symbioticTheme ? "#D80A1B28" : light ? "#F0FFFFFF" : graphiteTheme ? "#CC1A1F24" : "#CC0B2B22"
     readonly property color topbarBottom: symbioticTheme ? "#CC061019" : light ? "#DDEAF2F4" : graphiteTheme ? "#C214171B" : "#C207211A"
     readonly property color glassHighlight: symbioticTheme ? "#29DCFFF0" : light ? "#EDFFFFFF" : graphiteTheme ? "#14D2EBF0" : "#18DCFFF0"

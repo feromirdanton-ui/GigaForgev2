@@ -90,28 +90,11 @@ Item {
                 objectName: "sidebarHeader"
                 Layout.fillWidth: true
                 spacing: 8
-                Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 9
-                    color: themeTokens.railActive
-                    Text {
-                        anchors.centerIn: parent
-                        text: "G"
-                        color: themeTokens.mintGlow
-                        font.family: themeTokens.display
-                        font.pixelSize: Math.round(16 * root.textScale)
-                        font.bold: true
-                    }
-                }
-                Text {
-                    text: "GigaForge"
-                    color: themeTokens.railInk
-                    font.family: themeTokens.display
-                    font.pixelSize: Math.round(14 * root.textScale)
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
+                // The reference's rail has no brand block: the wordmark lives in
+                // the header only.  Ours repeated "G" + "GigaForge" here, so the
+                // shell named itself twice within 60px.  The row keeps just the
+                // collapse control, right-aligned.
+                Item { Layout.fillWidth: true }
                 Button {
                     id: collapseButton
                     objectName: "collapseChatHistoryButton"

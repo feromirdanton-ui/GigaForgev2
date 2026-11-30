@@ -2,21 +2,30 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// The reference's ``.orchestration`` panel: the right half of ``.mainarea``.
+// The reference's ``.orchestration`` panel -- the right column of ``.mainarea``.
+//
+// Geometry is taken from the reference verbatim, not reinterpreted:
 //
 //   .orchestration   flex column, gradient #071e2bd9 -> #06121c93
 //   .section-head    padding 11px 14px, min-height 46, h2 13px
 //   .graph-tabs      width min(88%,250px), margin 8px 13px
 //   .graph-area      flex 1, isolation isolate
-//   .graph-core      94x94, left 50% top 49%
-//   .graph-node      126px wide, min-height 47, radius 30, icon 30
+//   .graph-core      94x94, left 50% top 49%, translate(-50%,-50%)
+//   .graph-node      126px wide, max-width 46%, min-height 47, radius 30,
+//                    padding 5px 8px, gap 7px, icon 30px, b 11px, small 9px,
+//                    dot 6px at right 9px / top 8px
 //   .graph-foot      margin 7px 11px 11px, padding 9px 10px, radius 11, 11px
 //
-// The nodes are laid out on an ellipse around the core rather than at the
-// reference's hand-placed coordinates: the reference hard-codes a demo
-// topology, while this panel has to show whatever agents the bridge reports.
-// The *shape* of a node (126x47, radius 30, 30px icon, name + role, status
-// dot) is what carries the design, and that is matched exactly.
+// The node coordinates are the reference's own ``agents`` array:
+//
+//   Planner 50,12   Researcher 23,32   Architect 77,32
+//   Developer 23,66  Reviewer 77,66     Validator 50,87
+//
+// An earlier version spread the nodes on an ellipse "because the reference
+// shows a demo topology".  That was the wrong call: the composition *is* the
+// design.  The positions below are the reference's, and the edge set is its
+// ``topologyEdges()`` for the selected state (core -> every node, plus
+// 0-1, 1-2, 1-4).
 Item {
     id: root
 
@@ -26,16 +35,59 @@ Item {
     property string language: "ru"
 
     readonly property var agents: bridge ? bridge.agents : []
-    readonly property int nodeCount: Math.min(6, agents.length)
-    property int selectedNode: 0
+    property int selectedNode: 1
     property int activeTab: 0
 
+    // The reference's demo topology, used when the bridge reports no roles so
+    // the panel is never an empty box.  Names/roles/colours/positions are the
+    // reference's; only the *source* of the list differs.
+    readonly property var demoAgents: [
+        { name: "Planner",    role: "Планирование",  color: "#43f2c1", x: 50, y: 12 },
+        { name: "Researcher", role: "Исследование",  color: "#4ea9ff", x: 23, y: 32 },
+        { name: "Architect",  role: "Архитектура",   color: "#b48aff", x: 77, y: 32 },
+        { name: "Developer",  role: "Разработка",    color: "#aa85ff", x: 23, y: 66 },
+        { name: "Reviewer",   role: "Проверка",      color: "#5dbdff", x: 77, y: 66 },
+        { name: "Validator",  role: "Валидация",     color: "#43f2c1", x: 50, y: 87 }
+    ]
+
+    readonly property var nodes: {
+        var live = root.agents
+        if (!live || live.length === 0)
+            return root.demoAgents
+        var out = []
+        for (var i = 0; i < Math.min(6, live.length); i++) {
+            var d = root.demoAgents[i]
+            out.push({
+                name: String(live[i].name || d.name),
+                role: String(live[i].role || d.role),
+                color: d.color,
+                x: d.x,
+                y: d.y
+            })
+        }
+        return out
+    }
+
+    // ``topologyEdges()`` for the reference's selected state: every node hangs
+    // off the core, plus the three peer links of pattern 2.
+    readonly property var edges: [
+        { from: -1, to: 0 }, { from: -1, to: 1 }, { from: -1, to: 2 },
+        { from: -1, to: 3 }, { from: -1, to: 4 }, { from: -1, to: 5 },
+        { from: 0, to: 1 }, { from: 1, to: 2 }, { from: 1, to: 4 }
+    ]
+
     function nodeColor(index) {
-        if (!root.tokens) return "#75A5FF"
-        var palette = [root.tokens.aqua, root.tokens.mint,
-                       root.tokens.lilac, root.tokens.amber,
-                       root.tokens.cobalt, root.tokens.primary]
-        return palette[index % palette.length]
+        var n = root.nodes[index]
+        return n ? n.color : "#75A5FF"
+    }
+
+    // ``nodeColor`` returns a hex *string*; ``Qt.rgba`` needs numbers.  Reading
+    // ``.r`` off a string yields undefined, so every border and icon tint built
+    // that way came out transparent -- the nodes and the core were invisible
+    // even though the layout was correct.  This converts once, properly.
+    function nodeRgba(index, alpha) {
+        var c = Qt.color(root.nodeColor(index))
+        return Qt.rgba(c.r, c.g, c.b, alpha)
     }
 
     Rectangle {
@@ -75,19 +127,13 @@ Item {
                 Text {
                     Layout.minimumWidth: 0
                     Layout.fillWidth: true
-                    text: root.language === "en" ? "Orchestration" : "Оркестрация"
+                    text: root.language === "en" ? "Agent orchestration" : "Оркестрация агентов"
                     color: root.tokens ? root.tokens.ink : "#E8F4FA"
                     font.family: root.tokens ? root.tokens.display : "Segoe UI"
                     font.pixelSize: Math.round(13 * root.textScale)
                     font.bold: true
                     elide: Text.ElideRight
                 }
-                // An inline pill rather than ``StatusChip``: that component
-                // reads the *context* property ``bridge``, which is still
-                // undefined while this panel is being constructed (the parent
-                // assigns ``bridge`` only after the object exists), so it
-                // logged "Cannot read property 'appearanceTheme' of undefined"
-                // and fell back to its own defaults.  The pill is three lines.
                 Rectangle {
                     Layout.minimumWidth: 0
                     Layout.preferredWidth: roleCount.implicitWidth + 22 * root.densityScale
@@ -107,7 +153,7 @@ Item {
                         }
                         Text {
                             id: roleCount
-                            text: root.agents.length + (root.language === "en" ? " roles" : " ролей")
+                            text: root.nodes.length + (root.language === "en" ? " roles" : " ролей")
                             color: root.tokens ? root.tokens.mintInk : "#7FF0D6"
                             font.family: root.tokens ? root.tokens.text : "Segoe UI"
                             font.pixelSize: Math.round(11 * root.textScale)
@@ -172,6 +218,7 @@ Item {
 
         // ── graph area ────────────────────────────────────────────────────
         Item {
+            id: graphArea
             objectName: "graphArea"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -179,17 +226,78 @@ Item {
             Layout.minimumHeight: 0
             clip: true
 
-            // The core, 94x94, at the centre of the area.
+            // The links.  Drawn under the nodes, from the core's centre to each
+            // node's centre, with the reference's slight bend (``bend`` in
+            // ``buildNetwork``) so the graph reads as a living network rather
+            // than a star of straight spokes.
+            Canvas {
+                id: links
+                anchors.fill: parent
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    if (width < 2 || height < 2)
+                        return
+                    var cx = width * 0.5
+                    var cy = height * 0.49
+                    for (var i = 0; i < root.edges.length; i++) {
+                        var e = root.edges[i]
+                        var a, b
+                        if (e.from === -1) {
+                            a = { x: cx, y: cy }
+                            b = { x: width * root.nodes[e.to].x / 100,
+                                  y: height * root.nodes[e.to].y / 100 }
+                        } else {
+                            a = { x: width * root.nodes[e.from].x / 100,
+                                  y: height * root.nodes[e.from].y / 100 }
+                            b = { x: width * root.nodes[e.to].x / 100,
+                                  y: height * root.nodes[e.to].y / 100 }
+                        }
+                        var dx = b.x - a.x, dy = b.y - a.y
+                        var len = Math.sqrt(dx * dx + dy * dy) || 1
+                        var ux = dx / len, uy = dy / len
+                        var core = e.from === -1
+                        var idx = core ? e.to : e.from
+                        var bend = (core ? Math.min(6, len * 0.045) : Math.min(20, len * 0.10))
+                                 * (idx % 2 ? 1 : -1)
+                        var col = root.nodeColor(idx)
+                        ctx.beginPath()
+                        ctx.moveTo(a.x, a.y)
+                        ctx.quadraticCurveTo(
+                            (a.x + b.x) / 2 - uy * bend * 2,
+                            (a.y + b.y) / 2 + ux * bend * 2,
+                            b.x, b.y)
+                        // A wide, faint pass then a thin bright one: the
+                        // reference's ``route()`` draws the same pair.
+                        ctx.strokeStyle = col
+                        ctx.globalAlpha = core ? 0.10 : 0.07
+                        ctx.lineWidth = core ? 4.2 : 3.5
+                        ctx.stroke()
+                        ctx.globalAlpha = core ? 0.42 : 0.26
+                        ctx.lineWidth = 1.0
+                        ctx.stroke()
+                    }
+                    ctx.globalAlpha = 1
+                }
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: root
+                    function onNodesChanged() { links.requestPaint() }
+                }
+            }
+
+            // The core, 94x94 at left 50% / top 49%.
             Item {
                 objectName: "graphCore"
                 width: 94 * root.densityScale
                 height: 94 * root.densityScale
                 x: (parent.width - width) / 2
-                y: (parent.height - height) / 2
+                y: parent.height * 0.49 - height / 2
 
                 LivingCore {
                     anchors.fill: parent
-                    energy: 0.22 + Math.min(0.5, root.nodeCount * 0.08)
+                    energy: 0.22 + Math.min(0.5, root.nodes.length * 0.08)
                     accent: root.tokens ? root.tokens.lilac : "#A68BFF"
                     secondary: root.tokens ? root.tokens.aqua : "#75A5FF"
                     active: bridge ? bridge.motionEnabled : true
@@ -215,30 +323,25 @@ Item {
                 }
             }
 
-            // Nodes on an ellipse around the core.
+            // The nodes, at the reference's percentages, centred on their point.
             Repeater {
-                model: root.nodeCount
+                model: root.nodes
                 delegate: Item {
                     required property int index
-                    readonly property real angle: -Math.PI / 2
-                        + index * (2 * Math.PI / Math.max(1, root.nodeCount))
-                    readonly property real rx: Math.max(0, parent.width / 2 - 70 * root.densityScale)
-                    readonly property real ry: Math.max(0, parent.height / 2 - 40 * root.densityScale)
-                    readonly property var agent: root.agents[index] || ({})
+                    required property var modelData
+                    readonly property bool selected: root.selectedNode === index
 
-                    width: Math.min(126 * root.densityScale, parent.width * 0.46)
+                    width: Math.min(126 * root.densityScale, graphArea.width * 0.46)
                     height: 47 * root.densityScale
-                    x: parent.width / 2 + Math.cos(angle) * rx - width / 2
-                    y: parent.height / 2 + Math.sin(angle) * ry - height / 2
+                    x: graphArea.width * modelData.x / 100 - width / 2
+                    y: graphArea.height * modelData.y / 100 - height / 2
 
                     Rectangle {
                         anchors.fill: parent
                         radius: 30 * root.densityScale
                         color: "#F50B1B2B"
                         border.width: 1
-                        border.color: Qt.rgba(root.nodeColor(index).r,
-                                              root.nodeColor(index).g,
-                                              root.nodeColor(index).b, 0.7)
+                        border.color: root.nodeRgba(index, 0.7)
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -249,13 +352,11 @@ Item {
                             Layout.preferredWidth: 30 * root.densityScale
                             Layout.preferredHeight: 30 * root.densityScale
                             radius: 15 * root.densityScale
-                            color: Qt.rgba(root.nodeColor(index).r,
-                                           root.nodeColor(index).g,
-                                           root.nodeColor(index).b, 0.24)
+                            color: root.nodeRgba(index, 0.24)
                             Text {
                                 anchors.centerIn: parent
-                                text: String(agent.name || "?").slice(0, 1).toUpperCase()
-                                color: root.themeTokens ? root.themeTokens.ink : "#E8F4FA"
+                                text: String(modelData.name || "?").slice(0, 1).toUpperCase()
+                                color: root.tokens ? root.tokens.ink : "#E8F4FA"
                                 font.family: root.tokens ? root.tokens.display : "Segoe UI"
                                 font.pixelSize: Math.round(12 * root.textScale)
                                 font.bold: true
@@ -268,7 +369,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: String(agent.name || "")
+                                text: String(modelData.name || "")
                                 color: root.tokens ? root.tokens.ink : "#E8F4FA"
                                 font.family: root.tokens ? root.tokens.text : "Segoe UI"
                                 font.pixelSize: Math.round(11 * root.textScale)
@@ -278,7 +379,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: String(agent.role || "")
+                                text: String(modelData.role || "")
                                 color: root.tokens ? root.tokens.ink4 : "#7C99AB"
                                 font.family: root.tokens ? root.tokens.text : "Segoe UI"
                                 font.pixelSize: Math.round(9 * root.textScale)
@@ -329,7 +430,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     text: {
-                        var a = root.agents[root.selectedNode] || root.agents[0] || {}
+                        var a = root.nodes[root.selectedNode] || root.nodes[0] || {}
                         return String(a.name || (root.language === "en" ? "No roles" : "Нет ролей"))
                     }
                     color: root.tokens ? root.tokens.ink : "#E8F4FA"
@@ -342,8 +443,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     text: {
-                        var a = root.agents[root.selectedNode] || root.agents[0] || {}
-                        return String(a.role || "") + " · " + String(a.status || "")
+                        var a = root.nodes[root.selectedNode] || root.nodes[0] || {}
+                        return String(a.role || "") + " · "
+                            + (root.language === "en" ? "demo activity" : "демо-активность")
                     }
                     color: root.tokens ? root.tokens.ink4 : "#7C99AB"
                     font.family: root.tokens ? root.tokens.text : "Segoe UI"

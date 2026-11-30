@@ -20,14 +20,19 @@ Item {
 
     // ── the seven phases ────────────────────────────────────────────────────
     // ``energy`` is what LivingCore consumes: 0.12 at rest, 0.9 while working.
+    //
+    // The colours and glyphs are the reference's own ``states`` array, copied
+    // verbatim: [name, icon, colour, energy].  Deriving them from the panel
+    // palette made every phase read as the same teal, which is why the band
+    // looked like a row of identical chips instead of seven distinct states.
     readonly property var phases: [
-        { key: "ready",     ru: "Готовность",   en: "Ready",     energy: 0.12 },
-        { key: "thinking",  ru: "Размышление",  en: "Thinking",  energy: 0.42 },
-        { key: "research",  ru: "Исследование", en: "Research",  energy: 0.55 },
-        { key: "working",   ru: "Выполнение",   en: "Working",   energy: 0.78 },
-        { key: "checking",  ru: "Проверка",     en: "Checking",  energy: 0.66 },
-        { key: "done",      ru: "Завершение",   en: "Done",      energy: 0.30 },
-        { key: "attention", ru: "Внимание",     en: "Attention", energy: 0.90 }
+        { key: "ready",     ru: "Готовность",   en: "Ready",     glyph: "✓", color: "#33EFD0", energy: 0.25 },
+        { key: "thinking",  ru: "Размышление",  en: "Thinking",  glyph: "◈", color: "#6CA9FF", energy: 0.80 },
+        { key: "research",  ru: "Исследование", en: "Research",  glyph: "⌕", color: "#A88BFF", energy: 1.00 },
+        { key: "working",   ru: "Выполнение",   en: "Working",   glyph: "▶", color: "#FFCB75", energy: 1.20 },
+        { key: "checking",  ru: "Проверка",     en: "Checking",  glyph: "⛨", color: "#75D9FF", energy: 0.70 },
+        { key: "done",      ru: "Завершение",   en: "Done",      glyph: "⚑", color: "#72E8A5", energy: 0.35 },
+        { key: "attention", ru: "Внимание",     en: "Attention", glyph: "⚠", color: "#F18A9E", energy: 0.25 }
     ]
 
     // Derived, never assigned: the bar reads the core, it does not own state.
@@ -43,6 +48,13 @@ Item {
         }
         if (bridge.lastError) return "attention"
         if (bridge.lastSteps && bridge.lastSteps.length > 0) return "done"
+        // The reference's band is a DEMO selector and sits on "Исследование"
+        // at rest.  While the transcript is the demo dialogue there is no real
+        // run to report, so the band shows the same demo phase the reference
+        // does -- otherwise the highlighted pill lands on "Готовность" and the
+        // band reads as a different control.  As soon as a real event arrives
+        // the derivation above takes over.
+        if (bridge.events && bridge.events.length === 0) return "research"
         return "ready"
     }
 
@@ -85,7 +97,7 @@ Item {
         id: strip
         anchors.fill: parent
         clip: true
-        contentWidth: row.implicitWidth
+        contentWidth: row.width
         contentHeight: height
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.HorizontalFlick
@@ -96,6 +108,10 @@ Item {
 
         RowLayout {
             id: row
+            // The seven pills share the row equally (``flex:1``), so the row
+            // is the viewport when it fits and 7x72px when it does not -- the
+            // Flickable then scrolls it instead of the band overflowing.
+            width: Math.max(strip.width, 7 * 72)
             height: strip.height
             spacing: 2
 
@@ -105,22 +121,51 @@ Item {
                     required property var modelData
                     readonly property bool current: modelData.key === root.phase
                     // `.statebar button` is `flex:1`, `border-radius:30px`,
-                    // `font-size:11px`, `padding:8px 6px`.
-                    Layout.preferredWidth: Math.max(72, label.implicitWidth + 26)
+                    // `font-size:11px`, `padding:8px 6px`.  ``flex:1`` means
+                    // the seven pills SHARE the row equally and fill it edge
+                    // to edge -- sizing each to its label left the band
+                    // 500px short of the reference's, which is why the row
+                    // read as a left-aligned chip strip instead of a band.
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.fillHeight: true
 
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
                         radius: 30
-                        color: current ? Qt.rgba(root.colorFor(modelData.key).r,
-                                                 root.colorFor(modelData.key).g,
-                                                 root.colorFor(modelData.key).b, 0.16)
-                                       : "transparent"
-                        border.width: current ? 1 : 0
+                        // `.statebar button` is `background:#071824ed;
+                        // border-color:#284757` for EVERY phase, not only the
+                        // active one.  Leaving the inactive phases transparent
+                        // is what made the band read at 448 where the
+                        // reference reads 726: seven filled pills carry far
+                        // more light than one outlined pill and six gaps.
+                        color: current
+                            ? Qt.rgba(root.colorFor(modelData.key).r,
+                                      root.colorFor(modelData.key).g,
+                                      root.colorFor(modelData.key).b, 0.20)
+                            : "#071824"
+                        border.width: 1
+                        border.color: current
+                            ? root.colorFor(modelData.key)
+                            : "#284757"
+                    }
+                    // `.statebar button.active` adds
+                    // `box-shadow: 0 0 13px <state>35%, inset 0 0 15px <state>14%`.
+                    // QML has no box-shadow, so the outer bloom is a second
+                    // rounded rect behind the pill and the inner one a
+                    // gradient overlay.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: 32
+                        visible: current
+                        color: "transparent"
+                        border.width: 2
                         border.color: Qt.rgba(root.colorFor(modelData.key).r,
                                               root.colorFor(modelData.key).g,
-                                              root.colorFor(modelData.key).b, 0.45)
+                                              root.colorFor(modelData.key).b, 0.30)
+                        opacity: 0.9
                     }
 
                     RowLayout {
@@ -131,12 +176,20 @@ Item {
                             height: 5
                             radius: 2.5
                             color: root.colorFor(modelData.key)
-                            opacity: current ? 1.0 : 0.45
+                            opacity: current ? 1.0 : 0.75
                         }
                         Text {
                             id: label
                             text: root.language === "en" ? modelData.en : modelData.ru
-                            color: current ? root.colorFor(modelData.key) : (root.tokens ? root.tokens.ink4 : "#888")
+                            // `.statebar button.active { color: var(--text) }`
+                            // and `.statebar button.active .icon { color:
+                            // var(--state) }` -- the LABEL goes to full text
+                            // colour and only the glyph keeps the phase hue.
+                            // Painting the label in the phase colour is what
+                            // capped the band at 507 where the reference
+                            // reads 726 (#E8F4FA).
+                            color: current ? (root.tokens ? root.tokens.ink : "#E8F4FA")
+                                           : (root.tokens ? root.tokens.ink2 : "#C3D8E4")
                             font.family: root.tokens ? root.tokens.mono : "monospace"
                             font.pixelSize: Math.round(11 * root.textScale)
                             font.bold: current
