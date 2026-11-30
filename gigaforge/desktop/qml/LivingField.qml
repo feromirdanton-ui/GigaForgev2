@@ -83,10 +83,17 @@ Item {
                 ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
             }
 
+            // The alphas are a contrast budget, not a taste call.  At 0.10 /
+            // 0.09 / 0.07 the three wells composite to #1F4454 at the centre
+            // of the brightest one, and ink4 (#7C99AB) is 3.48:1 on it --
+            // below AA, on the surface that carries every 9px label.  At 0.55
+            // of those values the same point is #142D39 and ink4 is 4.78:1.
+            // test_qml_living_field_contrast.py recomputes this from these
+            // numbers, so raising one fails the suite.
             var drift = Math.sin(root.phase * 0.6) * 0.04
-            well(w * (0.45 + drift), h * 0.02, w * 0.55, root.accent, 0.10)
-            well(w * 1.02, h * 1.0, w * 0.46, root.tertiary, 0.09)
-            well(w * 0.02, h * 0.72, w * 0.40, root.secondary, 0.07)
+            well(w * (0.45 + drift), h * 0.02, w * 0.55, root.accent, 0.055)
+            well(w * 1.02, h * 1.0, w * 0.46, root.tertiary, 0.050)
+            well(w * 0.02, h * 0.72, w * 0.40, root.secondary, 0.039)
 
             // Fibres: each is a polyline that starts on one edge and drifts
             // across, bending toward the pointer when it is inside the field.
@@ -101,7 +108,7 @@ Item {
                 var amp = h * (0.05 + 0.03 * Math.sin(seed * 6.28))
                 var colour = f % 3 === 0 ? root.accent : (f % 3 === 1 ? root.secondary : root.tertiary)
                 ctx.strokeStyle = colour
-                ctx.globalAlpha = 0.055 + 0.03 * Math.sin(seed * 3.1 + root.phase)
+                ctx.globalAlpha = 0.030 + 0.017 * Math.sin(seed * 3.1 + root.phase)
                 ctx.beginPath()
                 for (var s = 0; s <= root.stepCount; s++) {
                     var t = s / root.stepCount
