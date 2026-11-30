@@ -298,7 +298,7 @@ Item {
                                     text: modelData.n
                                     width: 24
                                     horizontalAlignment: Text.AlignRight
-                                    color: "#5B7583"
+                                    color: T.ink3
                                     font.family: T.mono
                                     font.pixelSize: 11
                                 }
@@ -394,7 +394,7 @@ Item {
                         spacing: 4
                         Text {
                             text: qsTr("Терминал")
-                            color: "#9DB3BE"
+                            color: T.ink3
                             font.family: T.mono
                             font.pixelSize: 10
                             font.letterSpacing: 1.2
