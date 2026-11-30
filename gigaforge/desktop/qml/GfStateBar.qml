@@ -14,8 +14,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property var bridge
-    property var themeTokens
+    property var tokens
     property real textScale: 1.0
     property string language: "ru"
 
@@ -55,19 +54,19 @@ Item {
     }
 
     function colorFor(key) {
-        if (!themeTokens) return "#888888"
+        if (!tokens) return "#888888"
         switch (key) {
-        case "attention": return themeTokens.fail
-        case "done":      return themeTokens.mint
-        case "checking":  return themeTokens.amber
-        case "working":   return themeTokens.aqua
-        case "research":  return themeTokens.aqua
-        case "thinking":  return themeTokens.ink3
-        default:          return themeTokens.ink4
+        case "attention": return tokens.fail
+        case "done":      return tokens.mint
+        case "checking":  return tokens.amber
+        case "working":   return tokens.aqua
+        case "research":  return tokens.aqua
+        case "thinking":  return tokens.ink3
+        default:          return tokens.ink4
         }
     }
 
-    implicitHeight: 30
+    implicitHeight: 43
     // A Flickable's implicitWidth is its contentWidth, so without a zero
     // minimum the bar reported 587px (seven phases) and pushed its parent
     // 269px past the pane at 375.  The bar must be able to be narrower than
@@ -78,9 +77,9 @@ Item {
     // Inside a ColumnLayout the bar has no intrinsic height of its own once
     // ``implicitHeight`` is overridden by the Flickable child, so it collapsed
     // to a sliver and the phases were cut off.  Pin the row height explicitly.
-    Layout.preferredHeight: 30
-    Layout.minimumHeight: 30
-    Layout.maximumHeight: 30
+    Layout.preferredHeight: 43
+    Layout.minimumHeight: 43
+    Layout.maximumHeight: 43
 
     Flickable {
         id: strip
@@ -105,13 +104,15 @@ Item {
                 delegate: Item {
                     required property var modelData
                     readonly property bool current: modelData.key === root.phase
-                    Layout.preferredWidth: Math.max(64, label.implicitWidth + 22)
+                    // `.statebar button` is `flex:1`, `border-radius:30px`,
+                    // `font-size:11px`, `padding:8px 6px`.
+                    Layout.preferredWidth: Math.max(72, label.implicitWidth + 26)
                     Layout.fillHeight: true
 
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
-                        radius: 4
+                        radius: 30
                         color: current ? Qt.rgba(root.colorFor(modelData.key).r,
                                                  root.colorFor(modelData.key).g,
                                                  root.colorFor(modelData.key).b, 0.16)
@@ -135,9 +136,9 @@ Item {
                         Text {
                             id: label
                             text: root.language === "en" ? modelData.en : modelData.ru
-                            color: current ? root.colorFor(modelData.key) : (root.themeTokens ? root.themeTokens.ink4 : "#888")
-                            font.family: root.themeTokens ? root.themeTokens.mono : "monospace"
-                            font.pixelSize: Math.round(9 * root.textScale)
+                            color: current ? root.colorFor(modelData.key) : (root.tokens ? root.tokens.ink4 : "#888")
+                            font.family: root.tokens ? root.tokens.mono : "monospace"
+                            font.pixelSize: Math.round(11 * root.textScale)
                             font.bold: current
                         }
                     }

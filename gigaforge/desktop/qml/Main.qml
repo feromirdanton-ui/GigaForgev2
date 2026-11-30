@@ -25,6 +25,12 @@ ApplicationWindow {
     property bool terminalWindowOpen: false
     property bool chatWindowOpen: false
     property bool chatHistoryVisible: true
+    // The reference collapses the rail below 900px (`@media (max-width:900px)`
+    // hides `.rail`).  Without this the chat card was squeezed to 140px at
+    // 700px, because the rail kept its 212px minimum and the context pane its
+    // 260px minimum, leaving the workspace almost nothing.
+    readonly property bool railAutoCollapsed: width < themeTokens.bpNarrow
+    readonly property bool railShown: chatHistoryVisible && !focusMode && !railAutoCollapsed
     property Item navigationHoverTarget: null
     property string navigationHoverText: ""
     property string adaptiveWorkspaceIntent: "general"
@@ -1213,13 +1219,13 @@ ApplicationWindow {
                 }
                 GfButton {
                     objectName: "contextToggleButton"
-                    enabled: window.width >= 1120
+                    enabled: window.width >= themeTokens.bpMedium
                     Accessible.name: window.contextVisible
                                     ? window.tr("Скрыть живой контекст", "Hide live context")
                                     : window.tr("Показать живой контекст", "Show live context")
                     ToolTip.visible: hovered
-                    ToolTip.text: window.width < 1120
-                                  ? window.tr("Живой контекст доступен при ширине окна от 1120 px", "Live context is available from 1120 px window width")
+                    ToolTip.text: window.width < themeTokens.bpMedium
+                                  ? window.tr("Живой контекст доступен при ширине окна от " + themeTokens.bpMedium + " px", "Live context is available from " + themeTokens.bpMedium + " px window width")
                                   : (window.contextVisible
                                   ? window.tr("Скрыть живой контекст", "Hide live context")
                                   : window.tr("Показать живой контекст", "Show live context"))
@@ -1270,16 +1276,16 @@ ApplicationWindow {
                 id: chatHistoryPanel
                 objectName: "chatHistoryPanel"
                 // The reference's left column is `--left: 244px`.
-                SplitView.minimumWidth: window.chatHistoryVisible && !window.focusMode ? 212 : 38
-                SplitView.preferredWidth: window.chatHistoryVisible && !window.focusMode
+                SplitView.minimumWidth: window.railShown ? 212 : 38
+                SplitView.preferredWidth: window.railShown
                     ? Math.max(212, Math.min(300, bridge.navigationPanelWidth)) : 38
-                SplitView.maximumWidth: window.chatHistoryVisible && !window.focusMode ? 300 : 38
+                SplitView.maximumWidth: window.railShown ? 300 : 38
                 SplitView.fillHeight: true
                 language: window.lang
                 textScale: Math.min(window.textScale, 1.15) * window.densityScale
                 densityScale: window.densityScale
                 activePage: window.activePage
-                collapsed: !window.chatHistoryVisible || window.focusMode
+                collapsed: !window.railShown
                 editorContents: editor.text
                 onChooseProjectRequested: projectFolderDialog.open()
                 onNewChatRequested: {
@@ -1308,8 +1314,14 @@ ApplicationWindow {
                     Layout.leftMargin: 24 * window.densityScale
                     Layout.rightMargin: 24 * window.densityScale
                     Layout.topMargin: 12 * window.densityScale
-                    Layout.preferredHeight: pageHeadingRow.implicitHeight
-                        + (window.activePage === "overview" ? 24 : 0)
+                    // The forge page draws its own hero band (eyebrow + h1 +
+                    // core + state card), so the shared heading would be a
+                    // second title stacked above it.  The reference has exactly
+                    // one heading per screen.
+                    visible: window.activePage !== "forge"
+                    Layout.preferredHeight: window.activePage === "forge" ? 0
+                        : pageHeadingRow.implicitHeight
+                            + (window.activePage === "overview" ? 24 : 0)
 
                     GlassCard {
                         anchors.fill: parent
@@ -1420,10 +1432,16 @@ ApplicationWindow {
                 }
 
                 RowLayout {
+                    // Same reason as the heading above: the forge hero band
+                    // already shows the project, the file count, the role count
+                    // and the run status, so this row would duplicate it.
+                    visible: window.activePage !== "forge"
                     Layout.fillWidth: true
                     Layout.leftMargin: 24 * window.densityScale
                     Layout.rightMargin: 24 * window.densityScale
                     Layout.topMargin: 8 * window.densityScale
+                    Layout.preferredHeight: window.activePage === "forge" ? 0
+                        : implicitHeight
                     spacing: 12 * window.densityScale
                     StatusChip {
                         objectName: "projectStatusChip"
@@ -1455,10 +1473,12 @@ ApplicationWindow {
                 }
 
                 Rectangle {
+                    visible: window.activePage !== "forge"
                     Layout.fillWidth: true
                     Layout.leftMargin: 24 * window.densityScale
                     Layout.rightMargin: 24 * window.densityScale
                     Layout.topMargin: 8 * window.densityScale
+                    Layout.preferredHeight: window.activePage === "forge" ? 0 : 1
                     height: 1
                     color: themeTokens.line
                 }
@@ -1467,8 +1487,13 @@ ApplicationWindow {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.leftMargin: 20 * window.densityScale
-                    Layout.rightMargin: 20 * window.densityScale
+                    // The reference's `.workspace` has no side padding: the
+                    // hero band and the mainarea span the whole column, and the
+                    // 12px page gutter comes from the shell.  The 20px inset
+                    // here was shrinking the forge mainarea to 1302px, which
+                    // made the 43% orchestration column 560 instead of 582.
+                    Layout.leftMargin: window.activePage === "forge" ? 0 : 20 * window.densityScale
+                    Layout.rightMargin: window.activePage === "forge" ? 0 : 20 * window.densityScale
                     currentIndex: Math.max(0, ["overview", "forge", "agents", "monitoring", "settings", "files", "explore", "orchestrate"].indexOf(window.activePage))
 
                     Item {
@@ -1481,7 +1506,8 @@ ApplicationWindow {
                             next.splice(to, 0, moved)
                             bridge.setDashboardPanelOrder(next)
                         }
-                        readonly property bool compactTaskLayout: width < 980 || window.height < 820
+                        readonly property bool compactTaskLayout: width < themeTokens.bpTaskCompact
+                            || window.height < themeTokens.bpHCompact
 
                         ScrollView {
                             id: overviewScroll
@@ -2247,14 +2273,62 @@ ApplicationWindow {
                         }
                     }
                     Item {
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 10 * window.densityScale
+
+                        // The reference's `.workspace` is
+                        // `grid-template-rows: 166px minmax(0,1fr) 120px` with a
+                        // 10px gap.  The composer is already the third row of
+                        // `mainWorkspacePane`, so this page supplies the first
+                        // two: the hero band and the chat/orchestration split.
+                        HeroStrip {
+                            objectName: "forgeHero"
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredHeight: 166 * window.densityScale
+                            Layout.minimumHeight: 166 * window.densityScale
+                            Layout.maximumHeight: 166 * window.densityScale
+                            tokens: themeTokens
+                            textScale: window.textScale
+                            densityScale: window.densityScale
+                            language: window.lang
+                            eyebrow: window.tr("\u0418\u043d\u0442\u0435\u043b\u043b\u0435\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0440\u0435\u0434\u0430 / \u0427\u0430\u0442",
+                                               "Intelligent environment / Chat")
+                            title: bridge.mode === "chat"
+                                ? window.tr("\u0427\u0435\u043c \u0437\u0430\u0439\u043c\u0451\u043c\u0441\u044f?", "What can we work on?")
+                                : window.tr("\u041d\u0430\u0447\u043d\u0438\u0442\u0435 \u0441 \u043e\u0434\u043d\u043e\u0439 \u0437\u0430\u0434\u0430\u0447\u0438", "Start with one task")
+                            micro: bridge.projectName + " \u00b7 "
+                                + window.tr("\u043b\u043e\u043a\u0430\u043b\u044c\u043d\u0430\u044f \u0434\u0435\u043c\u043e\u043d\u0441\u0442\u0440\u0430\u0446\u0438\u044f", "local demo")
+                        }
+
+                        // `.mainarea` is `minmax(0,1fr) minmax(280px,43%)`.
+                        RowLayout {
+                            objectName: "forgeMainArea"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumWidth: 0
+                            Layout.minimumHeight: 0
+                            spacing: 10 * window.densityScale
                         GlassCard {
-                            anchors.fill: parent
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            // 240px is the narrowest the transcript header and
+                            // the welcome copy survive at; below that the card
+                            // was collapsing to 140px and clipping both.
+                            Layout.minimumWidth: 240 * window.densityScale
                             inset: 16
                             ColumnLayout {
                                 anchors.fill: parent
                                 spacing: 10 * window.densityScale
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    // The header row was 289px wide inside a
+                                    // 216px card: the trailing "Ask · approve
+                                    // edits" label had no elide and no zero
+                                    // minimum, so it set the row's implicit
+                                    // width and pushed the transcript out.
+                                    Layout.minimumWidth: 0
                                     spacing: 9 * window.densityScale
                                     Rectangle { width: 36
                                         height: 36
@@ -2268,6 +2342,8 @@ ApplicationWindow {
                                         color: ocean
                                         font.pixelSize: Math.round(17 * window.textScale) } }
                                     ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                         spacing: 1 * window.densityScale
                                         Text {
                                             Layout.minimumWidth: 0
@@ -2288,9 +2364,14 @@ ApplicationWindow {
                                             elide: Text.ElideRight
                                             Layout.fillWidth: true }
                                     }
-                                    Item { Layout.fillWidth: true }
                                     Text {
                         font.family: themeTokens.text
+                        // Below 1120px the card is too narrow for the approval
+                        // label; the reference drops it there too.
+                        visible: window.width >= themeTokens.bpWide
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: 150 * window.densityScale
+                        elide: Text.ElideRight
                         text: bridge.approvalMode === "ask"
                             ? window.tr("Ask · подтверждение правок", "Ask · approve edits")
                             : window.tr("Always allow · автоприменение", "Always allow · apply edits")
@@ -2484,7 +2565,7 @@ ApplicationWindow {
                                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                     ColumnLayout {
                                         id: welcomeColumn
-                                        width: Math.min(welcomeScroll.width - 40, 820)
+                                        width: Math.min(welcomeScroll.width - 40, 560)
                                         x: Math.max(20, (welcomeScroll.width - width) / 2)
                                         y: Math.max(0, (welcomeScroll.height - implicitHeight) / 2)
                                         spacing: (window.width < themeTokens.bpWide ? 8 : 12) * window.densityScale
@@ -2495,6 +2576,11 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             spacing: (window.width < themeTokens.bpWide ? 14 : 22) * window.densityScale
                                             Rectangle {
+                                                // The orb is 84px and the copy
+                                                // needs ~150px; below that the
+                                                // pair cannot fit and the copy
+                                                // was being squeezed to 78px.
+                                                visible: welcomeScroll.width >= 300
                                                 Layout.minimumWidth: 0
                                                 Layout.preferredWidth: window.width < themeTokens.bpWide
                                                     ? 84 * window.densityScale : 132 * window.densityScale
@@ -2628,7 +2714,6 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
-                                        }
                                         // The reference's seven-phase state bar sits
                                         // directly under the hero copy.  It was written
                                         // in an earlier round and never instantiated --
@@ -2642,8 +2727,7 @@ ApplicationWindow {
                                             objectName: "welcomeStateBar"
                                             Layout.minimumWidth: 0
                                             Layout.fillWidth: true
-                                            bridge: bridge
-                                            themeTokens: themeTokens
+                                            tokens: themeTokens
                                             textScale: window.textScale
                                             language: window.lang
                                         }
@@ -2690,6 +2774,10 @@ ApplicationWindow {
                                                         anchors.margins: 13 * window.densityScale
                                                         spacing: 11 * window.densityScale
                                                         Rectangle {
+                                                            // The icon tile is fixed; the text column
+                                                            // must be allowed to shrink or the pair
+                                                            // overflows a 132px starter card.
+                                                            Layout.minimumWidth: 0
                                                             Layout.preferredWidth: 34 * window.densityScale
                                                             Layout.preferredHeight: 34 * window.densityScale
                                                             radius: themeTokens.radius
@@ -2766,8 +2854,12 @@ ApplicationWindow {
                                                         }
                                                         ColumnLayout {
                                                             Layout.fillWidth: true
+                                                            Layout.minimumWidth: 0
                                                             spacing: 4 * window.densityScale
                                                             Text {
+                                                                Layout.fillWidth: true
+                                                                Layout.minimumWidth: 0
+                                                                elide: Text.ElideRight
                                                                 text: modelData.title
                                                                 color: ink
                                                                 font.family: themeTokens.text
@@ -2787,6 +2879,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                     }
                                     onCountChanged: Qt.callLater(positionViewAtEnd)
@@ -2818,6 +2911,22 @@ ApplicationWindow {
                                 }
                             }
                         }
+                        OrchestrationPanel {
+                            objectName: "orchestrationPanel"
+                            // `@media (max-width:900px)` in the reference drops
+                            // the orchestration column out of the row.
+                            visible: window.width >= themeTokens.bpNarrow
+                            Layout.preferredWidth: Math.round(parent.width * 0.43)
+                            Layout.minimumWidth: 280 * window.densityScale
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 0
+                            tokens: themeTokens
+                            textScale: window.textScale
+                            densityScale: window.densityScale
+                            language: window.lang
+                        }
+                        }
+                    }
                     }
 
                     Item {
@@ -3232,7 +3341,11 @@ ApplicationWindow {
                                             model: monitoringPage.activeAgents
                                             delegate: RowLayout {
                                                 required property var modelData
-                                                width: monitoringAgentsList.width
+                                                // ``.width`` is the content width and
+                                                // includes the vertical scrollbar, so the
+                                                // delegate painted 3px past the clip at
+                                                // 375px.  ``availableWidth`` is the viewport.
+                                                width: monitoringAgentsList.availableWidth
                                                 height: 38
                                                 spacing: 8 * window.densityScale
                                                 Rectangle {
@@ -3370,7 +3483,7 @@ ApplicationWindow {
                                                 model: monitoringPage.filteredEvents
                                                 delegate: Item {
                                                     required property var modelData
-                                                    width: ListView.view.width
+                                                    width: ListView.view.availableWidth
                                                     height: 30
                                                     Rectangle {
                                                         anchors.left: parent.left
@@ -4786,16 +4899,35 @@ ApplicationWindow {
                 GlassCard {
                     visible: window.activePage !== "settings" && window.activePage !== "files"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: (bridge.mode === "chat" ? 172
-                        : bridge.mode === "goal" ? 228 : 194)
+                    // The reference's `.workspace` third row is a fixed
+                    // 120px band.  The card grows past it only when the mode
+                    // adds rows (task header, attachments, intent hint), which
+                    // is content the reference does not have.
+                    Layout.preferredHeight: 120 * window.densityScale
                         + (bridge.mode !== "chat" ? 30 : 0)
                         + (bridge.attachments.length ? 32 : 0)
                         + (window.adaptiveWorkspaceIntent !== "general" ? 30 : 0)
-                    Layout.leftMargin: 16 * window.densityScale
-                    Layout.rightMargin: 16 * window.densityScale
-                    Layout.bottomMargin: 14 * window.densityScale
-                    inset: 14
+                    // `.composer` is the workspace's third row and spans the
+                    // full column: no side margin, 9/12/10 padding, 7px gap.
+                    Layout.leftMargin: window.activePage === "forge" ? 0 : 16 * window.densityScale
+                    Layout.rightMargin: window.activePage === "forge" ? 0 : 16 * window.densityScale
+                    Layout.bottomMargin: window.activePage === "forge" ? 0 : 14 * window.densityScale
+                    inset: 12
                     glass: true
+                    // `.composer` border-color: #56a2a8, plus a teal bloom
+                    // `0 0 22px rgba(32,203,180,.16)` that marks it as the
+                    // active input surface.  GlassCard's default border is the
+                    // panel line, which is too quiet for the composer.
+                    border.color: window.activePage === "forge"
+                        ? "#56A2A8" : themeTokens.lineStrong
+                    border.width: 1
+                    layer.enabled: true
+                    layer.effect: PanelShadow {
+                        panelRadius: themeTokens.radius
+                        panelBlur: 22
+                        panelOffset: 0
+                        panelShadowColor: "#2920CBB4"
+                    }
                     // The composer floats over the page, so its body has to be
                     // opaque enough that the panels behind it do not read
                     // through the text.  The default glass tint is ~80%
@@ -5354,26 +5486,23 @@ ApplicationWindow {
                                     && (composer.text.trim().length > 0 || bridge.attachments.length > 0)
                                     && (bridge.mode !== "goal" || bridge.goalRuntimeReady)
                                 onClicked: window.sendPrompt()
-                                Layout.preferredHeight: 38 * window.densityScale
-                                Layout.preferredWidth: 120 * window.densityScale
-                                background: Rectangle { radius: themeTokens.radiusControl
+                                // `.composer .send` is 47x32, radius 15.
+                                Layout.preferredHeight: 32 * window.densityScale
+                                Layout.preferredWidth: 47 * window.densityScale
+                                background: Rectangle { radius: 15 * window.densityScale
                                     color: parent.enabled ? themeTokens.primary : themeTokens.lineStrong
                                     border.color: parent.activeFocus ? themeTokens.ink : "transparent"
                                     border.width: parent.activeFocus ? 2 : 0 }
                                 contentItem: Text {
-                        font.family: themeTokens.text
-                        text: !bridge.running && bridge.mode === "chat"
-                            ? parent.text + "  ↑"
-                            : parent.text
+                                    // `.composer .send` is a 47x32 icon button;
+                                    // the word "Send" does not fit and the
+                                    // reference shows only the arrow.
+                                    text: bridge.running ? "…" : "↑"
                                     color: "white"
-                                    font.pixelSize: Math.round(11 * window.textScale)
+                                    font.pixelSize: Math.round(15 * window.textScale)
                                     font.bold: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    leftPadding: 14
-                                    rightPadding: 14
-                                    topPadding: 6
-                                    bottomPadding: 6 }
+                                    verticalAlignment: Text.AlignVCenter }
                             }
                         }
                     }
@@ -5383,9 +5512,10 @@ ApplicationWindow {
             Rectangle {
                 id: contextPane
                 objectName: "contextPane"
-                visible: window.contextVisible && !window.focusMode && window.width >= 1120
+                visible: window.contextVisible && !window.focusMode
+                    && window.width >= themeTokens.bpNarrow
                 // The reference's right column is `--right: 302px`.
-                SplitView.minimumWidth: window.width < themeTokens.bpWide ? 260 : 302
+                SplitView.minimumWidth: window.width < themeTokens.bpWide ? 240 : 302
                 SplitView.preferredWidth: window.width < themeTokens.bpWide
                     ? Math.max(280, Math.min(302, bridge.contextPanelWidth))
                     : Math.max(302, bridge.contextPanelWidth)
@@ -5395,6 +5525,14 @@ ApplicationWindow {
                 border.color: themeTokens.lineStrong
                 border.width: 1
                 radius: themeTokens.radius
+                // The reference's right column is a `.surface` and carries the
+                // panel shadow; the QML pane had none.  It has to be a layer
+                // effect, not a child: a child paints over the pane's own
+                // background and the shadow would land on the face.
+                layer.enabled: true
+                layer.effect: PanelShadow {
+                    panelRadius: themeTokens.radius
+                }
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: themeTokens.surface2 }
                     GradientStop { position: 1.0; color: themeTokens.surface }
@@ -5411,24 +5549,29 @@ ApplicationWindow {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 12 * window.densityScale
+                    // `.context` is `padding:10px; gap:8px`.
+                    anchors.margins: 10 * window.densityScale
+                    spacing: 8 * window.densityScale
 
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
-                            text: window.tr("ЖИВОЙ КОНТЕКСТ", "LIVE CONTEXT")
+                            // `.context h2` is 15px, letter-spacing -.025em --
+                            // a real heading, not a mono eyebrow.
+                            text: window.tr("Живой контекст", "Live context")
                             color: themeTokens.ink
-                            font.family: themeTokens.mono
-                            font.pixelSize: Math.round(10 * window.textScale)
-                            font.letterSpacing: 1.4
-                            font.capitalization: Font.AllUppercase
+                            font.family: themeTokens.display
+                            font.pixelSize: Math.round(15 * window.textScale)
+                            font.bold: true
+                            font.letterSpacing: -0.4
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                         }
-                        Item { Layout.fillWidth: true }
                         Rectangle {
-                            width: 5
-                            height: 5
-                            radius: 3
+                            width: 7
+                            height: 7
+                            radius: 4
                             color: bridge.running ? themeTokens.ember : themeTokens.verified
                         }
                     }
@@ -5646,12 +5789,12 @@ ApplicationWindow {
                         Repeater {
                             id: contextEvents
                             model: window.recentActivity.slice(
-                                0, window.height < 820 || contextPane.width < 320 ? 6 : 8
+                                0, window.height < themeTokens.bpHCompact || contextPane.width < 320 ? 6 : 8
                             )
                             delegate: Item {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: window.height < 820 || contextPane.width < 320 ? 38 : 46
+                                Layout.preferredHeight: window.height < themeTokens.bpHCompact || contextPane.width < 320 ? 38 : 46
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right

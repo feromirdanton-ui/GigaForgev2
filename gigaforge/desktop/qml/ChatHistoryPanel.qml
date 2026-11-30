@@ -71,6 +71,9 @@ Item {
         // ``square`` is left false so the radius actually applies.
         square: false
         radius: themeTokens.radius
+        // The reference's rail carries the same panel shadow as the rest of
+        // the shell (``0 18px 38px rgba(0,0,0,.28)``).
+        shadow: true
         inset: 0
 
         ColumnLayout {

@@ -22,6 +22,13 @@ QtObject {
     readonly property int bpMedium: 1120
     readonly property int bpNarrow: 900
     readonly property int bpCompact: 660
+    // Content thresholds, not shell breakpoints: the task panel switches to a
+    // stacked layout below 980px of *pane* width, and the context panel drops
+    // to its dense spacing below 820px of *window* height.  They were bare
+    // literals in Main.qml; naming them keeps the two kinds of threshold from
+    // being confused with the four shell breakpoints above.
+    readonly property int bpTaskCompact: 980
+    readonly property int bpHCompact: 820
 
     function atLeast(width, breakpoint) { return width >= breakpoint }
     function below(width, breakpoint) { return width < breakpoint }
@@ -39,7 +46,7 @@ QtObject {
     // precise graphite, and bioluminescent verdant.
     readonly property color field: symbioticTheme ? "#030B14" : light ? "#E7EFF3" : graphiteTheme ? "#11171C" : "#08201D"
     readonly property color field2: symbioticTheme ? "#02080F" : light ? "#DCE7EC" : graphiteTheme ? "#0B1116" : "#041815"
-    readonly property color surface: symbioticTheme ? "#C40C1E2D" : light ? "#D7F3F8F7" : graphiteTheme ? "#18A7C6D8" : "#1896D4B5"
+    readonly property color surface: symbioticTheme ? "#AD091A27" : light ? "#D7F3F8F7" : graphiteTheme ? "#18A7C6D8" : "#1896D4B5"
     readonly property color surface2: symbioticTheme ? "#D2102536" : light ? "#EAF9FCFB" : graphiteTheme ? "#D21B242B" : "#CA103027"
     readonly property color surface3: symbioticTheme ? "#E0163648" : light ? "#F7FCFEFF" : graphiteTheme ? "#E51E2B33" : "#E50C3429"
     readonly property color line: symbioticTheme ? "#FF28556A" : light ? "#FFD0DEE2" : graphiteTheme ? "#319CBBD1" : "#3189D4BD"

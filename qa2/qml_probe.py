@@ -453,13 +453,138 @@ def main() -> int:
             print(f"{key}: {len(found)} overflow")
 
     total = sum(len(v) for v in summary.values())
+
+    # ── the checks the review said were missing ──────────────────────────
+    #
+    # "0 overflow" was true and meaningless: a node with width 0 is not an
+    # overflow, so a state bar that had collapsed to nothing passed every
+    # frame.  These three checks close that hole.
+    structural = _structural_checks(window, app, pages, widths)
+
     (out_dir / f"probe-{args.theme}.json").write_text(
-        json.dumps({"theme": args.theme, "height": HEIGHT, "total": total, "frames": summary},
+        json.dumps({"theme": args.theme, "height": HEIGHT, "total": total,
+                    "frames": summary, "structural": structural},
                    ensure_ascii=False, indent=1),
         encoding="utf-8",
     )
     print(f"TOTAL {total} -> {out_dir / f'probe-{args.theme}.json'}")
+    for name, problems in structural.items():
+        print(f"{name}: {len(problems)} problem(s)")
+        for p in problems[:8]:
+            print(f"   {p}")
     return 0
+
+
+# Nodes the plan names.  A missing one is a failure, not a skip: the whole
+# point is that "the panel is there" must be checkable.
+# (node, minimum window width at which it must be visible).  The reference
+# drops the orchestration column below 900px, so requiring it at 375 would be
+# asserting the opposite of the design.
+REQUIRED_NODES = {
+    "forge": [("forgeHero", 0), ("heroStateBar", 0), ("forgeMainArea", 0),
+              ("orchestrationPanel", 900), ("graphArea", 900),
+              ("graphCore", 900), ("graphFoot", 900), ("taskComposer", 0)],
+    "overview": [("mainWorkspacePane", 0)],
+}
+
+# The reference's numbers, as (node, axis, expected, tolerance).
+KEY_NUMBERS = [
+    ("forgeHero", "h", 166, 1),
+    ("heroStateBar", "h", 43, 1),
+    ("chatHistoryPanel", "w", 244, 2),
+    ("contextPane", "w", 302, 2),
+]
+
+
+def _find_named(item, name, out):
+    try:
+        if item.objectName() == name:
+            out.append(item)
+    except Exception:
+        pass
+    children = []
+    if hasattr(item, "childItems"):
+        children = item.childItems()
+    elif hasattr(item, "contentItem") and item.contentItem() is not None:
+        children = [item.contentItem()]
+    for child in children:
+        _find_named(child, name, out)
+
+
+def _structural_checks(window, app, pages, widths) -> dict:
+    """Zero-size nodes, required nodes, and the reference's key numbers."""
+    zero: list[str] = []
+    missing: list[str] = []
+    numbers: list[str] = []
+
+    for page in pages:
+        window.setProperty("activePage", page)
+        for width in widths:
+            window.setWidth(width)
+            window.setHeight(HEIGHT)
+            for _ in range(20):
+                app.processEvents()
+
+            # 1. every named, visible node must have a real box -- but only
+            #    where a zero box is a defect.  A progress fill at 0% is
+            #    legitimately 0 wide, a Repeater is not a visual item, and a
+            #    node inside a collapsed panel inherits the collapse.  The
+            #    defect this check exists for is a *required* node that
+            #    silently collapsed, so that is what it asserts.
+            required_here = {n for n, mw in REQUIRED_NODES.get(page, []) if width >= mw}
+            named: list = []
+            _collect_named(window.contentItem(), named)
+            for item in named:
+                try:
+                    if not item.isVisible():
+                        continue
+                    name = item.objectName()
+                    if name not in required_here:
+                        continue
+                    if item.width() <= 0 or item.height() <= 0:
+                        zero.append(f"{page}@{width}: {name} "
+                                    f"{item.width():.0f}x{item.height():.0f}")
+                except Exception:
+                    pass
+
+            # 2. the nodes the plan names must exist and be visible
+            for name, min_width in REQUIRED_NODES.get(page, []):
+                if width < min_width:
+                    continue
+                hits: list = []
+                _find_named(window.contentItem(), name, hits)
+                if not hits:
+                    missing.append(f"{page}@{width}: {name} not found")
+                elif not any(h.isVisible() for h in hits):
+                    missing.append(f"{page}@{width}: {name} not visible")
+
+            # 3. the reference's key numbers, at the reference's width only
+            if page == "forge" and width == 1440:
+                for name, axis, expected, tol in KEY_NUMBERS:
+                    hits = []
+                    _find_named(window.contentItem(), name, hits)
+                    if not hits:
+                        continue
+                    got = hits[0].height() if axis == "h" else hits[0].width()
+                    if abs(got - expected) > tol:
+                        numbers.append(f"{name}.{axis} = {got:.0f}, expected {expected}±{tol}")
+
+    return {"zero_sized": zero, "missing_required": missing, "key_numbers": numbers}
+
+
+def _collect_named(item, out):
+    try:
+        if item.objectName():
+            out.append(item)
+    except Exception:
+        pass
+    children = []
+    if hasattr(item, "childItems"):
+        children = item.childItems()
+    elif hasattr(item, "contentItem") and item.contentItem() is not None:
+        children = [item.contentItem()]
+    for child in children:
+        _collect_named(child, out)
 
 
 if __name__ == "__main__":
