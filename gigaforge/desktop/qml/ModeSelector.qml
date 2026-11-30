@@ -34,40 +34,25 @@ Item {
         Repeater {
             model: root.modes
 
-            delegate: Button {
+            delegate: GfButton {
                 required property var modelData
                 objectName: root.objectNamePrefix + modelData.key
                 Layout.preferredWidth: (modelData.key === "agent" ? 64 : 54) * root.densityScale
                 Layout.fillHeight: true
-                leftPadding: 6 * root.densityScale
-                rightPadding: 6 * root.densityScale
-                topPadding: 2
-                bottomPadding: 2
+                compactButton: true
+                radiusToken: themeTokens.radiusPill
+                // The selected mode is the checked state, so GfButton's own
+                // checked/hover/pressed/focus/disabled rules apply instead of
+                // the four-line background this delegate used to carry.
+                checkable: true
+                checked: root.mode === modelData.key
+                text: root.language === "en" ? modelData.en : modelData.ru
                 enabled: root.enabled && !bridge.running
                 Accessible.name: root.language === "en" ? modelData.en : modelData.ru
                 ToolTip.visible: hovered
                 ToolTip.text: root.tr("Режим: ", "Mode: ")
                     + (root.language === "en" ? modelData.en : modelData.ru)
                 onClicked: root.modeSelected(modelData.key)
-
-                background: Rectangle {
-                    radius: themeTokens.radiusPill
-                    color: root.mode === modelData.key ? themeTokens.primaryTint : "transparent"
-                    border.color: root.mode === modelData.key
-                        ? themeTokens.lineStrong
-                        : parent.activeFocus ? themeTokens.primary : "transparent"
-                    border.width: root.mode === modelData.key || parent.activeFocus ? 1 : 0
-                }
-
-                contentItem: Text {
-                    text: root.language === "en" ? modelData.en : modelData.ru
-                    color: root.mode === modelData.key ? themeTokens.primaryDeep : themeTokens.ink2
-                    font.family: themeTokens.text
-                    font.pixelSize: Math.round(11 * root.textScale)
-                    font.bold: root.mode === modelData.key
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
             }
         }
     }

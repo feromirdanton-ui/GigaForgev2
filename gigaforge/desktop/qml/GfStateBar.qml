@@ -1,0 +1,142 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+// The reference's ``statebar``: seven named phases of a run, each with its own
+// colour and "energy" level, driven by the same bridge signals the rest of the
+// app already reads.  It is a *view* of state, not a second source of truth --
+// ``phase`` is derived from bridge properties, so the bar can never disagree
+// with the core.
+//
+// On narrow widths the row scrolls horizontally inside a Flickable with an
+// explicit contentWidth, rather than overflowing its container: a horizontal
+// scrollbar is acceptable, content painted outside the panel is not.
+Item {
+    id: root
+
+    property var bridge
+    property var themeTokens
+    property real textScale: 1.0
+    property string language: "ru"
+
+    // ── the seven phases ────────────────────────────────────────────────────
+    // ``energy`` is what LivingCore consumes: 0.12 at rest, 0.9 while working.
+    readonly property var phases: [
+        { key: "ready",     ru: "Готовность",   en: "Ready",     energy: 0.12 },
+        { key: "thinking",  ru: "Размышление",  en: "Thinking",  energy: 0.42 },
+        { key: "research",  ru: "Исследование", en: "Research",  energy: 0.55 },
+        { key: "working",   ru: "Выполнение",   en: "Working",   energy: 0.78 },
+        { key: "checking",  ru: "Проверка",     en: "Checking",  energy: 0.66 },
+        { key: "done",      ru: "Завершение",   en: "Done",      energy: 0.30 },
+        { key: "attention", ru: "Внимание",     en: "Attention", energy: 0.90 }
+    ]
+
+    // Derived, never assigned: the bar reads the core, it does not own state.
+    readonly property string phase: {
+        if (!bridge) return "ready"
+        if (bridge.terminalBusy) return "working"
+        if (bridge.goalRuntimeRunning) return "research"
+        if (bridge.running) {
+            var p = Number(bridge.progressPercent || 0)
+            if (p >= 100) return "checking"
+            if (p > 0) return "working"
+            return "thinking"
+        }
+        if (bridge.lastError) return "attention"
+        if (bridge.lastSteps && bridge.lastSteps.length > 0) return "done"
+        return "ready"
+    }
+
+    readonly property real energy: {
+        for (var i = 0; i < phases.length; i++) {
+            if (phases[i].key === phase) return phases[i].energy
+        }
+        return 0.12
+    }
+
+    function colorFor(key) {
+        if (!themeTokens) return "#888888"
+        switch (key) {
+        case "attention": return themeTokens.fail
+        case "done":      return themeTokens.mint
+        case "checking":  return themeTokens.amber
+        case "working":   return themeTokens.aqua
+        case "research":  return themeTokens.aqua
+        case "thinking":  return themeTokens.ink3
+        default:          return themeTokens.ink4
+        }
+    }
+
+    implicitHeight: 30
+    // A Flickable's implicitWidth is its contentWidth, so without a zero
+    // minimum the bar reported 587px (seven phases) and pushed its parent
+    // 269px past the pane at 375.  The bar must be able to be narrower than
+    // its content -- that is the whole point of the Flickable.
+    implicitWidth: 0
+    Layout.minimumWidth: 0
+    Layout.fillWidth: true
+
+    Flickable {
+        id: strip
+        anchors.fill: parent
+        clip: true
+        contentWidth: row.implicitWidth
+        contentHeight: height
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.HorizontalFlick
+        ScrollBar.horizontal: ScrollBar {
+            policy: strip.contentWidth > strip.width ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+            height: 3
+        }
+
+        RowLayout {
+            id: row
+            height: strip.height
+            spacing: 2
+
+            Repeater {
+                model: root.phases
+                delegate: Item {
+                    required property var modelData
+                    readonly property bool current: modelData.key === root.phase
+                    Layout.preferredWidth: Math.max(64, label.implicitWidth + 22)
+                    Layout.fillHeight: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        radius: 4
+                        color: current ? Qt.rgba(root.colorFor(modelData.key).r,
+                                                 root.colorFor(modelData.key).g,
+                                                 root.colorFor(modelData.key).b, 0.16)
+                                       : "transparent"
+                        border.width: current ? 1 : 0
+                        border.color: Qt.rgba(root.colorFor(modelData.key).r,
+                                              root.colorFor(modelData.key).g,
+                                              root.colorFor(modelData.key).b, 0.45)
+                    }
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 5
+                        Rectangle {
+                            width: 5
+                            height: 5
+                            radius: 2.5
+                            color: root.colorFor(modelData.key)
+                            opacity: current ? 1.0 : 0.45
+                        }
+                        Text {
+                            id: label
+                            text: root.language === "en" ? modelData.en : modelData.ru
+                            color: current ? root.colorFor(modelData.key) : (root.themeTokens ? root.themeTokens.ink4 : "#888")
+                            font.family: root.themeTokens ? root.themeTokens.mono : "monospace"
+                            font.pixelSize: Math.round(9 * root.textScale)
+                            font.bold: current
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

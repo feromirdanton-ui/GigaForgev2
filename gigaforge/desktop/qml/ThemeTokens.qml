@@ -8,6 +8,24 @@ QtObject {
     property bool compact: false
     property bool motion: true
 
+    // ── breakpoints ─────────────────────────────────────────────────────────
+    // Four named thresholds instead of the thirteen ad-hoc literals that were
+    // scattered through the QML (1320, 1200, 1420, 980, 900, 760, 700, 660,
+    // 620, 560, 480...).  Every layout decision now reads one of these, so a
+    // width that reflows one panel reflows the others with it.
+    //
+    //   wide    -- full three-column workspace, rail labels visible
+    //   medium  -- rail collapses to icons, side panels narrow
+    //   narrow  -- side panels fold away, single content column
+    //   compact -- phone-width: everything stacks, toolbars wrap
+    readonly property int bpWide: 1370
+    readonly property int bpMedium: 1120
+    readonly property int bpNarrow: 900
+    readonly property int bpCompact: 660
+
+    function atLeast(width, breakpoint) { return width >= breakpoint }
+    function below(width, breakpoint) { return width < breakpoint }
+
     readonly property bool graphiteTheme: themeName === "graphite"
     readonly property bool verdantTheme: themeName === "verdant"
     // The fourth palette, ported from the Jubilee reference: a deep navy field

@@ -15,6 +15,13 @@ ApplicationWindow {
 
     property string activePage: bridge.startPage
     property bool contextVisible: bridge.contextPanelVisible
+    // Focus mode hides both side panels so the workspace gets the whole
+    // window.  It is a view state, not a saved layout: leaving it restores
+    // whatever the user had before, so it can never strand them in a
+    // one-pane window with no way back.
+    property bool focusMode: false
+    property bool contextVisibleBeforeFocus: true
+    property bool historyVisibleBeforeFocus: true
     property bool terminalWindowOpen: false
     property bool chatWindowOpen: false
     property bool chatHistoryVisible: true
@@ -597,6 +604,20 @@ ApplicationWindow {
         return labels[raw] || window.tr("Сохранена", "Saved")
     }
 
+    function toggleFocusMode() {
+        if (!focusMode) {
+            contextVisibleBeforeFocus = contextVisible
+            historyVisibleBeforeFocus = chatHistoryVisible
+            focusMode = true
+            contextVisible = false
+            chatHistoryVisible = false
+        } else {
+            focusMode = false
+            contextVisible = contextVisibleBeforeFocus
+            chatHistoryVisible = historyVisibleBeforeFocus
+        }
+    }
+
     function navigateTo(page, moveFocus) {
         activePage = page
         if (moveFocus === false)
@@ -781,6 +802,11 @@ ApplicationWindow {
         sequence: "Ctrl+/"
         enabled: !goalHistoryDialog.visible
         onActivated: keyboardHelpPopup.open()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+M"
+        enabled: !goalHistoryDialog.visible && !keyboardHelpPopup.visible
+        onActivated: window.toggleFocusMode()
     }
 
     background: Item {
@@ -1115,6 +1141,22 @@ ApplicationWindow {
                     }
                 }
                 GfButton {
+                    objectName: "focusModeButton"
+                    Accessible.name: window.focusMode
+                        ? window.tr("\u0412\u044b\u0439\u0442\u0438 \u0438\u0437 \u0440\u0435\u0436\u0438\u043c\u0430 \u0444\u043e\u043a\u0443\u0441\u0430", "Leave focus mode")
+                        : window.tr("\u0420\u0435\u0436\u0438\u043c \u0444\u043e\u043a\u0443\u0441\u0430", "Focus mode")
+                    ToolTip.visible: hovered
+                    ToolTip.text: window.tr("\u0420\u0435\u0436\u0438\u043c \u0444\u043e\u043a\u0443\u0441\u0430 \u00b7 Ctrl+Shift+M", "Focus mode \u00b7 Ctrl+Shift+M")
+                    text: window.focusMode ? "\u25C9" : "\u25CE"
+                    onClicked: window.toggleFocusMode()
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
+                    compactButton: true
+                    checked: window.focusMode
+                    variant: window.focusMode ? "soft" : "ghost"
+                    glyphFamily: themeTokens.mono
+                }
+                GfButton {
                     objectName: "keyboardHelpButton"
                     Accessible.name: window.tr("Показать сочетания клавиш", "Show keyboard shortcuts")
                     ToolTip.visible: hovered
@@ -1183,14 +1225,14 @@ ApplicationWindow {
                                   : window.tr("Показать живой контекст", "Show live context"))
                     text: window.contextVisible
                         ? "›"
-                        : (window.width >= 1320
+                        : (window.width >= themeTokens.bpWide
                             ? window.tr("‹  Контекст", "‹  Context")
                             : "‹")
                     onClicked: {
                         window.contextVisible = !window.contextVisible
                         bridge.setContextPanelVisible(window.contextVisible)
                     }
-                    Layout.preferredWidth: !window.contextVisible && window.width >= 1320 ? 88 : 28
+                    Layout.preferredWidth: !window.contextVisible && window.width >= themeTokens.bpWide ? 88 : 28
                     Layout.preferredHeight: 28
                     compactButton: true
                 }
@@ -1225,16 +1267,16 @@ ApplicationWindow {
             ChatHistoryPanel {
                 id: chatHistoryPanel
                 objectName: "chatHistoryPanel"
-                SplitView.minimumWidth: window.chatHistoryVisible ? 212 : 38
-                SplitView.preferredWidth: window.chatHistoryVisible
+                SplitView.minimumWidth: window.chatHistoryVisible && !window.focusMode ? 212 : 38
+                SplitView.preferredWidth: window.chatHistoryVisible && !window.focusMode
                     ? Math.max(212, Math.min(280, bridge.navigationPanelWidth)) : 38
-                SplitView.maximumWidth: window.chatHistoryVisible ? 280 : 38
+                SplitView.maximumWidth: window.chatHistoryVisible && !window.focusMode ? 280 : 38
                 SplitView.fillHeight: true
                 language: window.lang
                 textScale: Math.min(window.textScale, 1.15) * window.densityScale
                 densityScale: window.densityScale
                 activePage: window.activePage
-                collapsed: !window.chatHistoryVisible
+                collapsed: !window.chatHistoryVisible || window.focusMode
                 editorContents: editor.text
                 onChooseProjectRequested: projectFolderDialog.open()
                 onNewChatRequested: {
@@ -1470,13 +1512,18 @@ ApplicationWindow {
                                         spacing: 0 * window.densityScale
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 12 * window.densityScale
 
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 3 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("АКТИВНАЯ РАБОТА", "ACTIVE WORK")
                                                     color: themeTokens.ink2
                                                     font.family: themeTokens.mono
@@ -1484,6 +1531,7 @@ ApplicationWindow {
                                                     font.letterSpacing: 1.4
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     id: overviewTaskTitle
                                                     text: window.contextTaskText
                                                     color: themeTokens.ink
@@ -1504,6 +1552,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     text: bridge.projectName + " · " + bridge.files.length + window.tr(" файлов", " files")
                                                     visible: !overviewPage.compactTaskLayout
                                                     color: themeTokens.ink2
@@ -1515,6 +1564,7 @@ ApplicationWindow {
                                             }
 
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 readonly property bool good: !bridge.running && window.displayProgressPercent >= 100
                                                 Layout.preferredHeight: 22
                                                 Layout.preferredWidth: stateLabel.implicitWidth + 16
@@ -1523,6 +1573,9 @@ ApplicationWindow {
                                                 border.color: bridge.running ? "#BFE0E7" : (good ? themeTokens.mintDeep : themeTokens.line)
                                                 border.width: 1
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     id: stateLabel
                                                     anchors.centerIn: parent
                                                     text: bridge.running ? window.tr("ИДЁТ ВЫПОЛНЕНИЕ", "RUNNING")
@@ -1535,6 +1588,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             Button {
+                                                Layout.minimumWidth: 0
                                                 objectName: "overviewOpenRunButton"
                                                 visible: bridge.running || bridge.lastSteps.length > 0
                                                 text: window.tr("Ход запуска", "View run")
@@ -1558,6 +1612,7 @@ ApplicationWindow {
                                         }
 
                                         Text {
+                                            Layout.minimumWidth: 0
                                             text: window.displayStatusText
                                             visible: bridge.running
                                                 || ["failed", "cancelled"].indexOf(
@@ -1572,12 +1627,14 @@ ApplicationWindow {
                                         }
 
                                         Item {
+                                            Layout.minimumWidth: 0
                                             objectName: "overviewRunProgress"
                                             Layout.fillWidth: true
                                             visible: bridge.running || bridge.lastSteps.length > 0
                                             Layout.preferredHeight: visible ? 22 : 0
                                             Layout.topMargin: visible ? 6 * window.densityScale : 0
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 anchors.left: parent.left
                                                 anchors.right: parent.right
                                                 anchors.top: parent.top
@@ -1586,6 +1643,7 @@ ApplicationWindow {
                                                 color: themeTokens.surface3
                                             }
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 anchors.left: parent.left
                                                 anchors.top: parent.top
                                                 width: parent.width * window.displayProgressPercent / 100
@@ -1594,6 +1652,9 @@ ApplicationWindow {
                                                 color: window.displayProgressPercent >= 100 ? themeTokens.mint : themeTokens.aqua
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 anchors.right: parent.right
                                                 anchors.top: parent.top
                                                 anchors.topMargin: 6
@@ -1605,6 +1666,7 @@ ApplicationWindow {
                                         }
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             visible: false
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
@@ -1612,11 +1674,15 @@ ApplicationWindow {
                                             spacing: 0 * window.densityScale
 
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Layout.fillHeight: true
                                                 Layout.rightMargin: 14 * window.densityScale
                                                 spacing: 3 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("РОЛИ", "ROLES")
                                                     color: themeTokens.ink2
                                                     font.family: themeTokens.mono
@@ -1625,6 +1691,7 @@ ApplicationWindow {
                                                     Layout.bottomMargin: 2 * window.densityScale
                                                 }
                                                 Repeater {
+                                                    Layout.minimumWidth: 0
                                                     model: bridge.agents.slice(0, overviewPage.compactTaskLayout ? 2 : 3)
                                                     delegate: RowLayout {
                                                         required property var modelData
@@ -1665,6 +1732,9 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     visible: bridge.agents.length === 0
                                                     text: window.tr("Роли появятся после первого запуска.", "Roles appear after the first run.")
                                                     color: themeTokens.ink2
@@ -1675,12 +1745,16 @@ ApplicationWindow {
                                             Rectangle { width: 1; Layout.fillHeight: true; color: themeTokens.lineSoft }
 
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Layout.fillHeight: true
                                                 Layout.leftMargin: 14 * window.densityScale
                                                 Layout.rightMargin: 14 * window.densityScale
                                                 spacing: 3 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("ПОСЛЕДНИЕ ШАГИ", "LATEST STEPS")
                                                     color: themeTokens.ink2
                                                     font.family: themeTokens.mono
@@ -1689,6 +1763,7 @@ ApplicationWindow {
                                                     Layout.bottomMargin: 2 * window.densityScale
                                                 }
                                                 Repeater {
+                                                    Layout.minimumWidth: 0
                                                     model: window.recentActivity.slice(0, overviewPage.compactTaskLayout ? 2 : 3)
                                                     delegate: RowLayout {
                                                         required property var modelData
@@ -1715,6 +1790,9 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     visible: window.recentActivity.length === 0
                                                     text: window.tr("Шаги появятся здесь во время выполнения.", "Steps will appear here during a run.")
                                                     color: themeTokens.ink2
@@ -1725,11 +1803,15 @@ ApplicationWindow {
                                             Rectangle { width: 1; Layout.fillHeight: true; color: themeTokens.lineSoft }
 
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Layout.fillHeight: true
                                                 Layout.leftMargin: 14 * window.densityScale
                                                 spacing: 3 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("ПРОГОН", "RUN")
                                                     color: themeTokens.ink2
                                                     font.family: themeTokens.mono
@@ -1737,6 +1819,7 @@ ApplicationWindow {
                                                     font.letterSpacing: 1.2
                                                 }
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     Layout.fillWidth: true
                                                     Layout.topMargin: 1 * window.densityScale
                                                     spacing: 8 * window.densityScale
@@ -1756,6 +1839,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Rectangle {
+                                                    Layout.minimumWidth: 0
                                                     Layout.fillWidth: true
                                                     height: 3
                                                     color: themeTokens.surface3
@@ -1766,6 +1850,9 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("Событий: ", "Events: ") + bridge.events.length
                                                     color: themeTokens.ink2
                                                     font.family: themeTokens.mono
@@ -1781,10 +1868,14 @@ ApplicationWindow {
                                 // ── двери сред ──────────────────────────────────
                                 Component {
                                     id: environmentPanelComponent
-                                RowLayout {
+                                // Two cards side by side need ~560px; below that
+                                // the fixed 300px environment card squeezed the
+                                // log card to 110px and its rows painted past the
+                                // clip.  Under 900 they stack instead.
+                                ColumnLayout {
                                     anchors.fill: parent
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 120
+                                    Layout.preferredHeight: overviewPage.width < 900 ? 260 : 120
                                     spacing: 16 * window.densityScale
 
                                     Repeater {
@@ -1820,11 +1911,13 @@ ApplicationWindow {
                                             opacity: modelData.ready ? 1 : 0.62
 
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 anchors.fill: parent
                                                 anchors.margins: 14
                                                 spacing: 0 * window.densityScale
 
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     Layout.fillWidth: true
                                                     spacing: 8 * window.densityScale
                                                     Text {
@@ -1851,6 +1944,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     text: window.lang === "en" ? modelData.bodyEn : modelData.bodyRu
                                                     color: themeTokens.ink2
                                                     font.pixelSize: Math.round(10.5 * window.textScale)
@@ -1862,6 +1956,9 @@ ApplicationWindow {
                                                 }
                                                 Item { Layout.fillHeight: true }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.lang === "en" ? modelData.footEn : modelData.footRu
                                                     color: themeTokens.ink4
                                                     font.family: themeTokens.mono
@@ -1870,6 +1967,7 @@ ApplicationWindow {
                                             }
 
                                             MouseArea {
+                                                Layout.minimumWidth: 0
                                                 anchors.fill: parent
                                                 enabled: modelData.ready
                                                 cursorShape: modelData.ready ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -1883,24 +1981,34 @@ ApplicationWindow {
                                 // ── журнал и среда ──────────────────────────────
                                 Component {
                                     id: activityPanelComponent
-                                RowLayout {
+                                // Two cards side by side need ~560px; below that
+                                // the fixed 300px activity card squeezed the log
+                                // card to 110px and its rows painted past the
+                                // clip.  Under 900 they stack instead.
+                                ColumnLayout {
                                     anchors.fill: parent
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 148
+                                    Layout.preferredHeight: overviewPage.width < 900 ? 300 : 148
                                     spacing: 16 * window.densityScale
 
                                     GlassCard {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        Layout.minimumHeight: 0
                                         inset: 0
                                         ColumnLayout {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             anchors.margins: 14
                                             spacing: 0 * window.densityScale
                                             RowLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 8 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("НЕДАВНЯЯ АКТИВНОСТЬ", "RECENT ACTIVITY")
                                                     color: themeTokens.ink3
                                                     font.family: themeTokens.mono
@@ -1909,6 +2017,9 @@ ApplicationWindow {
                                                 }
                                                 Item { Layout.fillWidth: true }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: bridge.events.length
                                                     color: themeTokens.ink4
                                                     font.family: themeTokens.mono
@@ -1916,6 +2027,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             ListView {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Layout.fillHeight: true
                                                 Layout.topMargin: 4 * window.densityScale
@@ -1962,6 +2074,8 @@ ApplicationWindow {
                                                 }
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
                                                 visible: bridge.events.length === 0
                                                 text: window.tr("События появятся после запуска задачи.\nЖурнал покажет шаги, инструменты и результат.", "Events appear after a task starts.\nThe log will show steps, tools and the result.")
                                                 color: themeTokens.ink4
@@ -1975,14 +2089,20 @@ ApplicationWindow {
                                     }
 
                                     GlassCard {
-                                        Layout.preferredWidth: 300
+                                        Layout.preferredWidth: overviewPage.width < 900 ? -1 : 300
+                                        Layout.fillWidth: overviewPage.width < 900
                                         Layout.fillHeight: true
+                                        Layout.minimumHeight: 0
                                         inset: 0
                                         ColumnLayout {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             anchors.margins: 14
                                             spacing: 0 * window.densityScale
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 text: window.tr("СРЕДА", "ENVIRONMENT")
                                                 color: themeTokens.ink3
                                                 font.family: themeTokens.mono
@@ -1991,6 +2111,7 @@ ApplicationWindow {
                                                 Layout.bottomMargin: 4 * window.densityScale
                                             }
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 model: [
                                                     { k: window.tr("проект", "project"), v: bridge.projectName },
                                                     { k: window.tr("файлов", "files"), v: String(bridge.files.length) },
@@ -2056,6 +2177,7 @@ ApplicationWindow {
                                         Drag.hotSpot.y: 16
 
                                         Loader {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             sourceComponent: movablePanel.modelData === "task" ? taskPanelComponent
                                                 : movablePanel.modelData === "environments" ? environmentPanelComponent
@@ -2063,6 +2185,7 @@ ApplicationWindow {
                                         }
 
                                         DropArea {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             keys: ["gigaforge-dashboard-panel"]
                                             onDropped: function(drop) {
@@ -2072,6 +2195,7 @@ ApplicationWindow {
                                         }
 
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             anchors.right: parent.right
                                             anchors.top: parent.top
                                             anchors.rightMargin: 10
@@ -2086,10 +2210,12 @@ ApplicationWindow {
                                             ToolTip.visible: panelHandleHover.hovered
                                             ToolTip.text: window.tr("Перетащите, чтобы изменить порядок панелей", "Drag to reorder dashboard panels")
                                             Grid {
+                                                Layout.minimumWidth: 0
                                                 anchors.centerIn: parent
                                                 columns: 2
                                                 spacing: 3
                                                 Repeater {
+                                                    Layout.minimumWidth: 0
                                                     model: 6
                                                     delegate: Rectangle {
                                                         required property int index
@@ -2101,10 +2227,12 @@ ApplicationWindow {
                                                 }
                                             }
                                             HoverHandler {
+                                                Layout.minimumWidth: 0
                                                 id: panelHandleHover
                                                 cursorShape: panelDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                                             }
                                             DragHandler {
+                                                Layout.minimumWidth: 0
                                                 id: panelDrag
                                                 target: null
                                                 onActiveChanged: movablePanel.Drag.active = active
@@ -2130,6 +2258,7 @@ ApplicationWindow {
                                         radius: themeTokens.radius
                                         color: themeTokens.emberTint
                                         Text {
+                                            Layout.minimumWidth: 0
                         anchors.centerIn: parent
                                         text: bridge.windowsIconFontAvailable ? "\uE943" : "C"
                                         font.family: bridge.iconFontFamily
@@ -2138,12 +2267,14 @@ ApplicationWindow {
                                     ColumnLayout {
                                         spacing: 1 * window.densityScale
                                         Text {
+                                            Layout.minimumWidth: 0
                         font.family: themeTokens.text
                         text: window.tr("ДИАЛОГ", "CONVERSATION")
                                             color: ink
                                             font.pixelSize: Math.round(14 * window.textScale)
                                             font.bold: true }
                                         Text {
+                                            Layout.minimumWidth: 0
                         font.family: themeTokens.text
                         text: bridge.running ? window.displayStatusText
                             : bridge.mode === "chat" ? window.tr("История проекта и новый диалог", "Project history and new conversations")
@@ -2188,6 +2319,7 @@ ApplicationWindow {
                                         height: toolGroup
                                             ? toolGroupBubble.height + 8 : messageBubble.implicitHeight + 8
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             id: messageBubble
                                             visible: !messageRow.toolGroup
                                             x: messageRow.fromUser ? messageRow.width - width : 0
@@ -2203,11 +2335,13 @@ ApplicationWindow {
                                             border.color: modelData.kind === "error" ? themeTokens.fail
                                                         : messageRow.fromUser ? themeTokens.lineStrong : themeTokens.lineSoft
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 id: messageColumn
                                                 anchors.fill: parent
                                                 anchors.margins: 13
                                                 spacing: 4 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     font.family: themeTokens.text
                                                     visible: messageRow.fromUser
                                                              || messageRow.eventStep
@@ -2231,6 +2365,8 @@ ApplicationWindow {
                                                     elide: Text.ElideRight
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     id: bodyText
                                                     font.family: themeTokens.text
                                                     visible: !!modelData.text
@@ -2247,6 +2383,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 id: toolGroupBubble
                                                 visible: messageRow.toolGroup
                                                 x: 0
@@ -2257,6 +2394,7 @@ ApplicationWindow {
                                                 color: themeTokens.surface
                                                 border.color: themeTokens.lineSoft
                                                 ColumnLayout {
+                                                    Layout.minimumWidth: 0
                                                     id: toolGroupColumn
                                                     anchors.fill: parent
                                                     anchors.margins: 9
@@ -2327,18 +2465,35 @@ ApplicationWindow {
                                             }
                                         }
                                     }
-                                    ColumnLayout {
-                                        anchors.centerIn: parent
-                                        width: Math.min(parent.width - 40, 820)
-                                        spacing: (window.width < 1320 ? 8 : 12) * window.densityScale
+                                    // The welcome block used anchors.centerIn, so on a
+                                    // short window its lower half was cut off with no
+                                    // way to reach it.  A Flickable keeps it centred
+                                    // when it fits and scrollable when it does not.
+                                    Flickable {
+                                        id: welcomeScroll
+                                        objectName: "chatWelcomeScroll"
+                                        anchors.fill: parent
+                                        clip: true
+                                        contentWidth: width
+                                        contentHeight: welcomeColumn.implicitHeight
+                                        boundsBehavior: Flickable.StopAtBounds
                                         visible: bridge.events.length === 0
+                                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                                    ColumnLayout {
+                                        id: welcomeColumn
+                                        width: Math.min(welcomeScroll.width - 40, 820)
+                                        x: Math.max(20, (welcomeScroll.width - width) / 2)
+                                        y: Math.max(0, (welcomeScroll.height - implicitHeight) / 2)
+                                        spacing: (window.width < themeTokens.bpWide ? 8 : 12) * window.densityScale
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             objectName: "chatWelcomeHero"
                                             Layout.fillWidth: true
-                                            spacing: (window.width < 1320 ? 14 : 22) * window.densityScale
+                                            spacing: (window.width < themeTokens.bpWide ? 14 : 22) * window.densityScale
                                             Rectangle {
-                                                Layout.preferredWidth: window.width < 1320
+                                                Layout.minimumWidth: 0
+                                                Layout.preferredWidth: window.width < themeTokens.bpWide
                                                     ? 84 * window.densityScale : 132 * window.densityScale
                                                 Layout.preferredHeight: Layout.preferredWidth
                                                 radius: width / 2
@@ -2349,6 +2504,7 @@ ApplicationWindow {
                                                     GradientStop { position: 1.0; color: themeTokens.mintTint }
                                                 }
                                                 LivingCore {
+                                                    Layout.minimumWidth: 0
                                                     anchors.fill: parent
                                                     anchors.margins: 5 * window.densityScale
                                                     energy: 0.2
@@ -2359,9 +2515,11 @@ ApplicationWindow {
                                                 }
                                             }
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 7 * window.densityScale
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     spacing: 6
                                                     Rectangle {
                                                         width: 6
@@ -2378,17 +2536,21 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: bridge.mode === "chat"
                                                         ? window.tr("Чем займёмся?", "What can we work on?")
                                                         : window.tr("Начните с одной задачи", "Start with one task")
                                                     color: ink
                                                     font.family: themeTokens.display
-                                                    font.pixelSize: Math.round((window.width < 1320 ? 24 : 29) * window.textScale)
+                                                    font.pixelSize: Math.round((window.width < themeTokens.bpWide ? 24 : 29) * window.textScale)
                                                     font.bold: true
                                                     Layout.fillWidth: true
                                                     wrapMode: Text.WordWrap
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: bridge.mode === "chat"
                                                         ? window.tr("Идеи, проект и исследования — в одном живом рабочем пространстве.",
                                                                     "Ideas, project work and research — together in one live workspace.")
@@ -2405,6 +2567,7 @@ ApplicationWindow {
                                                     wrapMode: Text.WordWrap
                                                 }
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     Layout.topMargin: 2 * window.densityScale
                                                     spacing: 6 * window.densityScale
                                                     Rectangle {
@@ -2459,13 +2622,16 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
+                                        }
                                         GridLayout {
+                                            Layout.minimumWidth: 0
                                             objectName: "forgeStarterGrid"
                                             Layout.fillWidth: true
                                             columns: width < 560 ? 1 : 2
                                             columnSpacing: 10 * window.densityScale
-                                            rowSpacing: (window.width < 1320 ? 6 : 10) * window.densityScale
+                                            rowSpacing: (window.width < themeTokens.bpWide ? 6 : 10) * window.densityScale
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 objectName: "forgeStarterRepeater"
                                                 model: window.forgeStarters
                                                 delegate: Button {
@@ -2473,7 +2639,7 @@ ApplicationWindow {
                                                     required property var modelData
                                                     objectName: "forgeStarterButton_" + index
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: (window.width < 1320 ? 78 : 96) * window.densityScale
+                                                    Layout.preferredHeight: (window.width < themeTokens.bpWide ? 78 : 96) * window.densityScale
                                                     padding: 0
                                                     Accessible.name: modelData.title + ". " + modelData.detail
                                                     onClicked: {
@@ -2609,6 +2775,7 @@ ApplicationWindow {
                                         height: 2
                                         color: themeTokens.recess
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             objectName: "forgeProgressFill"
                                             width: parent.width * window.displayProgressPercent / 100
                                             height: 2
@@ -2682,10 +2849,12 @@ ApplicationWindow {
                                         height: 38
 
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             color: roleHover.hovered ? themeTokens.paper : "transparent"
                                         }
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             anchors.left: parent.left
                                             anchors.right: parent.right
                                             anchors.bottom: parent.bottom
@@ -2695,12 +2864,14 @@ ApplicationWindow {
                                         HoverHandler { id: roleHover }
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             anchors.leftMargin: 16
                                             anchors.rightMargin: 16
                                             spacing: 10 * window.densityScale
 
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 width: 18
                                                 height: 18
                                                 radius: 1
@@ -2708,6 +2879,9 @@ ApplicationWindow {
                                                 border.color: themeTokens.ruleStrong
                                                 border.width: 1
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     anchors.centerIn: parent
                                                     text: String(modelData.name || "?").slice(0, 1).toUpperCase()
                                                     color: themeTokens.graphite
@@ -2717,6 +2891,8 @@ ApplicationWindow {
                                                 }
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                Layout.fillWidth: true
                                                 text: modelData.name
                                                 color: themeTokens.ink
                                                 font.pixelSize: Math.round(12 * window.textScale)
@@ -2724,6 +2900,7 @@ ApplicationWindow {
                                                 elide: Text.ElideRight
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
                                                 text: window.agentRoleLabel(modelData)
                                                 color: themeTokens.graphite
                                                 font.pixelSize: Math.round(10.5 * window.textScale)
@@ -2731,6 +2908,8 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                Layout.fillWidth: true
                                                 text: window.agentStatusLabel(modelData.status)
                                                 color: modelData.statusColor
                                                 font.family: themeTokens.mono
@@ -2852,6 +3031,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 anchors.left: parent.left
                                                 anchors.top: parent.top
                                                 anchors.bottom: parent.bottom
@@ -2860,16 +3040,23 @@ ApplicationWindow {
                                                 visible: index > 0
                                             }
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 anchors.fill: parent
                                                 anchors.margins: 12
                                                 spacing: 3
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: modelData.label
                                                     color: themeTokens.mist
                                                     font.family: themeTokens.mono
                                                     font.pixelSize: Math.round(8.5 * window.textScale)
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: modelData.value
                                                     color: themeTokens.ink
                                                     font.family: themeTokens.display
@@ -2877,6 +3064,7 @@ ApplicationWindow {
                                                     font.bold: true
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     text: modelData.note
                                                     color: themeTokens.ink3
                                                     font.family: themeTokens.mono
@@ -2923,6 +3111,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
                                             Rectangle {
+                                                Layout.minimumWidth: 0
                                                 anchors.left: parent.left
                                                 anchors.top: parent.top
                                                 anchors.bottom: parent.bottom
@@ -2931,10 +3120,14 @@ ApplicationWindow {
                                                 visible: index > 0
                                             }
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 anchors.fill: parent
                                                 anchors.margins: 16
                                                 spacing: 4 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: modelData.label
                                                     color: themeTokens.mist
                                                     font.family: themeTokens.display
@@ -2944,6 +3137,7 @@ ApplicationWindow {
                                                     font.capitalization: Font.AllUppercase
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     text: modelData.value
                                                     color: themeTokens.ink
                                                     font.family: themeTokens.display
@@ -2953,6 +3147,7 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
                                                     text: modelData.note
                                                     color: themeTokens.mist
                                                     font.family: themeTokens.mono
@@ -2978,8 +3173,12 @@ ApplicationWindow {
                                         Layout.margins: 16
                                         spacing: 10 * window.densityScale
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 text: window.tr("УЧАСТНИКИ ЗАПУСКА", "RUN PARTICIPANTS")
                                                 color: themeTokens.mist
                                                 font.family: themeTokens.display
@@ -2990,6 +3189,9 @@ ApplicationWindow {
                                             }
                                             Item { Layout.fillWidth: true }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 text: String(monitoringPage.activeAgents.length)
                                                 color: themeTokens.ink3
                                                 font.family: themeTokens.mono
@@ -2997,6 +3199,7 @@ ApplicationWindow {
                                             }
                                         }
                                         ListView {
+                                            Layout.minimumWidth: 0
                                             id: monitoringAgentsList
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
@@ -3009,12 +3212,14 @@ ApplicationWindow {
                                                 height: 38
                                                 spacing: 8 * window.densityScale
                                                 Rectangle {
+                                                    Layout.minimumWidth: 0
                                                     width: 7
                                                     height: 7
                                                     radius: 4
                                                     color: modelData.statusColor || themeTokens.mint
                                                 }
                                                 ColumnLayout {
+                                                    Layout.minimumWidth: 0
                                                     Layout.fillWidth: true
                                                     spacing: 1
                                                     Text {
@@ -3034,6 +3239,8 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    Layout.fillWidth: true
                                                     text: modelData.status || ""
                                                     color: modelData.statusColor || themeTokens.ink3
                                                     font.family: themeTokens.mono
@@ -3043,6 +3250,9 @@ ApplicationWindow {
                                                 }
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 anchors.centerIn: parent
                                                 visible: monitoringPage.activeAgents.length === 0
                                                 text: window.tr("Нет участников, сообщённых runtime.", "No participants reported by runtime.")
@@ -3063,8 +3273,12 @@ ApplicationWindow {
                                         Layout.margins: 16
                                         spacing: 6 * window.densityScale
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 text: window.tr("АКТИВНОСТЬ RUNTIME", "RUNTIME ACTIVITY")
                                                 color: themeTokens.mist
                                                 font.family: themeTokens.display
@@ -3075,6 +3289,9 @@ ApplicationWindow {
                                             }
                                             Item { Layout.fillWidth: true }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 text: String(monitoringPage.filteredEvents.length)
                                                 color: themeTokens.ink3
                                                 font.family: themeTokens.mono
@@ -3082,9 +3299,11 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 5 * window.densityScale
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 model: [
                                                     { key: "all", ru: "Все", en: "All" },
                                                     { key: "errors", ru: "Ошибки", en: "Errors" },
@@ -3115,9 +3334,11 @@ ApplicationWindow {
                                             Item { Layout.fillWidth: true }
                                         }
                                         Item {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
                                             ListView {
+                                                Layout.minimumWidth: 0
                                                 anchors.fill: parent
                                                 visible: monitoringPage.filteredEvents.length > 0
                                                 clip: true
@@ -3158,6 +3379,9 @@ ApplicationWindow {
                                                 }
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                                 anchors.centerIn: parent
                                                 visible: monitoringPage.filteredEvents.length === 0
                                                 text: monitoringPage.runtimeEvents.length === 0
@@ -3179,6 +3403,8 @@ ApplicationWindow {
                             inset: 0
 
                             RowLayout {
+                                id: settingsPage
+                                objectName: "settingsPage"
                                 anchors.fill: parent
                                 spacing: 0 * window.densityScale
 
@@ -3199,6 +3425,9 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; height: 16 }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("00 · Оформление", "00 · Appearance")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3209,9 +3438,11 @@ ApplicationWindow {
                                         }
                                         Rectangle { Layout.fillWidth: true; height: 1; color: themeTokens.rule }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 6 * window.densityScale
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 model: [
                                                     { key: "pearl", ru: "Жемчуг", en: "Pearl", swatchA: "#D5F5E8", swatchB: "#83CEC0" },
                                                     { key: "graphite", ru: "Графит", en: "Graphite", swatchA: "#28333A", swatchB: "#2DD4BF" },
@@ -3222,6 +3453,12 @@ ApplicationWindow {
                                                     required property var modelData
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 38
+                                                    // Three theme buttons share one row; below
+                                                    // ~700px the row is narrower than three
+                                                    // swatch+label pairs, so the buttons must be
+                                                    // allowed to shrink and the label to elide
+                                                    // rather than the swatch being clipped away.
+                                                    Layout.minimumWidth: 0
                                                     onClicked: bridge.setAppearanceTheme(modelData.key)
                                                     background: Rectangle {
                                                         radius: themeTokens.radius
@@ -3233,6 +3470,8 @@ ApplicationWindow {
                                                         Rectangle {
                                                             Layout.preferredWidth: 17
                                                             Layout.preferredHeight: 17
+                                                            Layout.minimumWidth: 17
+                                                            Layout.minimumHeight: 17
                                                             radius: 9
                                                             border.color: themeTokens.lineStrong
                                                             border.width: 1
@@ -3262,10 +3501,12 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 12 * window.densityScale
                                             Text { text:window.tr("Плотность", "Density"); color: themeTokens.ink; font.family: themeTokens.text; font.pixelSize: Math.round(10.5 * window.textScale); Layout.fillWidth: true }
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 model: [
                                                     { key: "airy", ru: "Воздушная", en: "Airy" },
                                                     { key: "compact", ru: "Компактная", en: "Compact" }
@@ -3279,9 +3520,11 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Text { text:window.tr("Плавные переходы", "Motion effects"); color: themeTokens.ink; font.family: themeTokens.text; font.pixelSize: Math.round(10.5 * window.textScale); Layout.fillWidth: true }
                                             ThemedSwitch {
+                                                Layout.minimumWidth: 0
                                                 checked: bridge.motionEnabled
                                                 text: ""
                                                 Accessible.name: window.tr("Плавные переходы", "Motion effects")
@@ -3294,12 +3537,16 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 12 * window.densityScale
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 2 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: window.tr("Адаптивная рабочая среда", "Adaptive workspace")
                                                     color: themeTokens.ink
                                                     font.family: themeTokens.text
@@ -3307,6 +3554,8 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: window.tr(
                                                         "Меняет только видимость панелей; разрешения и режим агента не трогает.",
                                                         "Changes panel visibility only; agent mode and permissions are untouched."
@@ -3319,6 +3568,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             ThemedSwitch {
+                                                Layout.minimumWidth: 0
                                                 objectName: "adaptiveWorkspaceSwitch"
                                                 checked: bridge.adaptiveWorkspaceEnabled
                                                 text: ""
@@ -3338,9 +3588,12 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 12 * window.densityScale
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
                                                 text: window.tr("Переставляйте панели обзора за маркер в их углу.", "Drag dashboard panels by the handle in each corner.")
                                                 color: themeTokens.ink3
                                                 font.family: themeTokens.text
@@ -3348,15 +3601,19 @@ ApplicationWindow {
                                                 wrapMode: Text.WordWrap
                                                 Layout.fillWidth: true
                                             }
-                                            Button {
+                                            GfButton {
+                                                Layout.minimumWidth: 0
                                                 text: window.tr("Сбросить порядок", "Reset order")
                                                 onClicked: bridge.resetDashboardPanelOrder()
-                                                background: Rectangle { radius: themeTokens.radiusPill; color: themeTokens.surface; border.color: themeTokens.line }
-                                                contentItem: Text { text: parent.text; color: themeTokens.ink2; font.family: themeTokens.text; font.pixelSize: Math.round(9.5 * window.textScale); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 10 }
+                                                variant: "soft"
+                                                compactButton: true
                                             }
                                         }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("01 · Подключение", "01 · Connection")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3368,6 +3625,8 @@ ApplicationWindow {
                                         Rectangle { Layout.fillWidth: true; height: 1; color: themeTokens.rule }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
                                             text: bridge.credentialConfigured
                                                   ? window.tr("Ключ сохранён в .env проекта. Введите новый, чтобы заменить.",
                                                               "A key is saved in the project .env. Enter a new one to replace it.")
@@ -3380,6 +3639,9 @@ ApplicationWindow {
                                         }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text: window.tr("Новый ключ · base64(client_id:client_secret)",
                                                             "New key · base64(client_id:client_secret)")
                                             color: themeTokens.mist
@@ -3390,6 +3652,7 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         TextField {
+                                            Layout.minimumWidth: 0
                                             id: credential
                                             objectName: "settingsCredentialField"
                                             Layout.fillWidth: true
@@ -3415,6 +3678,9 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text: "GigaChat API URL"
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3424,6 +3690,7 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         TextField {
+                                            Layout.minimumWidth: 0
                                             id: baseUrl
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 34
@@ -3446,6 +3713,9 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text: "OAuth URL"
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3455,6 +3725,7 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         TextField {
+                                            Layout.minimumWidth: 0
                                             id: oauthUrl
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 34
@@ -3477,6 +3748,9 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text: "Scope"
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3486,6 +3760,7 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         TextField {
+                                            Layout.minimumWidth: 0
                                             id: scope
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 34
@@ -3511,6 +3786,7 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; height: 2 }
 
                                         CheckBox {
+                                            Layout.minimumWidth: 0
                                             id: tlsCheck
                                             objectName: "settingsTlsCheck"
                                             text:window.tr("Проверять TLS-сертификат", "Verify TLS certificate")
@@ -3533,6 +3809,9 @@ ApplicationWindow {
                                                 border.color: tlsCheck.checked ? themeTokens.primary : themeTokens.controlLine
                                                 border.width: 1
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     anchors.centerIn: parent
                                                     visible: tlsCheck.checked
                                                     text: "✓"
@@ -3542,6 +3821,8 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
                                             text: tlsCheck.checked
                                                   ? window.tr("Проверка включена. Отключите, если цепочка API нестабильна.",
                                                               "Verification is enabled. Disable it only if the API certificate chain is unstable.")
@@ -3554,10 +3835,12 @@ ApplicationWindow {
                                         }
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Layout.topMargin: 4 * window.densityScale
                                             spacing: 8 * window.densityScale
                                             Button {
+                                                Layout.minimumWidth: 0
                                                 objectName: "settingsSaveCredentialsButton"
                                                 text: bridge.credentialConfigured
                                                     ? window.tr("Сохранить и проверить", "Save and verify")
@@ -3581,6 +3864,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             Text {
+                                                Layout.minimumWidth: 0
                                                 visible: bridge.credentialBusy
                                                 text:window.tr("Проверяю подключение…", "Checking connection…")
                                                 color: themeTokens.mist
@@ -3593,6 +3877,9 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; height: 8 }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("02 · Правки файлов", "02 · File changes")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3604,9 +3891,11 @@ ApplicationWindow {
                                         Rectangle { Layout.fillWidth: true; height: 1; color: themeTokens.rule }
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 6 * window.densityScale
                                             Repeater {
+                                                Layout.minimumWidth: 0
                                                 model: [
                                                     { key: "ask", label: window.tr("Спрашивать", "Ask each time") },
                                                     { key: "always_allow", label: window.tr("Разрешить всегда", "Always allow") }
@@ -3638,6 +3927,8 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
                                             text: window.tr(
                                                 "«Спрашивать» — один запрос на полный дифф перед записью. «Разрешить всегда» — запись без подтверждения; откат доступен в Diff.",
                                                 "Ask each time requests approval for the full diff before writing. Always allow writes without confirmation; changes can still be reverted in Diff."
@@ -3651,6 +3942,9 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; height: 8 }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("03 · Цель", "03 · Goal")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3662,12 +3956,16 @@ ApplicationWindow {
                                         Rectangle { Layout.fillWidth: true; height: 1; color: themeTokens.rule }
 
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 10 * window.densityScale
                                             ColumnLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 2 * window.densityScale
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text: window.goalRuntimeStatusLabel(bridge.goalRuntimeStatus)
                                                     color: bridge.goalRuntimeReady ? themeTokens.verified : bridge.goalRuntimeRunning ? themeTokens.graphite : themeTokens.fail
                                                     font.pixelSize: Math.round(11 * window.textScale)
@@ -3675,6 +3973,8 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                 }
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
                                                     text:window.tr("Цикл: автор → проверка → правка. Незавершённая цель продолжается из «Истории».", "Cycle: author → check → fix. An unfinished goal continues from History.")
                                                     color: themeTokens.mist
                                                     font.pixelSize: Math.round(10 * window.textScale)
@@ -3683,12 +3983,14 @@ ApplicationWindow {
                                                 }
                                             }
                                             BusyIndicator {
+                                                Layout.minimumWidth: 0
                                                 visible: bridge.goalRuntimeRunning
                                                 running: visible
                                                 Layout.preferredWidth: 20
                                                 Layout.preferredHeight: 20
                                             }
                                             Button {
+                                                Layout.minimumWidth: 0
                                                 visible: !bridge.goalRuntimeReady && !bridge.goalRuntimeRunning
                                                 text:window.tr("Повторить проверку", "Re-run check")
                                                 onClicked: bridge.startGoalRuntimeSetup()
@@ -3711,19 +4013,24 @@ ApplicationWindow {
                                             }
                                         }
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             spacing: 10 * window.densityScale
                                             Text {
+                                                Layout.minimumWidth: 0
+                                                elide: Text.ElideRight
                                                 text:window.tr("Циклов Goal за один запуск", "Goal cycles per run")
                                                 color: themeTokens.ink
                                                 font.pixelSize: Math.round(11 * window.textScale)
                                                 Layout.fillWidth: true
                                             }
                                             RowLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.preferredWidth: 108
                                                 Layout.preferredHeight: 36
                                                 spacing: 4
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                     objectName: "goalCyclesDecrementButton"
                                                     Accessible.name: window.tr("Уменьшить число циклов", "Decrease cycle count")
                                                     Layout.preferredWidth: 28
@@ -3746,6 +4053,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 SpinBox {
+                                                    Layout.minimumWidth: 0
                                                     id: goalCyclesSpinBox
                                                     objectName: "settingsGoalCycles"
                                                     from: 1
@@ -3761,6 +4069,7 @@ ApplicationWindow {
                                                     onValueModified: bridge.setGoalMaxCycles(value)
                                                 }
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                     objectName: "goalCyclesIncrementButton"
                                                     Accessible.name: window.tr("Увеличить число циклов", "Increase cycle count")
                                                     Layout.preferredWidth: 28
@@ -3795,6 +4104,12 @@ ApplicationWindow {
                                 }
 
                                 Rectangle {
+                                    // A fixed 328px status column beside the form
+                                    // left the form 115px wide at 700 and 21px at
+                                    // 560.  Below 900 the column is dropped and the
+                                    // form takes the whole pane; the same status is
+                                    // still reachable from Monitoring.
+                                    visible: settingsPage.width >= 900
                                     Layout.preferredWidth: 328
                                     Layout.fillHeight: true
                                     color: themeTokens.paper
@@ -3805,6 +4120,9 @@ ApplicationWindow {
                                         spacing: 10 * window.densityScale
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("Состояние", "Status")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3816,6 +4134,7 @@ ApplicationWindow {
                                         Rectangle { Layout.fillWidth: true; height: 1; color: themeTokens.rule }
 
                                         Repeater {
+                                            Layout.minimumWidth: 0
                                             model: [
                                                 { k: window.tr("Ключ", "Key"),
                                                   v: bridge.credentialConfigured ? window.tr("сохранён", "saved") : window.tr("не задан", "not set"),
@@ -3839,6 +4158,7 @@ ApplicationWindow {
                                                 Layout.preferredHeight: 22
                                                 Layout.maximumHeight: 22
                                                 Rectangle {
+                                                    Layout.minimumWidth: 0
                                                     anchors.left: parent.left
                                                     anchors.right: parent.right
                                                     anchors.bottom: parent.bottom
@@ -3846,14 +4166,25 @@ ApplicationWindow {
                                                     color: themeTokens.rule
                                                 }
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     anchors.fill: parent
                                                     spacing: 8 * window.densityScale
                                                     Text {
                                                         text: modelData.k
                                                         color: themeTokens.mist
                                                         font.pixelSize: Math.round(10.5 * window.textScale)
+                                                        // The key was a 160px floor inside a
+                                                        // 110px card at 700, so the row painted
+                                                        // past the card's clip.
+                                                        Layout.minimumWidth: 0
+                                                        // minimumWidth alone is not enough: the
+                                                        // layout still hands the Text its
+                                                        // preferredWidth (the unwrapped string),
+                                                        // so the row stayed 160px in a 110px card.
+                                                        Layout.preferredWidth: 0
+                                                        Layout.fillWidth: true
+                                                        elide: Text.ElideRight
                                                     }
-                                                    Item { Layout.fillWidth: true }
                                                     Text {
                                                         text: modelData.v
                                                         color: modelData.c
@@ -3861,6 +4192,8 @@ ApplicationWindow {
                                                         font.pixelSize: Math.round(10 * window.textScale)
                                                         elide: Text.ElideMiddle
                                                         Layout.maximumWidth: 160
+                                                        Layout.minimumWidth: 0
+                                                        Layout.preferredWidth: 0
                                                     }
                                                 }
                                             }
@@ -3869,6 +4202,9 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; height: 6 }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("Где хранится", "Where it is stored")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3878,6 +4214,8 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
                                             text: window.tr(
                                                 "Ключ и адреса — в .env проекта. Без ключа окно работает только на чтение: телеметрия, индекс и команды доступны, запуск — нет.",
                                                 "The key and URLs are stored in the project .env. Without a key, the window is read-only: telemetry, the index and commands remain available, but runs cannot start."
@@ -3889,6 +4227,8 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
                                             text:window.tr("В трассы, логи и диффы попадает только имя переменной.", "Only the variable name reaches traces, logs and diffs.")
                                             color: themeTokens.mist
                                             font.pixelSize: Math.round(10 * window.textScale)
@@ -3899,6 +4239,9 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true; Layout.fillHeight: true }
 
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             text:window.tr("Клавиши", "Keys")
                                             color: themeTokens.mist
                                             font.family: themeTokens.display
@@ -3908,6 +4251,7 @@ ApplicationWindow {
                                             font.capitalization: Font.AllUppercase
                                         }
                                         Repeater {
+                                            Layout.minimumWidth: 0
                                             model: [
                                                 { k: window.tr("Раздел", "Page"), v: "Ctrl+1…8" },
                                                 { k: window.tr("Задача", "Task"), v: "Ctrl+L" },
@@ -3920,6 +4264,7 @@ ApplicationWindow {
                                                 Layout.preferredHeight: 22
                                                 Layout.maximumHeight: 22
                                                 Rectangle {
+                                                    Layout.minimumWidth: 0
                                                     anchors.left: parent.left
                                                     anchors.right: parent.right
                                                     anchors.bottom: parent.bottom
@@ -3927,19 +4272,28 @@ ApplicationWindow {
                                                     color: themeTokens.rule
                                                 }
                                                 RowLayout {
+                                                    Layout.minimumWidth: 0
                                                     anchors.fill: parent
                                                     spacing: 8 * window.densityScale
                                                     Text {
                                                         text: modelData.k
                                                         color: themeTokens.mist
                                                         font.pixelSize: Math.round(10.5 * window.textScale)
+                                                        // Same floor as the card above: the
+                                                        // unwrapped key pinned the row wider
+                                                        // than the 110px card that clips it.
+                                                        Layout.minimumWidth: 0
+                                                        Layout.preferredWidth: 0
+                                                        Layout.fillWidth: true
+                                                        elide: Text.ElideRight
                                                     }
-                                                    Item { Layout.fillWidth: true }
                                                     Text {
                                                         text: modelData.v
                                                         color: themeTokens.graphite
                                                         font.family: themeTokens.mono
                                                         font.pixelSize: Math.round(10 * window.textScale)
+                                                        Layout.minimumWidth: 0
+                                                        elide: Text.ElideMiddle
                                                     }
                                                 }
                                             }
@@ -3985,32 +4339,36 @@ ApplicationWindow {
                                         anchors.fill: parent
                                         spacing: 6 * window.densityScale
                                         RowLayout {
+                                            Layout.minimumWidth: 0
                                             Layout.fillWidth: true
                                             Text { text: window.tr("ПРОЕКТ", "PROJECT"); color: inkSoft; font.pixelSize: Math.round(9.5 * window.textScale); font.bold: true; font.letterSpacing: 1 }
                                             Item { Layout.fillWidth: true }
-                                            Button {
+                                            GfButton {
+                                                Layout.minimumWidth: 0
                                                 objectName: "createProjectFileButton"
                                                 text: "+"
                                                 Accessible.name: window.tr("Создать файл проекта", "Create project file")
                                                 ToolTip.visible: hovered
                                                 ToolTip.text: window.tr("Создать файл проекта", "Create project file")
                                                 onClicked: newFileDialog.open()
-                                                background: Rectangle { radius: themeTokens.radius; color: themeTokens.rule }
-                                                contentItem: Text { text: parent.text; color: ocean; font.pixelSize: Math.round(14 * window.textScale); font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                                variant: "soft"
+                                                compactButton: true
                                             }
-                                            Button {
+                                            GfButton {
+                                                Layout.minimumWidth: 0
                                                 objectName: "refreshProjectFilesButton"
                                                 text: "↻"
                                                 Accessible.name: window.tr("Обновить список файлов", "Refresh file list")
                                                 ToolTip.visible: hovered
                                                 ToolTip.text: window.tr("Обновить список файлов", "Refresh file list")
                                                 onClicked: bridge.refreshFiles()
-                                                background: Rectangle { radius: themeTokens.radius; color: themeTokens.rule }
-                                                contentItem: Text { text: parent.text; color: ocean; font.pixelSize: Math.round(12.5 * window.textScale); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                                variant: "soft"
+                                                compactButton: true
                                             }
                                         }
                                         Text { text: bridge.projectName; color: ink; font.pixelSize: Math.round(11.5 * window.textScale); font.bold: true; elide: Text.ElideMiddle; Layout.fillWidth: true }
                                         TextField {
+                                            Layout.minimumWidth: 0
                                             id: fileSearch
                                             objectName: "fileSearch"
                                             Layout.fillWidth: true
@@ -4027,6 +4385,7 @@ ApplicationWindow {
                                             }
                                         }
                                         ListView {
+                                            Layout.minimumWidth: 0
                                             id: fileList
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
@@ -4038,7 +4397,12 @@ ApplicationWindow {
                                             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                             delegate: Button {
                                                 required property var modelData
-                                                width: fileList.width
+                                                // fileList.width is the content width, which
+                                                // includes the vertical scrollbar; the clip
+                                                // is the viewport.  availableWidth is the
+                                                // viewport, so the delegate stops 3px short
+                                                // of painting past it.
+                                                width: fileList.availableWidth
                                                 height: 26
                                                 onClicked: bridge.requestOpenFile(modelData.path, editor.text)
                                                 background: Rectangle { radius: themeTokens.radius; color: bridge.openPath === modelData.path ? themeTokens.emberTint : "transparent" }
@@ -4050,8 +4414,9 @@ ApplicationWindow {
                                                         color: themeTokens.mist
                                                         font.pixelSize: Math.round(10 * window.textScale)
                                                         Layout.preferredWidth: 24
+                                                        Layout.minimumWidth: 0
                                                     }
-                                                    Text { text: modelData.path; color: inkSoft; font.pixelSize: Math.round(10.5 * window.textScale); elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                                    Text { text: modelData.path; color: inkSoft; font.pixelSize: Math.round(10.5 * window.textScale); elide: Text.ElideMiddle; Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredWidth: 0 }
                                                 }
                                             }
                                         }
@@ -4069,6 +4434,7 @@ ApplicationWindow {
                                         color: "transparent"
                                         radius: 4
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             anchors.centerIn: parent
                                             width: bridge.terminalSideBySide ? 2 : 34
                                             height: bridge.terminalSideBySide ? 34 : 2
@@ -4093,9 +4459,11 @@ ApplicationWindow {
                                         SplitView.fillHeight: !bridge.terminalSideBySide
                                         inset: 9
                                         ColumnLayout {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             spacing: 5 * window.densityScale
                                             ListView {
+                                                Layout.minimumWidth: 0
                                                 id: editorTabs
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 30
@@ -4148,11 +4516,13 @@ ApplicationWindow {
                                                 }
                                             }
                                             RowLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Rectangle { width: 7; height: 7; radius: 4; color: bridge.openPath ? mint : themeTokens.ember }
                                                 Text { text: bridge.openPath || window.tr("Выберите файл проекта", "Select a project file"); color: themeTokens.consoleInk; font.pixelSize: Math.round(11 * window.textScale); font.bold: true; elide: Text.ElideMiddle; Layout.fillWidth: true }
                                                 Text { text: editor.text !== bridge.savedEditorContents ? window.tr("● изменён", "● modified") : ""; color: themeTokens.amberInk; font.pixelSize: Math.round(9.5 * window.textScale) }
-                                                Button {
+                                                GfButton {
+                                                    Layout.minimumWidth: 0
                                                     objectName: "fileDiffButton"
                                                     text: "Diff"
                                                     enabled: !!bridge.openPath
@@ -4161,10 +4531,11 @@ ApplicationWindow {
                                                         fileDiffPreview.text = window.formatDiff(bridge.editorDiff(editor.text))
                                                         fileDiffDialog.open()
                                                     }
-                                                    background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.console2; border.color: themeTokens.line }
-                                                    contentItem: Text { text: parent.text; color: parent.enabled ? themeTokens.aqua : themeTokens.consoleDim; font.pixelSize: Math.round(10.5 * window.textScale); font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 10 }
+                                                    variant: "soft"
+                                                    compactButton: true
                                                 }
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                     objectName: "saveProjectFileButton"
                                                     text:window.tr("Сохранить", "Save")
                                                     Accessible.name: window.tr("Сохранить текущий файл · Ctrl+S", "Save current file · Ctrl+S")
@@ -4180,6 +4551,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             ScrollView {
+                                                Layout.minimumWidth: 0
                                                 id: editorScrollView
                                                 objectName: "projectEditorScrollView"
                                                 Layout.fillWidth: true
@@ -4190,6 +4562,7 @@ ApplicationWindow {
                                                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                                                 ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
                                                 TextArea {
+                                                    Layout.minimumWidth: 0
                                                         id: editor
                                                         objectName: "projectEditor"
                                                         Accessible.name: window.tr(
@@ -4239,11 +4612,16 @@ ApplicationWindow {
                                         SplitView.fillWidth: bridge.terminalSideBySide
                                         inset: 8
                                         ColumnLayout {
+                                            Layout.minimumWidth: 0
                                             anchors.fill: parent
                                             spacing: 5 * window.densityScale
                                             RowLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 Text {
+                                                    Layout.minimumWidth: 0
+                                                    elide: Text.ElideRight
+                                                    Layout.fillWidth: true
                                                     text: window.tr("ТЕРМИНАЛ · ", "TERMINAL · ")
                                                         + (bridge.terminalShell || bridge.projectName)
                                                     color: themeTokens.consoleInk
@@ -4253,6 +4631,7 @@ ApplicationWindow {
                                                 }
                                                 Item { Layout.fillWidth: true }
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                 objectName: "terminalLayoutButton"
                                                 text: bridge.terminalSideBySide ? window.tr("Снизу", "Below") : window.tr("Справа", "Beside")
                                                     ToolTip.visible: hovered
@@ -4264,6 +4643,7 @@ ApplicationWindow {
                                                     contentItem: Text { text: parent.text; color: themeTokens.aquaInk; font.pixelSize: Math.round(10.5 * window.textScale); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 8; rightPadding: 8 }
                                                 }
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                     visible: bridge.terminalRunning
                                                     text: bridge.terminalBusy
                                                         ? window.tr("Остановить", "Stop")
@@ -4275,6 +4655,7 @@ ApplicationWindow {
                                                 }
                                             }
                                             TextArea {
+                                                Layout.minimumWidth: 0
                                                 id: terminalLog
                                                 Layout.fillWidth: true
                                                 Layout.fillHeight: true
@@ -4289,9 +4670,11 @@ ApplicationWindow {
                                                 onTextChanged: cursorPosition = length
                                             }
                                             RowLayout {
+                                                Layout.minimumWidth: 0
                                                 Layout.fillWidth: true
                                                 spacing: 6 * window.densityScale
                                                 TextField {
+                                                    Layout.minimumWidth: 0
                                                     id: terminalCommand
                                                     objectName: "terminalCommand"
                                                     Accessible.name: bridge.terminalBusy
@@ -4317,6 +4700,7 @@ ApplicationWindow {
                                                     }
                                                 }
                                                 Button {
+                                                    Layout.minimumWidth: 0
                                                     objectName: "terminalRunButton"
                                                     text: bridge.terminalBusy
                                                         ? window.tr("Отправить", "Send")
@@ -4685,6 +5069,11 @@ ApplicationWindow {
                             objectName: "composerProjectContext"
                             visible: window.appliedWorkspaceIntent !== "writing"
                             Layout.fillWidth: true
+                            // The project-name button's implicit width was a
+                            // 490px floor for the whole composer, which then
+                            // painted 66px past its 424px pane on every page
+                            // that hosts the composer.
+                            Layout.minimumWidth: 0
                             Layout.preferredHeight: visible ? 26 * window.densityScale : 0
                             spacing: 7 * window.densityScale
                             Rectangle {
@@ -4717,6 +5106,7 @@ ApplicationWindow {
                                 ToolTip.text: bridge.projectPath
                                 onClicked: projectFolderDialog.open()
                                 Layout.maximumWidth: 220 * window.densityScale
+                                Layout.minimumWidth: 0
                                 implicitHeight: 24 * window.densityScale
                                 background: Rectangle {
                                     radius: themeTokens.radiusPill
@@ -4762,6 +5152,10 @@ ApplicationWindow {
                             Accessible.name: window.tr("Описание задачи", "Task description")
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            // A TextArea's implicitWidth is its placeholder's
+                            // unwrapped width (416px here), which pinned the
+                            // composer to 490px inside a 424px pane.
+                            Layout.minimumWidth: 0
                             Layout.minimumHeight: 58 * window.densityScale
                             onTextChanged: {
                                 const cleaned = bridge.consumeGoalCommand(text)
@@ -4808,6 +5202,11 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
+                            // The toolbar's fixed-width children (mode
+                            // selector, attach, subagents, send) summed to a
+                            // 490px floor, which propagated up to the whole
+                            // composer and pushed it past its pane.
+                            Layout.minimumWidth: 0
                             spacing: 6 * window.densityScale
                             ModeSelector {
                                 id: modeSelector
@@ -4815,6 +5214,7 @@ ApplicationWindow {
                                 objectNamePrefix: "modeButton_"
                                 Layout.preferredWidth: (mainWorkspacePane.width < 620 ? 132 : 140)
                                     * window.densityScale
+                                Layout.minimumWidth: 0
                                 Layout.preferredHeight: 34 * window.densityScale
                                 mode: bridge.mode
                                 language: window.lang
@@ -4959,9 +5359,9 @@ ApplicationWindow {
             Rectangle {
                 id: contextPane
                 objectName: "contextPane"
-                visible: window.contextVisible && window.width >= 1120
-                SplitView.minimumWidth: window.width < 1320 ? 260 : 300
-                SplitView.preferredWidth: window.width < 1320
+                visible: window.contextVisible && !window.focusMode && window.width >= 1120
+                SplitView.minimumWidth: window.width < themeTokens.bpWide ? 260 : 300
+                SplitView.preferredWidth: window.width < themeTokens.bpWide
                     ? Math.max(280, Math.min(300, bridge.contextPanelWidth))
                     : Math.max(320, bridge.contextPanelWidth)
                 SplitView.maximumWidth: 400
@@ -5108,6 +5508,7 @@ ApplicationWindow {
                                         anchors.rightMargin: 8
                                         spacing: 5
                                         Rectangle {
+                                            Layout.minimumWidth: 0
                                             width: 5
                                             height: 5
                                             radius: 3
@@ -5115,6 +5516,9 @@ ApplicationWindow {
                                             color: modelData.accent
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
                                             id: contextChipLabel
                                             text: modelData.value
                                             color: themeTokens.ink2
@@ -5244,6 +5648,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         spacing: 1 * window.densityScale
                                         Text {
+                                            Layout.minimumWidth: 0
                                             text: {
                                                 const data = modelData.data || {}
                                                 return String(data.node || data.name
@@ -5259,6 +5664,7 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                         }
                                         Text {
+                                            Layout.minimumWidth: 0
                                             text: {
                                                 const data = modelData.data || {}
                                                 return String(data.summary || modelData.text

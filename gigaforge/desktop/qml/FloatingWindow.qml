@@ -140,10 +140,14 @@ Rectangle {
                     { label: root.maximizeLabel, text: root.maximized ? "❐" : "□", action: "maximize" },
                     { label: root.closeLabel, text: "×", action: "close" }
                 ]
-                delegate: Button {
+                delegate: GfButton {
                     required property var modelData
                     Layout.preferredWidth: 27
                     Layout.preferredHeight: 26
+                    compactButton: true
+                    radiusToken: 8
+                    variant: modelData.action === "close" ? "danger" : "ghost"
+                    text: modelData.text
                     Accessible.name: modelData.label
                     ToolTip.visible: hovered
                     ToolTip.text: modelData.label
@@ -154,20 +158,6 @@ Rectangle {
                             root.toggleMaximize()
                         else
                             root.closeRequested()
-                    }
-                    background: Rectangle {
-                        radius: 8
-                        color: parent.hovered
-                            ? modelData.action === "close" ? themeTokens.redTint : themeTokens.surface3
-                            : "transparent"
-                    }
-                    contentItem: Text {
-                        text: modelData.text
-                        color: modelData.action === "close" && parent.hovered
-                            ? themeTokens.redInk : themeTokens.ink3
-                        font.pixelSize: modelData.action === "maximize" ? 11 : 16
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }

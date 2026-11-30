@@ -45,18 +45,31 @@ Item {
 
     ScrollView {
         id: orchestrateScroll
+        objectName: "orchestrateScroll"
         anchors.fill: parent
         clip: true
+        // A ScrollView sizes its content to the content's implicit width unless
+        // it is told otherwise, so the column below kept the 565px it wanted
+        // instead of the 444px the viewport had.  Pinning contentWidth to the
+        // viewport is what makes ``Layout.fillWidth`` inside it mean anything.
+        contentWidth: availableWidth
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         ColumnLayout {
-            width: orchestrateScroll.availableWidth
+            // This column's parent is the ScrollView's content item, which is a
+            // plain Item -- not a Layout -- so ``Layout.fillWidth`` here is
+            // inert and the column fell back to its 565px implicit width inside
+            // a 444px viewport.  A width binding to the parent is what actually
+            // re-runs on resize.
+            width: parent ? parent.width : 0
             spacing: 14 * (bridge.density === "compact" ? 0.85 : 1.0)
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 spacing: 12
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: 3
                     Text { text: root.tr("ОРКЕСТРАЦИЯ", "ORCHESTRATION"); color: themeTokens.mist; font.family: themeTokens.mono; font.pixelSize: Math.round(9.5 * root.textScale); font.letterSpacing: 1.4 }
                     Text { text: root.tr("Ход задачи", "Task execution"); color: themeTokens.ink; font.family: themeTokens.display; font.pixelSize: Math.round(22 * root.textScale); font.bold: true }
@@ -67,19 +80,19 @@ Item {
                         color: themeTokens.graphite; font.family: themeTokens.text; font.pixelSize: Math.round(11.5 * root.textScale); wrapMode: Text.WordWrap; Layout.fillWidth: true
                     }
                 }
-                Button {
+                GfButton {
                     visible: bridge.canResumeGoal
                     text: root.tr("Продолжить Goal", "Continue Goal")
+                    variant: "soft"
+                    compactButton: true
                     enabled: !bridge.running
                     onClicked: bridge.continueGoal()
-                    background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.primaryTint; border.color: themeTokens.lineStrong }
-                    contentItem: Text { text: parent.text; color: themeTokens.primaryDeep; font.family: themeTokens.text; font.pixelSize: Math.round(10.5 * root.textScale); font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 10 }
                 }
-                Button {
+                GfButton {
                     text: root.tr("История Goal", "Goal history")
+                    variant: "soft"
+                    compactButton: true
                     onClicked: root.historyRequested()
-                    background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.surface2; border.color: themeTokens.line }
-                    contentItem: Text { text: parent.text; color: themeTokens.ink2; font.family: themeTokens.text; font.pixelSize: Math.round(10 * root.textScale); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 10; rightPadding: 10 }
                 }
             }
 
@@ -154,7 +167,7 @@ Item {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: width >= 900 ? 2 : 1
+                columns: width >= themeTokens.bpNarrow ? 2 : 1
                 columnSpacing: 14
                 rowSpacing: 14
 
@@ -253,12 +266,18 @@ Item {
                             }
                             Text {
                                 anchors.centerIn: parent
+                                // Centred text with no width takes its implicit
+                                // width, which for this sentence is 424px -- wider
+                                // than the 362px panel it sits in at 560.  It is
+                                // now bounded by the panel and wraps inside it.
+                                width: Math.min(implicitWidth, parent.width - 24)
                                 visible: root.runtimeEvents.length === 0
                                 text: root.tr("События появятся, когда runtime сообщит шаг, инструмент или ошибку.", "Events appear when runtime reports a step, tool call or error.")
                                 color: themeTokens.ink3
                                 font.family: themeTokens.text
                                 font.pixelSize: Math.round(10 * root.textScale)
                                 horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
                             }
                         }
                     }
@@ -277,7 +296,7 @@ Item {
                         Layout.fillWidth: true
                         Text { text: root.tr("ФАКТИЧЕСКАЯ ТРАССА", "MEASURED EXECUTION TRACE"); color: themeTokens.mist; font.family: themeTokens.mono; font.pixelSize: Math.round(9.5 * root.textScale); font.letterSpacing: 1.2 }
                         Item { Layout.fillWidth: true }
-                        Button { text: root.tr("Открыть чат", "Open chat"); onClicked: root.openChatRequested(); background: Rectangle { radius: themeTokens.radiusControl; color: themeTokens.surface2; border.color: themeTokens.line } contentItem: Text { text: parent.text; color: themeTokens.ink2; font.family: themeTokens.text; font.pixelSize: Math.round(9.5 * root.textScale); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; leftPadding: 8; rightPadding: 8 } }
+                        GfButton { text: root.tr("Открыть чат", "Open chat"); variant: "soft"; compactButton: true; onClicked: root.openChatRequested() }
                     }
                     Item {
                         Layout.fillWidth: true
