@@ -1,0 +1,32 @@
+{
+  "schema": "gf-transactions-test-report-v1",
+  "python": "3.13.5",
+  "git": "git version 2.47.3",
+  "previous_offline": {
+    "passed": 295,
+    "exit_code": 0,
+    "seconds": 139.98
+  },
+  "new_transaction_tests": {
+    "passed": 21,
+    "exit_code": 0,
+    "seconds": 43.55
+  },
+  "unique_offline_tests": 316,
+  "separate_runs": true,
+  "live_model_calls": 0,
+  "full_product_suite_run": false,
+  "benchmark_claim": false,
+  "scenarios": [
+    "real Git composition and independent witness/regression checks",
+    "combined verification rejects incompatible code",
+    "scope and digest rejection",
+    "overlapping same-file patches",
+    "stale HEAD and concurrent publication conflict",
+    "existing direct and symbolic refs unchanged",
+    "actual process termination after publication and read-only reconciliation",
+    "verified portfolio winner adapter",
+    "dirty checkout preserved",
+    "manifest CLI"
+  ]
+}

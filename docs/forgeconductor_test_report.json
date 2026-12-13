@@ -1,0 +1,53 @@
+{
+  "schema": "gf-conductor-tests-v1",
+  "baseline_archive_sha256": "3e03da4442e96d37fb691c59120f8ca47d055e6b8f87e7f39b71e4717bc7c428",
+  "offline": {
+    "passed": 614,
+    "seconds": 309.65,
+    "exit": 0,
+    "command": "python -m pytest --confcutdir=tests/offline tests/offline -q"
+  },
+  "native_integration": {
+    "passed": 199,
+    "skipped": 1,
+    "seconds": 107.6,
+    "exit": 0,
+    "profile": "native",
+    "suite": "CI native integration list plus tests/test_conductor_integration.py"
+  },
+  "final_target": {
+    "passed": 83,
+    "seconds": 1.57,
+    "exit": 0,
+    "files": [
+      "tests/offline/test_conductor.py",
+      "tests/test_conductor_integration.py",
+      "tests/test_forgefusion_integration.py",
+      "tests/test_collective_integration.py",
+      "tests/offline/test_collective.py",
+      "tests/test_worktree_snapshot.py"
+    ]
+  },
+  "additional_legacy": {
+    "passed": 13,
+    "deselected": 6,
+    "seconds": 0.33,
+    "note": "Earlier selection accidentally included one LangGraph-default-only assertion under native profile (13 passed, 1 failed, 5 deselected); corrected selection excludes that reference-only test."
+  },
+  "new_unique_tests": {
+    "offline": 23,
+    "native": 19,
+    "total": 42
+  },
+  "scope_note": "Full runs began before final tightening of dependent-plan native runner admission and direct LangGraph graph dispatch; final affected native/offline target passed after tightening. Source unchanged during the Apex checks; no full reference-graph validation.",
+  "dependencies": {
+    "langgraph_available": false,
+    "tree_sitter_python_available": false,
+    "new_mandatory_dependencies": 0
+  },
+  "benchmark": "docs/forgeconductor_report.json",
+  "live_llm": false,
+  "swe_bench": false,
+  "compileall": "passed",
+  "git_diff_check": "passed"
+}

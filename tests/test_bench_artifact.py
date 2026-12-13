@@ -111,6 +111,15 @@ class TestSectionAwareFakeProvider:
 
 
 class TestTheBenchRuns:
+    def test_default_runners_get_isolated_scratch_roots(self) -> None:
+        runners = [BenchRunner(), BenchRunner()]
+        roots = [runner._work_root for runner in runners]
+        try:
+            assert roots[0] != roots[1]
+        finally:
+            for root in set(roots):
+                root.rmdir()
+
     def test_all_tasks_pass(self, tmp_path: Path) -> None:
         """The bench is the product's own measurement: it must be green."""
         results = BenchRunner(work_root=tmp_path).run_all()
@@ -129,6 +138,56 @@ class TestTheBenchRuns:
         assert body.count("<h1") == 1
         assert body.count("<style") == 1
 
+    def test_clean_copy_test_failure_blocks_bench_success(
+        self, monkeypatch, tmp_path: Path
+    ) -> None:
+        from types import SimpleNamespace
+
+        diff = """--- a/math_utils.py
++++ b/math_utils.py
+@@ -1,2 +1,2 @@
+ def add(a, b):
+-    return a - b
++    return a + b
+"""
+        fixture = TaskFixture(
+            name="test-gate-failure",
+            repo_files={"math_utils.py": "def add(a, b):\n    return a - b\n"},
+            task="Fix add",
+            target_function="add",
+            target_file="math_utils.py",
+            plan_response="{}",
+            code_responses=[],
+            review_responses=[],
+            test_command=[sys.executable, "-c", "raise SystemExit(1)"],
+            expected_diff_substring="return a + b",
+        )
+
+        class _AcceptedPipeline:
+            def __init__(self, **kwargs):
+                pass
+
+            def run(self, *args, **kwargs):
+                return SimpleNamespace(
+                    accepted=True,
+                    final_diff=diff,
+                    changed_files=["math_utils.py"],
+                    cache_hit=False,
+                    error="",
+                )
+
+            def close(self):
+                pass
+
+        monkeypatch.setattr(
+            "gigaforge.core.pipeline.TaskPipeline", _AcceptedPipeline
+        )
+        result = BenchRunner(work_root=tmp_path, tasks=[fixture]).run_all()[0]
+
+        assert result.tests_passed_after_apply is False
+        assert result.success is False
+        assert "exited with code 1" in result.error
+
 
 class TestTheCliContractCiGatesOn:
     def test_out_writes_json_and_exits_zero(self, tmp_path: Path) -> None:
@@ -141,3 +200,81 @@ class TestTheCliContractCiGatesOn:
         rows = json.loads(out.read_text(encoding="utf-8"))
         assert isinstance(rows, list) and len(rows) == len(TASKS)
         assert all(row["success"] for row in rows)
+
+
+def test_fixture_commands_do_not_inherit_secret_environment(tmp_path, monkeypatch):
+    from gigaforge.bench.harness import _fixture_env
+
+    for key in ("GIGAFORGE_AUTH_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "PIP_INDEX_URL"):
+        monkeypatch.setenv(key, "synthetic-credential")
+    home = tmp_path / "home"
+    result = subprocess.run(
+        [sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"],
+        env=_fixture_env(home), capture_output=True, text=True, timeout=10, check=True,
+    )
+    child = json.loads(result.stdout)
+    assert child["HOME"] == str(home)
+    assert "synthetic-credential" not in result.stdout
+    assert child["GIT_TERMINAL_PROMPT"] == "0"
+
+
+@pytest.mark.parametrize(("name", "path"), [
+    ("../escape", "ok.py"),
+    ("fixture", "../outside.py"),
+    ("fixture", "C:\\\\outside.py"),
+    ("fixture", ".git/config"),
+    ("fixture", "src/aux.txt"),
+])
+def test_invalid_fixture_paths_rejected_before_io(tmp_path, name, path):
+    from dataclasses import replace
+
+    root = tmp_path / "bench"
+    root.mkdir()
+    fixture = replace(TASKS[0], name=name, repo_files={path: "do not write"})
+    result = BenchRunner(work_root=root, tasks=[fixture]).run_all()[0]
+    assert not result.success and "invalid benchmark fixture" in result.error
+    assert not list(root.iterdir())
+
+
+def test_final_diff_is_verified_against_pre_run_snapshot(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    path = "value.py"
+    source = "value = 1\n"
+    changed = "value = 2\n"
+    diff = "--- a/value.py\n+++ b/value.py\n@@ -1 +1 @@\n-value = 1\n+value = 2\n"
+    fixture = replace(
+        TASKS[0], name="dirty-index", repo_files={path: source}, target_file=path,
+        expected_diff_substring="+value = 2", test_command=[
+            sys.executable, "-c", "from value import value; assert value == 2",
+        ],
+    )
+
+    class AcceptedPipeline:
+        def __init__(self, *, config, **kwargs):
+            self.repo = Path(config.repo_root)
+
+        def run(self, *args, **kwargs):
+            (self.repo / path).write_text(changed, encoding="utf-8")
+            subprocess.run(["git", "add", path], cwd=self.repo, check=True)
+            return SimpleNamespace(
+                accepted=True, final_diff=diff, changed_files=[path], cache_hit=False, error="",
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("gigaforge.core.pipeline.TaskPipeline", AcceptedPipeline)
+    result = BenchRunner(work_root=tmp_path, tasks=[fixture]).run_all()[0]
+    assert result.tests_passed_after_apply, result.error
+
+
+def test_synthetic_bench_never_constructs_web_search(tmp_path, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("the synthetic benchmark must not create a web search tool")
+
+    monkeypatch.setattr("gigaforge.agents.web_search_tool.WebSearchTool", forbidden)
+    doc = next(t for t in TASKS if t.name.startswith("doc"))
+    result = BenchRunner(work_root=tmp_path, tasks=[doc]).run_all()[0]
+    assert result.success, result.error

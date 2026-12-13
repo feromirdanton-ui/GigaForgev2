@@ -15,13 +15,10 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
-import tree_sitter_python as tspython
-from tree_sitter import Language, Parser
+from gigaforge.l0.python_parser import parse_python
 
 from gigaforge.client.errors import GigaForgeError
 
-PY_LANG = Language(tspython.language())
-_PARSER = Parser(PY_LANG)
 
 
 class ASTEditError(GigaForgeError):
@@ -37,7 +34,7 @@ class EditResult:
 
 
 def _parse(source: str):
-    return _PARSER.parse(bytes(source, "utf8")).root_node
+    return parse_python(bytes(source, "utf8")).root_node
 
 
 def _reparse_ok(source: str) -> bool:

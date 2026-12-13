@@ -16,7 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from gigaforge.harness.diff_repair import normalize_creation_hunks
+from gigaforge.harness.diff_repair import (
+    normalize_creation_hunks,
+    normalize_hunk_counts,
+)
 
 #: Verbatim from the live probe run against GigaChat.
 LIVE_DIFF = (
@@ -63,6 +66,51 @@ def test_the_live_creation_hunk_is_repaired_into_a_modification(tmp_path: Path) 
     assert "/dev/null" not in repaired
     assert "--- a/math_utils.py" in repaired
     assert _applies(root, repaired), repaired
+
+
+def test_unanchored_hunk_error_shows_expected_and_actual_context(tmp_path: Path) -> None:
+    from gigaforge.firewall.config import FirewallConfig
+    from gigaforge.firewall.diff import Applier, parse
+
+    (tmp_path / "module.py").write_text(
+        "# header\ndef actual():\n    return 1\n", encoding="utf-8"
+    )
+    config = FirewallConfig(
+        repo_root=str(tmp_path),
+        # Exercise the diagnostic when neither fuzzy nor whitespace matching
+        # can legitimately accept this deliberately stale hunk.
+        fuzzy_threshold=1.0,
+        char_match_min_ratio=1.0,
+    )
+    parsed = parse(
+        "--- a/module.py\n+++ b/module.py\n@@ -2,2 +2,2 @@\n"
+        "-def wrong():\n+def other():\n-    return 2\n+    return 9\n",
+        config,
+    )
+
+    result = Applier(config).apply(parsed)
+
+    assert not result.ok
+    assert "expected context: def wrong()" in result.errors[0]
+    assert "actual source near line" in result.errors[0]
+    assert "def actual():" in result.errors[0]
+
+
+def test_malformed_model_hunk_counts_are_recounted_for_git_apply(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    malformed = (
+        "diff --git a/math_utils.py b/math_utils.py\n"
+        "--- a/math_utils.py\n+++ b/math_utils.py\n"
+        "@@ -2,4 +2,4 @@ def add(a: int, b: int) -> int:\n"
+        "-    return a - b\n+    return a + b\n"
+    )
+
+    assert not _applies(root, malformed)
+    repaired, report = normalize_hunk_counts(malformed)
+
+    assert "@@ -2,1 +2,1 @@" in repaired
+    assert report.repaired == ["math_utils.py"]
+    assert _applies(root, repaired)
 
 
 def test_the_repaired_diff_actually_fixes_the_bug(tmp_path: Path) -> None:

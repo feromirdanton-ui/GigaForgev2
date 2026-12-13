@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/mnt/data/semantic_work/TheProject/scripts/verify_semantic_field.py", line 81, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/mnt/data/semantic_work/TheProject/scripts/verify_semantic_field.py", line 52, in main
+    if args.renderer=='auto':assert 'WebGL2' in r['renderer'],r
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ok': True, 'frames': 1, 'error': '', 'renderer': 'Canvas 2D', 'gpuFailure': 'WebGL2 недоступен', 'phase': 1.85, 'geometryBuilds': 2, 'routes': 26, 'lod': 1, 'semantic': {'activity': 'dialogue', 'tint': '#59cfe5', 'choreo': {'name': 'Think / концентрация · dialogue', 'warp': 0.7040000000000001, 'flow': 0.646, 'beat': 0.8960000000000001, 'energy': 0.882, 'dir': -1, 'hero': 1.4336000000000002, 'chat': 1.288324, 'graph': 0.64672, 'context': 0.648, 'composer': 0.918, 'sidebar': 0.8}, 'width': 1.04, 'transport': -1.1223764327621994, 'pulse': 1.7374248185173367, 'phaseWeights': [0, 1, 0, 0, 0, 0, 0], 'agentGains': [1, 1, 1, 1, 1, 1]}}

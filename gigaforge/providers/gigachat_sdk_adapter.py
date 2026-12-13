@@ -45,6 +45,8 @@ import time
 from typing import Any, AsyncIterator, Iterable, Mapping, Optional, Sequence
 
 from gigaforge.client.giga_client import ChatResult, StreamAccumulator, StreamChunk
+from gigaforge.client.errors import BudgetExceeded
+from gigaforge.energetics import EnergyBudget, model_attempt
 from gigaforge.providers.base import ProviderCapabilities, ProviderNotConfigured
 from gigaforge.providers.context_windows import context_window_for
 from gigaforge.providers.messages import normalize_messages
@@ -156,6 +158,13 @@ def to_sdk_messages(messages: Iterable[Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _raw_usage(usage: Any) -> Any:
+    if usage is None or isinstance(usage, Mapping):
+        return usage
+    return {name: getattr(usage, name, None) for name in
+            ("prompt_tokens", "completion_tokens", "total_tokens")}
+
+
 def _usage_dict(usage: Any) -> Optional[dict[str, int]]:
     if usage is None:
         return None
@@ -242,10 +251,14 @@ class GigaChatSDKProvider:
         max_context: Optional[int] = None,
         retries: str = "gigaforge",
         verify_ssl: bool = True,
+        ca_bundle: str = "",
         timeout: float = 60.0,
     ) -> None:
         if retries not in {"gigaforge", "sdk"}:
             raise ValueError("retries must be 'gigaforge' or 'sdk'")
+        self._energy = EnergyBudget.from_env()
+        if self._energy is not None and (client is not None or retries != "gigaforge"):
+            raise BudgetExceeded("energy admission requires owned SDK transport without internal retries")
         self._client = client
         self._credentials = credentials
         self._scope = scope
@@ -253,7 +266,8 @@ class GigaChatSDKProvider:
         self._model = model
         self._max_context = max_context
         self._retries = retries
-        self._verify_ssl = verify_ssl
+        self._ca_bundle = ca_bundle
+        self._verify_ssl = bool(ca_bundle) or verify_ssl
         self._timeout = timeout
         self._owns_client = client is None
         #: Owned clients, one per event loop.  ``httpx.AsyncClient`` (which the
@@ -313,6 +327,8 @@ class GigaChatSDKProvider:
         }
         if self._base_url:
             kwargs["base_url"] = self._base_url
+        if self._ca_bundle:
+            kwargs["ca_bundle_file"] = self._ca_bundle
         client = sdk.GigaChatAsyncClient(**kwargs)
         self._clients[loop] = client
         return client
@@ -344,7 +360,10 @@ class GigaChatSDKProvider:
             response_format=response_format,
         )
         try:
-            completion = await client.achat(payload)
+            wire = self._energy_payload(payload)
+            with model_attempt(self._energy, wire) as receipt:
+                completion = await client.achat(payload)
+                receipt.observe(_raw_usage(getattr(completion, "usage", None)))
         except BaseException as exc:  # noqa: BLE001 - re-raised, possibly translated
             # Translate the provider's overflow error into the one typed
             # exception the caller catches, so a 422/413 does not surface as a
@@ -367,6 +386,15 @@ class GigaChatSDKProvider:
                 ) from exc
             raise
         return from_sdk_completion(completion)
+
+    def _energy_payload(self, payload: Any) -> dict[str, Any]:
+        if self._energy is None:
+            return {}
+        if isinstance(payload, dict):
+            return payload
+        if hasattr(payload, "model_dump"):
+            return payload.model_dump(mode="json", by_alias=True, exclude_none=True)
+        raise BudgetExceeded("SDK payload is not serializable for energy admission")
 
     def _build_chat(
         self,
@@ -482,6 +510,7 @@ class GigaChatSDKProvider:
         function_name_hint: str | None = None,
         task_id: str = "",
         phase: str = "unknown",
+        response_format: dict[str, Any] | None = None,
     ) -> StreamAccumulator:
         payload = self._build_chat(
             messages,
@@ -489,23 +518,27 @@ class GigaChatSDKProvider:
             temperature=temperature,
             max_tokens=max_tokens,
             functions=functions,
+            response_format=response_format,
         )
 
         async def _gen() -> AsyncIterator[StreamChunk]:
             client = self._ensure_client()
-            async for chunk in client.astream(payload):
-                choices = getattr(chunk, "choices", None) or []
-                delta = ""
-                finish_reason = None
-                if choices:
-                    message = getattr(choices[0], "delta", None)
-                    delta = getattr(message, "content", "") or "" if message else ""
-                    finish_reason = getattr(choices[0], "finish_reason", None)
-                yield StreamChunk(
-                    content_delta=delta,
-                    usage_or_none=_usage_dict(getattr(chunk, "usage", None)),
-                    finish_reason=finish_reason,
-                )
+            with model_attempt(self._energy, self._energy_payload(payload)) as receipt:
+                async for chunk in client.astream(payload):
+                    choices = getattr(chunk, "choices", None) or []
+                    delta = ""
+                    finish_reason = None
+                    if choices:
+                        message = getattr(choices[0], "delta", None)
+                        delta = getattr(message, "content", "") or "" if message else ""
+                        finish_reason = getattr(choices[0], "finish_reason", None)
+                    usage = _usage_dict(getattr(chunk, "usage", None))
+                    receipt.observe(_raw_usage(getattr(chunk, "usage", None)))
+                    yield StreamChunk(
+                        content_delta=delta,
+                        usage_or_none=usage,
+                        finish_reason=finish_reason,
+                    )
 
         return StreamAccumulator(_gen, started_at=time.monotonic())
 
@@ -597,6 +630,8 @@ class GigaChatSDKProvider:
         return [int(getattr(item, "tokens", 0) or 0) for item in result]
 
     async def embeddings(self, texts: Sequence[str], *, model: str = "Embeddings") -> list[list[float]]:
+        if self._energy is not None or EnergyBudget.from_env() is not None:
+            raise BudgetExceeded("embeddings are not admitted by the chat energy ledger")
         client = self._ensure_client()
         response = await client.aembeddings(list(texts), model=model)
         return [list(getattr(item, "embedding", []) or []) for item in getattr(response, "data", [])]

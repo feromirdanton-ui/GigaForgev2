@@ -1,0 +1,287 @@
+{
+  "schema": "gf-import-navigation-local-v1",
+  "iterations_per_arm": 30,
+  "fixture_files": 149,
+  "query": "pkg/controller.py entry",
+  "anchor_sha256": "11cd7fec60542d8c50a490295102dabdcc613512e0c0bc331097608a72cd9adb",
+  "compiler_sha256": "05a7cc52b744667b92d3a4467535b9bbb278f90469779956fb17afd268b19495",
+  "directions": {
+    "imports": {
+      "fixture_expected_paths": [
+        "pkg/engine0.py",
+        "pkg/engine1.py",
+        "pkg/engine2.py",
+        "pkg/engine3.py",
+        "pkg/engine4.py",
+        "pkg/engine5.py"
+      ],
+      "modes": {
+        "legacy_auto": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 0,
+          "unrelated_paths": 6,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1196,
+          "partial": false,
+          "median_ms": 18.09
+        },
+        "legacy_graph": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/controller.py"
+          ],
+          "expected_paths_retrieved": 0,
+          "unrelated_paths": 6,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1304,
+          "partial": false,
+          "median_ms": 32.376
+        },
+        "legacy_auto_warm_evm": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 0,
+          "unrelated_paths": 6,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1196,
+          "partial": false,
+          "median_ms": 13.339,
+          "evm_stats": {
+            "entries": 5,
+            "bytes": 288,
+            "hits": 4614,
+            "misses": 5
+          }
+        },
+        "legacy_graph_warm_evm": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/controller.py"
+          ],
+          "expected_paths_retrieved": 0,
+          "unrelated_paths": 6,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1304,
+          "partial": false,
+          "median_ms": 15.764,
+          "evm_stats": {
+            "entries": 114,
+            "bytes": 829,
+            "hits": 7884,
+            "misses": 114
+          }
+        },
+        "focused": {
+          "returned_paths": [
+            "pkg/engine0.py",
+            "pkg/engine1.py",
+            "pkg/engine2.py",
+            "pkg/engine3.py",
+            "pkg/engine4.py",
+            "pkg/engine5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 7,
+          "scanned_bytes": 334,
+          "ranked_passages": 6,
+          "observation_chars": 1389,
+          "partial": false,
+          "median_ms": 4.22
+        },
+        "focused_warm_evm": {
+          "returned_paths": [
+            "pkg/engine0.py",
+            "pkg/engine1.py",
+            "pkg/engine2.py",
+            "pkg/engine3.py",
+            "pkg/engine4.py",
+            "pkg/engine5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 7,
+          "scanned_bytes": 334,
+          "ranked_passages": 6,
+          "observation_chars": 1389,
+          "partial": false,
+          "median_ms": 4.04,
+          "evm_stats": {
+            "entries": 2,
+            "bytes": 238,
+            "hits": 215,
+            "misses": 2
+          }
+        }
+      }
+    },
+    "importers": {
+      "fixture_expected_paths": [
+        "pkg/client0.py",
+        "pkg/client1.py",
+        "pkg/client2.py",
+        "pkg/client3.py",
+        "pkg/client4.py",
+        "pkg/client5.py"
+      ],
+      "modes": {
+        "legacy_auto": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1196,
+          "partial": false,
+          "median_ms": 18.216
+        },
+        "legacy_graph": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/controller.py"
+          ],
+          "expected_paths_retrieved": 5,
+          "unrelated_paths": 1,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1304,
+          "partial": false,
+          "median_ms": 32.624
+        },
+        "legacy_auto_warm_evm": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1196,
+          "partial": false,
+          "median_ms": 12.79,
+          "evm_stats": {
+            "entries": 5,
+            "bytes": 288,
+            "hits": 4614,
+            "misses": 5
+          }
+        },
+        "legacy_graph_warm_evm": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/controller.py"
+          ],
+          "expected_paths_retrieved": 5,
+          "unrelated_paths": 1,
+          "scanned_files": 149,
+          "scanned_bytes": 45284,
+          "ranked_passages": 149,
+          "observation_chars": 1304,
+          "partial": false,
+          "median_ms": 14.802,
+          "evm_stats": {
+            "entries": 114,
+            "bytes": 829,
+            "hits": 7884,
+            "misses": 114
+          }
+        },
+        "focused": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 109,
+          "scanned_bytes": 26044,
+          "ranked_passages": 6,
+          "observation_chars": 1513,
+          "partial": false,
+          "median_ms": 23.9
+        },
+        "focused_warm_evm": {
+          "returned_paths": [
+            "pkg/client0.py",
+            "pkg/client1.py",
+            "pkg/client2.py",
+            "pkg/client3.py",
+            "pkg/client4.py",
+            "pkg/client5.py"
+          ],
+          "expected_paths_retrieved": 6,
+          "unrelated_paths": 0,
+          "scanned_files": 109,
+          "scanned_bytes": 26044,
+          "ranked_passages": 6,
+          "observation_chars": 1513,
+          "partial": false,
+          "median_ms": 10.249,
+          "evm_stats": {
+            "entries": 108,
+            "bytes": 3090,
+            "hits": 3240,
+            "misses": 108
+          }
+        }
+      }
+    }
+  },
+  "note": "Synthetic static import localization with known anchor. Compiler only; no model, token billing, full-agent task success, or proof of runtime dependency. Legacy arms use the current unchanged lexical/undirected selection semantics."
+}

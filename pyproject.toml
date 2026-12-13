@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "gigaforge"
 version = "6.0.0"
 description = "Agentic orchestration harness for GigaChat with a standalone desktop control room"
-readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "httpx>=0.27",
@@ -27,6 +26,9 @@ dependencies = [
     "langgraph>=1.2,<2",
     "langgraph-checkpoint-sqlite>=2.0",
     "aiosqlite>=0.21",
+    # SWE-bench creates isolated environments using the Python version declared
+    # by each historical repository; uv downloads a missing compatible runtime.
+    "uv>=0.8,<1",
 ]
 
 [project.optional-dependencies]
@@ -36,6 +38,8 @@ desktop = ["tkinterdnd2>=0.4"]
 # Declarative Qt Quick surface. It stays optional for the explicit Tk fallback;
 # the Windows launcher and QML entry point install it automatically when missing.
 qt-desktop = ["PySide6>=6.8,<7"]
+# Optional local PDF text preview. DOCX extraction uses the standard library.
+documents = ["pypdf>=5.0,<7"]
 # Tree-sitter grammars for languages beyond Python and JavaScript, whose
 # parsers are included in the base harness installation.
 languages = [
@@ -79,13 +83,23 @@ dev = [
 
 [project.scripts]
 gigaforge = "gigaforge.cli:main"
+gigaforge-portfolio = "gigaforge.portfolio:main"
 gigaforge-desktop = "gigaforge.desktop:main"
 
 [tool.setuptools.packages.find]
 include = ["gigaforge*"]
 
 [tool.setuptools.package-data]
-gigaforge = ["assets/*.png", "assets/*.ico", "desktop/qml/*.qml"]
+gigaforge = [
+    "assets/*.png",
+    "assets/*.ico",
+    "desktop/qml/*.qml",
+    "desktop/qml/*.js",
+    "desktop/qml/photonic/*.html",
+    "desktop/qml/photonic/*.js",
+    "desktop/qml/shaders/*.frag",
+    "desktop/qml/shaders/*.qsb",
+]
 
 [tool.ruff]
 line-length = 100

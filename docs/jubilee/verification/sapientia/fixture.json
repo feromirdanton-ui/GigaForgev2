@@ -1,0 +1,114 @@
+{
+  "timeline": {
+    "rows": [
+      {
+        "kind": "session",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "session",
+        "id": "5ef817a378ed4c768e5bd8a756282cd3",
+        "title": "Проверка светового движка",
+        "detail": "template"
+      },
+      {
+        "kind": "run_record",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "run",
+        "id": "ffe4c0f4d3434a5fae1011f7e4e32bdf",
+        "title": "Интеграция адаптивной экспозиции",
+        "detail": ""
+      },
+      {
+        "kind": "run_end",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "run",
+        "id": "ffe4c0f4d3434a5fae1011f7e4e32bdf",
+        "title": "Интеграция адаптивной экспозиции",
+        "detail": "ended"
+      },
+      {
+        "kind": "review",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "run",
+        "id": "ffe4c0f4d3434a5fae1011f7e4e32bdf",
+        "title": "Интеграция адаптивной экспозиции",
+        "detail": "changes_requested"
+      },
+      {
+        "kind": "mission",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "mission",
+        "id": "c01c710bc82946c0922f707cc4448718",
+        "title": "Интеграция адаптивной экспозиции",
+        "detail": ""
+      },
+      {
+        "kind": "mission",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "mission",
+        "id": "4e4a67c347034d2b971c0c0ae8226899",
+        "title": "Проверка спектральной композиции",
+        "detail": ""
+      },
+      {
+        "kind": "mission",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "mission",
+        "id": "1e27ff0fe8ba4bfb9b05937ee89421fa",
+        "title": "Исследование оптических материалов",
+        "detail": ""
+      },
+      {
+        "kind": "decision",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "mission",
+        "id": "c01c710bc82946c0922f707cc4448718",
+        "title": "Сохранить исходную фазовую математику",
+        "detail": ""
+      },
+      {
+        "kind": "artifact",
+        "time": "2026-12-12T11:22:06+00:00",
+        "target": "file",
+        "id": "lux.js",
+        "title": "lux.js",
+        "detail": ""
+      }
+    ],
+    "total": 9,
+    "invalid": 0,
+    "partial": false
+  },
+  "files": [
+    "ANIMA_ANATOMY_RU.md",
+    "AUREA_COMPOSITION_RU.md",
+    "COGNITIO_WORKSPACE_RU.md",
+    "FORMA_ADAPTIVE_RU.md",
+    "GENIUS_NAVIGATION_RU.md",
+    "HARMONIA_UNIFIED_RU.md",
+    "INTELLECTUS_UNIFIED_RU.md",
+    "JUBILEE_INTEGRATION_RU.md",
+    "LUX_SPECTRAL_RU.md",
+    "MATERIA_OPTICAL_RU.md",
+    "MORPHOS_CONTINUITY_RU.md",
+    "NOESIS_SEMANTIC_RU.md",
+    "OPUS_PROJECT_ATELIER_RU.md",
+    "ORCHESTRA_EXECUTION_RU.md",
+    "PHOTONIC_REFERENCE_RU.md",
+    "SAPIENTIA_DISCOVERY_RU.md",
+    "SYNAPSE_WORKSPACE_RU.md",
+    "TEMPO_LIVING_SEQUENCE_RU.md",
+    "gigaforge/desktop/intellectus.py",
+    "gigaforge/desktop/qml/SapientiaPage.qml",
+    "gigaforge/desktop/qml/photonic/anatomy.js",
+    "gigaforge/desktop/qml/photonic/composition.js",
+    "gigaforge/desktop/qml/photonic/harmonia.js",
+    "gigaforge/desktop/qml/photonic/host-adapter.js",
+    "gigaforge/desktop/qml/photonic/lux.js",
+    "gigaforge/desktop/qml/photonic/materia.js",
+    "gigaforge/desktop/qml/photonic/morph.js",
+    "gigaforge/desktop/qml/photonic/semantic.js",
+    "gigaforge/desktop/qml/photonic/tempo.js",
+    "gigaforge/desktop/sapientia.py"
+  ],
+  "execution": "simulated"
+}

@@ -1,0 +1,647 @@
+{
+  "scope": "Chromium Canvas, production field in source HTML shell; not Qt",
+  "cases": {
+    "aurea": {
+      "ok": true,
+      "frames": 1,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 1.85,
+      "geometryBuilds": 2,
+      "routes": 26,
+      "lod": 1,
+      "composition": {
+        "hero": 0.91,
+        "composer": 0.8,
+        "graph": 0.86,
+        "chat": 0.49,
+        "context": 0.58,
+        "sidebar": 0.43,
+        "ambient": 0.6,
+        "edge0": 0.6,
+        "edge1": 1.12,
+        "edge2": 0.6,
+        "edge3": 0.6,
+        "edge4": 0.6,
+        "edge5": 0.6
+      },
+      "attention": null,
+      "semantic": {
+        "activity": "research",
+        "tint": "#a58cff",
+        "choreo": {
+          "name": "Explore / расширение · research",
+          "warp": 1.62,
+          "flow": 0.987,
+          "beat": 0.7221,
+          "energy": 1.1872000000000003,
+          "dir": 1,
+          "hero": 1.13,
+          "chat": 0.8184,
+          "graph": 1.375,
+          "context": 1.593,
+          "composer": 0.7656,
+          "sidebar": 1.06
+        },
+        "width": 1.22,
+        "transport": 1.8734460560186275,
+        "pulse": 1.8981216373035739,
+        "phaseWeights": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1.8,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "observe": {
+      "ok": true,
+      "frames": 2,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 1.85,
+      "geometryBuilds": 3,
+      "routes": 26,
+      "lod": 1,
+      "composition": {
+        "hero": 0.55,
+        "composer": 0.48,
+        "graph": 1.04,
+        "chat": 0.43,
+        "context": 0.53,
+        "sidebar": 0.28,
+        "ambient": 0.34,
+        "edge0": 0.23,
+        "edge1": 1.12,
+        "edge2": 0.23,
+        "edge3": 0.23,
+        "edge4": 0.23,
+        "edge5": 0.23
+      },
+      "attention": {
+        "mode": "observe",
+        "primary": "graph",
+        "activeCount": 1
+      },
+      "semantic": {
+        "activity": "research",
+        "tint": "#a58cff",
+        "choreo": {
+          "name": "Explore / расширение · research",
+          "warp": 1.62,
+          "flow": 0.987,
+          "beat": 0.7221,
+          "energy": 1.1872000000000003,
+          "dir": 1,
+          "hero": 1.13,
+          "chat": 0.8184,
+          "graph": 1.375,
+          "context": 1.593,
+          "composer": 0.7656,
+          "sidebar": 1.06
+        },
+        "width": 1.22,
+        "transport": 1.8734460560186275,
+        "pulse": 1.8981216373035739,
+        "phaseWeights": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1.8,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "read": {
+      "ok": true,
+      "frames": 3,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 1.85,
+      "geometryBuilds": 4,
+      "routes": 26,
+      "lod": 1,
+      "composition": {
+        "hero": 0.3,
+        "composer": 0.4,
+        "graph": 0.42,
+        "chat": 0.66,
+        "context": 0.3,
+        "sidebar": 0.2,
+        "ambient": 0.23,
+        "edge0": 0.23,
+        "edge1": 0.94,
+        "edge2": 0.23,
+        "edge3": 0.23,
+        "edge4": 0.23,
+        "edge5": 0.23
+      },
+      "attention": {
+        "mode": "read",
+        "primary": "chat",
+        "activeCount": 1
+      },
+      "semantic": {
+        "activity": "research",
+        "tint": "#a58cff",
+        "choreo": {
+          "name": "Explore / расширение · research",
+          "warp": 1.62,
+          "flow": 0.987,
+          "beat": 0.7221,
+          "energy": 1.1872000000000003,
+          "dir": 1,
+          "hero": 1.13,
+          "chat": 0.8184,
+          "graph": 1.375,
+          "context": 1.593,
+          "composer": 0.7656,
+          "sidebar": 1.06
+        },
+        "width": 1.22,
+        "transport": 1.8734460560186275,
+        "pulse": 1.8981216373035739,
+        "phaseWeights": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1.8,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "compose": {
+      "ok": true,
+      "frames": 4,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 1.85,
+      "geometryBuilds": 5,
+      "routes": 26,
+      "lod": 1,
+      "composition": {
+        "hero": 0.31999999999999995,
+        "composer": 0.9399999999999997,
+        "graph": 0.4299999999999999,
+        "chat": 0.2899999999999999,
+        "context": 0.25999999999999995,
+        "sidebar": 0.18999999999999995,
+        "ambient": 0.21999999999999995,
+        "edge0": 0.23,
+        "edge1": 0.94,
+        "edge2": 0.23,
+        "edge3": 0.23,
+        "edge4": 0.23,
+        "edge5": 0.23
+      },
+      "attention": {
+        "mode": "compose",
+        "primary": "composer",
+        "activeCount": 1
+      },
+      "semantic": {
+        "activity": "research",
+        "tint": "#a58cff",
+        "choreo": {
+          "name": "Explore / расширение · research",
+          "warp": 1.62,
+          "flow": 0.987,
+          "beat": 0.7221,
+          "energy": 1.1872000000000003,
+          "dir": 1,
+          "hero": 1.13,
+          "chat": 0.8184,
+          "graph": 1.375,
+          "context": 1.593,
+          "composer": 0.7656,
+          "sidebar": 1.06
+        },
+        "width": 1.22,
+        "transport": 1.8734460560186275,
+        "pulse": 1.8981216373035739,
+        "phaseWeights": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1.8,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "errors": [],
+  "transition": {
+    "initial": {
+      "ok": true,
+      "frames": 5,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 1.85,
+      "geometryBuilds": 6,
+      "routes": 26,
+      "lod": 1,
+      "composition": {
+        "hero": 0.55,
+        "composer": 0.48,
+        "graph": 1.04,
+        "chat": 0.43,
+        "context": 0.53,
+        "sidebar": 0.28,
+        "ambient": 0.34,
+        "edge0": 0.23,
+        "edge1": 1.12,
+        "edge2": 0.23,
+        "edge3": 0.23,
+        "edge4": 0.23,
+        "edge5": 0.23
+      },
+      "attention": {
+        "mode": "observe",
+        "primary": "graph",
+        "activeCount": 1
+      },
+      "semantic": {
+        "activity": "research",
+        "tint": "#a58cff",
+        "choreo": {
+          "name": "Explore / расширение · research",
+          "warp": 1.62,
+          "flow": 0.987,
+          "beat": 0.7221,
+          "energy": 1.1872000000000003,
+          "dir": 1,
+          "hero": 1.13,
+          "chat": 0.8184,
+          "graph": 1.375,
+          "context": 1.593,
+          "composer": 0.7656,
+          "sidebar": 1.06
+        },
+        "width": 1.22,
+        "transport": 1.8734460560186275,
+        "pulse": 1.8981216373035739,
+        "phaseWeights": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1.8,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "steps": [
+      {
+        "ok": true,
+        "frames": 6,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.8752731228063177,
+        "geometryBuilds": 6,
+        "routes": 26,
+        "lod": 1,
+        "composition": {
+          "hero": 0.530779086596659,
+          "composer": 0.47384930771093087,
+          "graph": 0.9923321347597142,
+          "chat": 0.44768324033107376,
+          "context": 0.5123167596689262,
+          "sidebar": 0.2738493077109309,
+          "ambient": 0.33154279810252996,
+          "edge0": 0.23,
+          "edge1": 1.1061609423495946,
+          "edge2": 0.23,
+          "edge3": 0.23,
+          "edge4": 0.23,
+          "edge5": 0.23
+        },
+        "attention": {
+          "mode": "read",
+          "primary": "chat",
+          "activeCount": 1
+        },
+        "semantic": {
+          "activity": "research",
+          "tint": "#a58cff",
+          "choreo": {
+            "name": "Explore / расширение · research",
+            "warp": 1.62,
+            "flow": 0.987,
+            "beat": 0.7221,
+            "energy": 1.1872000000000003,
+            "dir": 1,
+            "hero": 1.13,
+            "chat": 0.8184,
+            "graph": 1.375,
+            "context": 1.593,
+            "composer": 0.7656,
+            "sidebar": 1.06
+          },
+          "width": 1.22,
+          "transport": 1.8990394788536384,
+          "pulse": 1.9240521568932507,
+          "phaseWeights": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1.8,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "ok": true,
+        "frames": 7,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 2.102731228063176,
+        "geometryBuilds": 6,
+        "routes": 26,
+        "lod": 1,
+        "composition": {
+          "hero": 0.4123322410293054,
+          "composer": 0.43594631712937776,
+          "graph": 0.6985839577526773,
+          "chat": 0.556654338253039,
+          "context": 0.4033456617469609,
+          "sidebar": 0.23594631712937772,
+          "ambient": 0.2794261860528944,
+          "edge0": 0.23,
+          "edge1": 1.0208792135410998,
+          "edge2": 0.23,
+          "edge3": 0.23,
+          "edge4": 0.23,
+          "edge5": 0.23
+        },
+        "attention": {
+          "mode": "read",
+          "primary": "chat",
+          "activeCount": 1
+        },
+        "semantic": {
+          "activity": "research",
+          "tint": "#a58cff",
+          "choreo": {
+            "name": "Explore / расширение · research",
+            "warp": 1.62,
+            "flow": 0.987,
+            "beat": 0.7221,
+            "energy": 1.1872000000000003,
+            "dir": 1,
+            "hero": 1.13,
+            "chat": 0.8184,
+            "graph": 1.375,
+            "context": 1.593,
+            "composer": 0.7656,
+            "sidebar": 1.06
+          },
+          "width": 1.22,
+          "transport": 2.129380284368736,
+          "pulse": 2.1574268332003403,
+          "phaseWeights": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1.8,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "ok": true,
+        "frames": 8,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 2.6081936841895246,
+        "geometryBuilds": 6,
+        "routes": 26,
+        "lod": 1,
+        "composition": {
+          "hero": 0.3226794883223531,
+          "composer": 0.4072574362631529,
+          "graph": 0.4762451310394357,
+          "chat": 0.6391348707434351,
+          "context": 0.3208651292565648,
+          "sidebar": 0.20725743626315302,
+          "ambient": 0.2399789748618354,
+          "edge0": 0.23,
+          "edge1": 0.9563292315920942,
+          "edge2": 0.23,
+          "edge3": 0.23,
+          "edge4": 0.23,
+          "edge5": 0.23
+        },
+        "attention": {
+          "mode": "read",
+          "primary": "chat",
+          "activeCount": 1
+        },
+        "semantic": {
+          "activity": "research",
+          "tint": "#a58cff",
+          "choreo": {
+            "name": "Explore / расширение · research",
+            "warp": 1.62,
+            "flow": 0.987,
+            "beat": 0.7221,
+            "energy": 1.1872000000000003,
+            "dir": 1,
+            "hero": 1.13,
+            "chat": 0.8184,
+            "graph": 1.375,
+            "context": 1.593,
+            "composer": 0.7656,
+            "sidebar": 1.06
+          },
+          "width": 1.22,
+          "transport": 2.641248741068951,
+          "pulse": 2.6760372249938684,
+          "phaseWeights": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1.8,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "ok": true,
+        "frames": 9,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 3.3663873683790473,
+        "geometryBuilds": 6,
+        "routes": 26,
+        "lod": 1,
+        "composition": {
+          "hero": 0.302057436762255,
+          "composer": 0.4006583797639216,
+          "graph": 0.42510244317039236,
+          "chat": 0.6581071581787253,
+          "context": 0.3018928418212746,
+          "sidebar": 0.2006583797639216,
+          "ambient": 0.23090527217539222,
+          "edge0": 0.23,
+          "edge1": 0.9414813544688235,
+          "edge2": 0.23,
+          "edge3": 0.23,
+          "edge4": 0.23,
+          "edge5": 0.23
+        },
+        "attention": {
+          "mode": "read",
+          "primary": "chat",
+          "activeCount": 1
+        },
+        "semantic": {
+          "activity": "research",
+          "tint": "#a58cff",
+          "choreo": {
+            "name": "Explore / расширение · research",
+            "warp": 1.62,
+            "flow": 0.987,
+            "beat": 0.7221,
+            "energy": 1.1872000000000003,
+            "dir": 1,
+            "hero": 1.13,
+            "chat": 0.8184,
+            "graph": 1.375,
+            "context": 1.593,
+            "composer": 0.7656,
+            "sidebar": 1.06
+          },
+          "width": 1.22,
+          "transport": 3.4090514261192735,
+          "pulse": 3.45395281268416,
+          "phaseWeights": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1.8,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    ]
+  },
+  "image_delta": {
+    "aurea": {
+      "mae_rgb_0_255": 3.6875951646090535,
+      "max_abs": 182,
+      "pixels_different": 318301,
+      "pixels_total": 1296000
+    },
+    "read": {
+      "mae_rgb_0_255": 3.8846854423868313,
+      "max_abs": 214,
+      "pixels_different": 331180,
+      "pixels_total": 1296000
+    },
+    "compose": {
+      "mae_rgb_0_255": 4.574796296296296,
+      "max_abs": 212,
+      "pixels_different": 333272,
+      "pixels_total": 1296000
+    }
+  }
+}

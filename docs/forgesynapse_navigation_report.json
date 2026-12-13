@@ -1,0 +1,50 @@
+{
+  "schema": "gf-navigation-local-v1",
+  "iterations_per_arm": 30,
+  "pages_per_arm": 3,
+  "fixture_files": 42,
+  "target": "mod17.py",
+  "modes": {
+    "repeat_query": {
+      "distinct_ranges": 6,
+      "returned_ranges": 18,
+      "target_found": false,
+      "action_input_chars": 33,
+      "observation_chars": 2970,
+      "combined_chars": 3003,
+      "median_ms": 8.672
+    },
+    "manual_seen": {
+      "distinct_ranges": 18,
+      "returned_ranges": 18,
+      "target_found": true,
+      "action_input_chars": 2127,
+      "observation_chars": 2970,
+      "combined_chars": 5097,
+      "median_ms": 8.948
+    },
+    "cursor": {
+      "distinct_ranges": 18,
+      "returned_ranges": 18,
+      "target_found": true,
+      "action_input_chars": 85,
+      "observation_chars": 3369,
+      "combined_chars": 3454,
+      "median_ms": 9.437
+    }
+  },
+  "same_manual_cursor_evidence": true,
+  "frontier_fixture": {
+    "already_observed_passages": 160,
+    "target_recovered": true,
+    "returned_paths": [
+      "target.py"
+    ],
+    "baseline": {
+      "archive_sha256": "072094b3e43f889ed4ec589aea26fa5a764f7b129a0bf1f51cd30ee1715ef97f",
+      "compiler_sha256": "c5aa1ae342683a12d0755efa9dfed5064f0b5917612bfa9fbfbbc3697101fa0d",
+      "returned_paths": []
+    }
+  },
+  "note": "Controlled local search replay, no LLM, real API billing, or benchmark task-quality measurement. Character counts exclude common prompt, conversation envelope, and new opening instruction."
+}

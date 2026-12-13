@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence, runtime_checkable
 
 from .cancellation import CancellationToken
+from gigaforge.conductor import EvidenceRequirement
 
 
 # ── clock ────────────────────────────────────────────────────────────────────
@@ -132,6 +133,9 @@ class RunContext:
     extras: dict[str, Any] = field(default_factory=dict)
     cancellation: CancellationToken = field(default_factory=CancellationToken)
     correlation_id: Optional[str] = None
+    # Transient capability inherited by same-run nodes, explicitly replaced at
+    # the isolated subagent boundary; never part of checkpoint artifacts.
+    collective: Any = field(default=None, repr=False, compare=False)
 
     def remaining(self) -> Optional[float]:
         if self.deadline is None:
@@ -166,6 +170,7 @@ class RunContext:
             "extras": dict(self.extras),
             "cancellation": self.cancellation,
             "correlation_id": self.correlation_id,
+            "collective": self.collective,
         }
         data.update(kwargs)
         return RunContext(**data)
@@ -274,6 +279,19 @@ class SubAgentSpec:
     #: names, the page's title, the sibling anchors — and it is rendered into the
     #: child's brief, not into its history.
     shared_context: dict[str, Any] = field(default_factory=dict)
+    # Explicit completion dependencies; only the native production fan-out
+    # supports these. No predecessor patch is implicitly applied.
+    depends_on: tuple[str, ...] = ()
+    requires_evidence: tuple[EvidenceRequirement, ...] = ()
+    # Separate local allocation units, not provider tokens. All-or-none per batch.
+    energy_units: int = 0
+    # Opt-in ceiling for completion-bound transfers and/or live contingency draws.
+    # Zero keeps the initial quota fixed. Never changes budget_tokens.
+    energy_max_units: int = 0
+    # Extra batch hold contributed by this assignment (not its own quota).
+    energy_contingency_units: int = 0
+    # Explicit permission to draw from the batch hold up to energy_max_units.
+    energy_live: bool = False
 
 
 @dataclass
@@ -291,6 +309,13 @@ class SubAgentResult:
     validate: Optional[ValidateResult] = None
     error: str = ""
     metrics: dict[str, Any] = field(default_factory=dict)
+    # Reported child ledger, not provider-authoritative billing evidence.
+    tokens: int = 0
+    calls: int = 0
+    cost_micros: int = 0
+    phase_usages: dict[str, Any] = field(default_factory=dict)
+    phase_cost_micros: dict[str, int] = field(default_factory=dict)
+    usage_reported: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -303,6 +328,8 @@ class SubAgentResult:
             "branch": self.branch,
             "validate": self.validate.to_dict() if self.validate else None,
             "error": self.error,
+            "tokens": self.tokens, "calls": self.calls,
+            "cost_micros": self.cost_micros, "usage_reported": self.usage_reported,
         }
 
 

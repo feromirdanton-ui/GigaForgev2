@@ -16,6 +16,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from gigaforge.bench.harness import TASK1
+from gigaforge.firewall import ContextFirewall, FirewallConfig
 from gigaforge.harness.diff_repair import normalize_hunk_indentation
 
 _SOURCE = '''"""Toy math utilities."""
@@ -107,3 +109,28 @@ def test_missing_file_is_skipped(tmp_path: Path) -> None:
     repaired, report = normalize_hunk_indentation(diff, tmp_path)
     assert repaired == diff
     assert not report.changed
+
+
+def test_section_context_blocks_fuzzy_match_in_an_unrelated_function(
+    tmp_path: Path,
+) -> None:
+    source = TASK1.repo_files["math_utils.py"]
+    target = tmp_path / "math_utils.py"
+    target.write_text(source, encoding="utf-8")
+    diff = (
+        "--- a/math_utils.py\n"
+        "+++ b/math_utils.py\n"
+        "@@ -16,4 +16,5 @@ def validate_email(email: str) -> bool:\n"
+        "     \"\"\"\n"
+        "-    return _EMAIL_RE.fullmatch(email) is not None\n"
+        "+    return _EMAIL_RE.match(email) is not None\n"
+        "\n"
+        " _EMAIL_RE = re.compile(r\"[a-z]+@[a-z]+\\.[a-z]{2,}\", re.IGNORECASE)\n"
+        "+\n"
+    )
+
+    firewall = ContextFirewall(config=FirewallConfig(repo_root=str(tmp_path)))
+    result = firewall.apply_diff(diff)
+
+    assert not result.ok
+    assert target.read_text(encoding="utf-8") == source

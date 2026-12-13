@@ -1,0 +1,96 @@
+{
+  "scope": "Production Canvas renderer with geometry fixtures, not Qt.",
+  "cases": [
+    {
+      "name": "00-forge",
+      "phase": 1.85,
+      "morph": {
+        "enabled": true,
+        "active": 0,
+        "revision": 0,
+        "retiring": 0
+      },
+      "routes": 28,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "01-target-start",
+      "phase": 1.85,
+      "morph": {
+        "enabled": true,
+        "active": 22,
+        "revision": 0,
+        "retiring": 14
+      },
+      "routes": 22,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "02-after-0.08",
+      "phase": 1.9308739929802166,
+      "morph": {
+        "enabled": true,
+        "active": 22,
+        "revision": 4,
+        "retiring": 14
+      },
+      "routes": 22,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "03-after-0.20",
+      "phase": 2.052184982450541,
+      "morph": {
+        "enabled": true,
+        "active": 22,
+        "revision": 9,
+        "retiring": 14
+      },
+      "routes": 22,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "04-after-0.35",
+      "phase": 2.2038237192884456,
+      "morph": {
+        "enabled": true,
+        "active": 7,
+        "revision": 15,
+        "retiring": 0
+      },
+      "routes": 8,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "05-after-0.57",
+      "phase": 2.426227199984039,
+      "morph": {
+        "enabled": true,
+        "active": 3,
+        "revision": 24,
+        "retiring": 0
+      },
+      "routes": 8,
+      "renderer": "Canvas 2D"
+    },
+    {
+      "name": "06-after-0.87",
+      "phase": 2.7295046736598483,
+      "morph": {
+        "enabled": true,
+        "active": 0,
+        "revision": 25,
+        "retiring": 0
+      },
+      "routes": 8,
+      "renderer": "Canvas 2D"
+    }
+  ],
+  "errors": [],
+  "exact_final_geometry": true,
+  "mask_immediate": true,
+  "mask_only_no_geometry_rebuild": true,
+  "no_stale_agent_edges": true,
+  "interrupted_transition_continuous": true,
+  "reduced_motion": true
+}

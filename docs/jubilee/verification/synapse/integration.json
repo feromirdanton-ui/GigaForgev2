@@ -1,0 +1,24 @@
+{
+  "baselineFiles": 997,
+  "unchangedFiles": 987,
+  "changedFiles": [
+    "TheProject/gigaforge/desktop/qml/ChatHistoryPanel.qml",
+    "TheProject/gigaforge/desktop/qml/ContextPanel.qml",
+    "TheProject/gigaforge/desktop/qml/FilesPage.qml",
+    "TheProject/gigaforge/desktop/qml/ForgePage.qml",
+    "TheProject/gigaforge/desktop/qml/GeniusNavigation.js",
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml/TaskComposer.qml",
+    "TheProject/gigaforge/desktop/qml/WorkspaceChatWindow.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py",
+    "TheProject/gigaforge/desktop/qml_support.py"
+  ],
+  "newFiles": 30,
+  "jsSuites": 12,
+  "pythonNewPassed": 26,
+  "pythonNewSkipped": 1,
+  "pythonRegressionPassed": 148,
+  "pythonRegressionFailedKnownBaseline": 6,
+  "pythonRegressionSkipped": 5,
+  "pythonRegressionDeselectedLangGraph": 1
+}

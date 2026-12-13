@@ -37,6 +37,7 @@ from gigaforge.client.errors import (
 from gigaforge.client.ratelimit import RateLimiter
 from gigaforge.client.sse import parse_sse_stream
 from gigaforge.config import Settings, get_settings
+from gigaforge.energetics import EnergyBudget, model_attempt
 
 __all__ = ["ChatResult", "StreamChunk", "StreamAccumulator", "GigaClient"]
 
@@ -118,6 +119,7 @@ class StreamAccumulator:
         self._finish_reason: str | None = None
         self._result: ChatResult | None = None
         self._retries = 0
+        self._iterated = False
 
     def set_retries(self, n: int) -> None:
         self._retries = n
@@ -126,9 +128,13 @@ class StreamAccumulator:
         return self._iterate()
 
     async def _iterate(self) -> AsyncIterator[StreamChunk]:
+        if self._iterated:
+            raise RuntimeError("a stream accumulator is single-use")
+        self._iterated = True
         ok = False
+        iterator = self._gen_factory()
         try:
-            async for chunk in self._gen_factory():
+            async for chunk in iterator:
                 if chunk.content_delta:
                     self._content_parts.append(chunk.content_delta)
                 if chunk.usage_or_none:
@@ -140,6 +146,9 @@ class StreamAccumulator:
                 yield chunk
             ok = True
         finally:
+            closer = getattr(iterator, "aclose", None)
+            if closer is not None:
+                await closer()
             content = "".join(self._content_parts)
             estimated = False
             usage = self._usage
@@ -189,13 +198,19 @@ class GigaClient:
         sleep_fn: SleepFn | None = None,
         jitter_fn: JitterFn | None = None,
     ) -> None:
+        self._energy = EnergyBudget.from_env()
         self._token_provider = token_provider
         self._ratelimiter = ratelimiter
         self._metrics_sink: MetricsSink = metrics_sink or (lambda r: None)
         self._settings = settings or get_settings()
         self._owns_http = http_client is None
         if http_client is None:
-            http_client = httpx.AsyncClient(verify=self._settings.verify)
+            verify = self._settings.verify
+            if isinstance(verify, str):
+                from gigaforge.provider_probe import verified_context
+
+                verify = verified_context(verify)
+            http_client = httpx.AsyncClient(verify=verify)
         self._http = http_client
         self._sleep = sleep_fn or asyncio.sleep
         self._jitter = jitter_fn or (lambda: random.uniform(0, 0.1))
@@ -376,12 +391,19 @@ class GigaClient:
             await self._ratelimiter.acquire(self._estimate_tokens(messages))
             token = await self._token_provider.aget_token()
             try:
-                resp = await self._http.post(
-                    f"{self._settings.base_url}/chat/completions",
-                    json=payload,
-                    headers=self._auth_headers(token),
-                    timeout=self._chat_timeout(),
-                )
+                with model_attempt(self._energy, payload) as receipt:
+                    resp = await self._http.post(
+                        f"{self._settings.base_url}/chat/completions",
+                        json=payload,
+                        headers=self._auth_headers(token),
+                        timeout=self._chat_timeout(),
+                        **({"follow_redirects": False} if self._energy is not None else {}),
+                    )
+                    if resp.status_code == 200 and self._energy is not None:
+                        # Read raw usage before response validation or function contracts.
+                        raw = resp.json()
+                        if isinstance(raw, dict):
+                            receipt.observe(raw.get("usage"))
             except (httpx.TimeoutException, httpx.NetworkError) as e:
                 last_exc = e
                 if attempt + 1 < self.MAX_ATTEMPTS:
@@ -554,80 +576,85 @@ class GigaClient:
             for attempt in range(self.MAX_ATTEMPTS):
                 await self._ratelimiter.acquire(self._estimate_tokens(messages))
                 token = await self._token_provider.aget_token()
+                emitted = False
                 try:
-                    async with self._http.stream(
-                        "POST",
-                        f"{self._settings.base_url}/chat/completions",
-                        json=payload,
-                        headers=self._auth_headers(token),
-                        timeout=self._stream_timeout(),
-                    ) as resp:
-                        status = resp.status_code
-                        if status == 401:
-                            if refreshed_401:
-                                raise AuthError("repeated 401 after token refresh (stream)")
-                            await self._token_provider.ainvalidate()
-                            refreshed_401 = True
-                            state["retries"] += 1
-                            continue
-                        if status == 429:
-                            retry_after_raw = resp.headers.get("Retry-After", "1")
-                            try:
-                                retry_after = float(retry_after_raw)
-                            except (TypeError, ValueError):
-                                retry_after = 1.0
-                            self._ratelimiter.update_retry_after(retry_after)
-                            state["retries"] += 1
-                            last_exc = RateLimitError(
-                                f"429 stream: {status}", status=429,
-                                retry_after=retry_after,
-                            )
-                            if attempt + 1 < self.MAX_ATTEMPTS:
+                    with model_attempt(self._energy, payload) as receipt:
+                        async with self._http.stream(
+                            "POST",
+                            f"{self._settings.base_url}/chat/completions",
+                            json=payload,
+                            headers=self._auth_headers(token),
+                            timeout=self._stream_timeout(),
+                            **({"follow_redirects": False} if self._energy is not None else {}),
+                        ) as resp:
+                            status = resp.status_code
+                            if status == 401:
+                                if refreshed_401:
+                                    raise AuthError("repeated 401 after token refresh (stream)")
+                                await self._token_provider.ainvalidate()
+                                refreshed_401 = True
+                                state["retries"] += 1
                                 continue
-                            raise last_exc
-                        if status >= 500:
-                            state["retries"] += 1
-                            last_exc = UpstreamError(status, f"5xx stream: {status}")
-                            if attempt + 1 < self.MAX_ATTEMPTS:
-                                await self._sleep(self._backoff_delay(attempt))
-                                continue
-                            raise last_exc
-                        if status != 200:
-                            raise UpstreamError(status, f"stream status {status}")
-                        # 200 OK — read SSE chunks.
-                        async for event in parse_sse_stream(resp.aiter_bytes()):
-                            data_str = event.get("data", "")
-                            if data_str == "[DONE]":
-                                return
-                            if not data_str:
-                                continue
-                            try:
-                                d = json.loads(data_str)
-                            except (json.JSONDecodeError, ValueError):
-                                continue
-                            choices = d.get("choices") or []
-                            delta: dict[str, Any] = {}
-                            finish_reason: str | None = None
-                            if choices and isinstance(choices[0], dict):
-                                delta = choices[0].get("delta") or {}
-                                finish_reason = choices[0].get("finish_reason")
-                            content_delta = delta.get("content") or ""
-                            fc = _extract_message_function_call(delta)
-                            usage = d.get("usage")
-                            yield StreamChunk(
-                                content_delta=content_delta,
-                                usage_or_none=usage,
-                                function_call=fc,
-                                finish_reason=finish_reason,
-                            )
-                        return  # connection closed cleanly (no [DONE])
+                            if status == 429:
+                                retry_after_raw = resp.headers.get("Retry-After", "1")
+                                try:
+                                    retry_after = float(retry_after_raw)
+                                except (TypeError, ValueError):
+                                    retry_after = 1.0
+                                self._ratelimiter.update_retry_after(retry_after)
+                                state["retries"] += 1
+                                last_exc = RateLimitError(
+                                    f"429 stream: {status}", status=429,
+                                    retry_after=retry_after,
+                                )
+                                if attempt + 1 < self.MAX_ATTEMPTS:
+                                    continue
+                                raise last_exc
+                            if status >= 500:
+                                state["retries"] += 1
+                                last_exc = UpstreamError(status, f"5xx stream: {status}")
+                                if attempt + 1 < self.MAX_ATTEMPTS:
+                                    await self._sleep(self._backoff_delay(attempt))
+                                    continue
+                                raise last_exc
+                            if status != 200:
+                                raise UpstreamError(status, f"stream status {status}")
+                            # 200 OK — read SSE chunks.
+                            async for event in parse_sse_stream(resp.aiter_bytes()):
+                                data_str = event.get("data", "")
+                                if data_str == "[DONE]":
+                                    return
+                                if not data_str:
+                                    continue
+                                try:
+                                    d = json.loads(data_str)
+                                except (json.JSONDecodeError, ValueError):
+                                    continue
+                                choices = d.get("choices") or []
+                                delta: dict[str, Any] = {}
+                                finish_reason: str | None = None
+                                if choices and isinstance(choices[0], dict):
+                                    delta = choices[0].get("delta") or {}
+                                    finish_reason = choices[0].get("finish_reason")
+                                content_delta = delta.get("content") or ""
+                                fc = _extract_message_function_call(delta)
+                                usage = d.get("usage")
+                                receipt.observe(usage)
+                                emitted = True
+                                yield StreamChunk(
+                                    content_delta=content_delta,
+                                    usage_or_none=usage,
+                                    function_call=fc,
+                                    finish_reason=finish_reason,
+                                )
+                            return  # connection closed cleanly (no [DONE])
                 except (httpx.TimeoutException, httpx.NetworkError) as e:
                     state["retries"] += 1
                     last_exc = e
-                    if attempt + 1 < self.MAX_ATTEMPTS:
+                    if not emitted and attempt + 1 < self.MAX_ATTEMPTS:
                         await self._sleep(self._backoff_delay(attempt))
                         continue
-                    raise UpstreamError(None, f"stream network error after retries: {e}") from e
+                    raise UpstreamError(None, f"stream network error after output or retries: {e}") from e
             raise last_exc if last_exc is not None else UpstreamError(None, "stream retries exhausted")
 
         acc: StreamAccumulator
@@ -636,10 +663,12 @@ class GigaClient:
 
             async def enforcing_gen() -> AsyncIterator[StreamChunk]:
                 fc_seen: dict[str, Any] | None = None
-                async for chunk in inner_gen():
-                    if chunk.function_call:
-                        fc_seen = chunk.function_call
-                    yield chunk
+                from contextlib import aclosing
+                async with aclosing(inner_gen()) as source:
+                    async for chunk in source:
+                        if chunk.function_call:
+                            fc_seen = chunk.function_call
+                        yield chunk
                 if fc_seen is None:
                     raise FunctionCallMissing(
                         f"expected function_call {function_name_hint!r}; model returned text"

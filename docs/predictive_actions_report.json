@@ -1,0 +1,97 @@
+{
+  "schema": "gf-predict-bench-v1",
+  "iterations_per_case": 200,
+  "scope": "real local files, sequential synthetic mutation scenarios; fresh/stale writes include read and marking; stale write includes injected intervening write; edit case uses 128 KiB ASCII file; no model/network, no guarantee against concurrent TOCTOU races",
+  "cases": [
+    {
+      "mode": "off",
+      "scenario": "fresh_write",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 262.836,
+      "p95_us": 468.285
+    },
+    {
+      "mode": "shadow",
+      "scenario": "fresh_write",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 400.038,
+      "p95_us": 546.794
+    },
+    {
+      "mode": "active",
+      "scenario": "fresh_write",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 390.7935,
+      "p95_us": 513.313
+    },
+    {
+      "mode": "off",
+      "scenario": "stale_write",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 349.73699999999997,
+      "p95_us": 439.692
+    },
+    {
+      "mode": "shadow",
+      "scenario": "stale_write",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 200,
+      "median_us": 545.492,
+      "p95_us": 673.164
+    },
+    {
+      "mode": "active",
+      "scenario": "stale_write",
+      "iterations": 200,
+      "blocked": 200,
+      "expected_content_written": 0,
+      "stale_signals": 200,
+      "median_us": 383.683,
+      "p95_us": 465.03
+    },
+    {
+      "mode": "off",
+      "scenario": "edit_128k",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 269.39549999999997,
+      "p95_us": 339.451
+    },
+    {
+      "mode": "shadow",
+      "scenario": "edit_128k",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 918.829,
+      "p95_us": 972.525
+    },
+    {
+      "mode": "active",
+      "scenario": "edit_128k",
+      "iterations": 200,
+      "blocked": 0,
+      "expected_content_written": 200,
+      "stale_signals": 0,
+      "median_us": 912.024,
+      "p95_us": 991.433
+    }
+  ]
+}

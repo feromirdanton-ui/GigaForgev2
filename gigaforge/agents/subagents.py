@@ -137,6 +137,7 @@ class SubAgentRunner:
         self,
         spawns: list[SubAgentSpawn],
         agent_factory: AgentFactory,
+        *, max_concurrency: int | None = None,
     ) -> list[dict[str, Any]]:
         """Run all spawns concurrently subject to the resource-isolation rule.
 
@@ -153,6 +154,11 @@ class SubAgentRunner:
         if not spawns:
             return []
 
+        limit = len(spawns) if max_concurrency is None else max_concurrency
+        if type(limit) is not int or limit <= 0:
+            raise ValueError("max_concurrency must be a positive integer")
+        slots = asyncio.Semaphore(limit)
+
         # Build per-file locks. One lock per unique file path string.
         file_locks: dict[str, asyncio.Lock] = {}
         for spawn in spawns:
@@ -163,12 +169,13 @@ class SubAgentRunner:
         async def _run_indexed(idx: int, spawn: SubAgentSpawn) -> dict[str, Any]:
             # Acquire all file locks for this spawn, in sorted order, to avoid
             # deadlock (any consistent total order works).
-            sorted_files = sorted(spawn.resource_files)
+            sorted_files = sorted(set(spawn.resource_files))
             locks_to_hold = [file_locks[f] for f in sorted_files]
             async with AsyncExitStack() as stack:
                 for lock in locks_to_hold:
                     await stack.enter_async_context(lock)
-                result = await self.run_one(spawn, agent_factory)
+                async with slots:
+                    result = await self.run_one(spawn, agent_factory)
             return result
 
         tasks = [

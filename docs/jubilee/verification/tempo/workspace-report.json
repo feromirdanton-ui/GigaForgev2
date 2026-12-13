@@ -1,0 +1,11 @@
+{
+  "scope": "Production Canvas field, ANIMA core, TEMPO rail and model inside reference HTML fixture; not Qt or live task.",
+  "renderer": "Canvas 2D",
+  "image_delta": {
+    "mae_rgb_0_255": 2.210695473251029,
+    "max_abs": 247,
+    "pixels_different": 209900,
+    "pixels_total": 1296000
+  },
+  "errors": []
+}

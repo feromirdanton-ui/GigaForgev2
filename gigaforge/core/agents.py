@@ -135,6 +135,17 @@ class WorktreeManager:
         except WorktreeError:
             return ""
 
+    def pin_clean_base(self) -> str:
+        """For dependency plans, never silently substitute a later workspace."""
+        root = Path(self._run("rev-parse", "--show-toplevel").strip()).resolve()
+        if root != Path(self.repo_root):
+            raise ValueError("dependent fan-out requires repository root")
+        base = self._run("rev-parse", "--verify", "HEAD^{commit}").strip()
+        if not base or self._run("status", "--porcelain=v1", "--untracked-files=all",
+                                 "--ignore-submodules=none") or self.head() != base:
+            raise ValueError("dependent fan-out requires a clean pinned Git checkout")
+        return base
+
     def snapshot(self) -> str:
         """A commit object for the CURRENT working tree, without touching it.
 
@@ -206,6 +217,8 @@ class WorktreeManager:
         branch_name = branch or f"gigaforge/{safe}-{os.getpid()}-{next(self._branch_seq)}"
         path = os.path.join(self.root, safe)
         if not self.is_repo():
+            if base:
+                raise WorktreeError("cannot create a pinned worktree without its Git repository")
             return self._copy_fallback(name, path)
 
         with self._lock:
@@ -365,6 +378,11 @@ class SubAgentHandle:
     spec: SubAgentSpec
     worktree: Optional[Worktree] = None
     result: Optional[SubAgentResult] = None
+    collective: Any = None
+    scheduled: bool = False
+    evidence: tuple = ()
+    evidence_requirements: tuple = ()
+    energy_scope: Any = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -419,48 +437,233 @@ class SubAgentRunner:
         """
         if not specs:
             return []
+        from gigaforge.collective import Blackboard, MAX_ACTORS, collective_mode
+        from gigaforge.conductor import compile_plan
+        from gigaforge.economy import current_scope, energy_units, energy_max_units, energy_contingency_units, energy_live
+        from gigaforge.energetics import EnergyBudget
+        if current_scope.get() is not None:
+            raise ValueError("nested fan-out inside delegated energy scope is unsupported")
+        plan = compile_plan(specs, parent_ctx)
+        if plan is not None and (self.worktrees is None or not self.settings.isolate_context
+                or self.settings.inherit_state or not self.worktrees.is_repo()):
+            raise ValueError("dependent fan-out requires isolated Git worktrees and contexts")
+        base = self.worktrees.pin_clean_base() if plan is not None else ""
+        mode = collective_mode(os.environ.get("GIGAFORGE_COLLECTIVE"))
+        if plan is not None and any(plan.evidence) and mode != "active":
+            raise ValueError("required evidence needs GIGAFORGE_COLLECTIVE=active")
+        board = None
+        if parent_ctx is not None:
+            parent_ctx.collective = None  # never carry a previous batch into this fan-out
+        if (mode != "off" and self.worktrees is not None and len(specs) <= MAX_ACTORS
+                and self.settings.isolate_context and not self.settings.inherit_state):
+            board = Blackboard(mode, (p for spec in specs for p in spec.focus_paths), len(specs),
+                               budgets=[spec.budget_tokens for spec in specs],
+                               predecessors=plan.ancestors if plan and plan.edges else None)
         started = self.clock.now()
         cleanup = self.settings.keep_worktrees is False if cleanup is None else cleanup
-        handles: list[SubAgentHandle] = []
-        for index, spec in enumerate(specs):
-            worktree: Optional[Worktree] = None
-            if self.worktrees is not None:
-                try:
-                    worktree = self.worktrees.create(spec.name)
-                except WorktreeError as exc:
-                    # A worktree that cannot be created is reported on the
-                    # handle, not raised: one broken sub-agent must not take
-                    # down the whole fan-out.
-                    worktree = Worktree(name=spec.name, path="", branch="", created=False,
-                                        error=str(exc))
-            handles.append(SubAgentHandle(index=index, spec=spec, worktree=worktree))
+        handles = [SubAgentHandle(index=i, spec=spec, scheduled=plan is not None,
+                                  evidence_requirements=plan.evidence[i] if plan else ())
+                   for i, spec in enumerate(specs)]
+        quotas = [energy_units(s) for s in specs]
+        scopes = []
+        budget = None
+        if any(quotas):
+            from gigaforge.backend_profile import backend_plan
+            if backend_plan()["react"] != "native":
+                raise ValueError("energy delegation requires native ReAct")
+            budget = EnergyBudget.from_env()
+            if budget is None:
+                raise ValueError("energy delegation requires a configured ForgeEnergetics ledger")
+            maxima = [energy_max_units(s) or q for s, q in zip(specs, quotas)]
+            contingency = sum(energy_contingency_units(s) for s in specs)
+            if contingency:
+                scopes = budget.delegate(quotas, maxima=maxima, contingency=contingency,
+                                         live=[energy_live(s) for s in specs])
+            else:
+                scopes = budget.delegate(quotas, maxima=maxima)
+            for handle, scope in zip(handles, scopes):
+                handle.energy_scope = scope
+        try:
+            self._emit("subagents.spawn", count=len(handles), parallel=parallel,
+                       worktrees=self.worktrees is not None)
+            if plan is not None:
+                self._run_dependent(handles, parent_ctx, plan, board, base=base, parallel=parallel)
+                self._emit("subagents.conductor", count=len(handles), edges=plan.edges, base=base,
+                           allocated_tokens=plan.allocated_tokens, parent_remaining=plan.parent_remaining,
+                           skipped=sum(h.result is not None and
+                                       h.result.metrics.get("conductor_status") == "not_started" for h in handles))
+            else:
+                for handle in handles:
+                    self._prepare_handle(handle, board)
+                if parallel and len(handles) > 1:
+                    self._run_parallel(handles, parent_ctx)
+                else:
+                    for handle in handles:
+                        handle.result = self._run_one(handle, parent_ctx)
 
-        self._emit("subagents.spawn", count=len(handles), parallel=parallel,
-                   worktrees=self.worktrees is not None)
-
-        if parallel and len(handles) > 1:
-            self._run_parallel(handles, parent_ctx)
-        else:
+            results: list[SubAgentResult] = []
             for handle in handles:
-                handle.result = self._run_one(handle, parent_ctx)
+                if handle.result is None:
+                    handle.result = SubAgentResult(
+                        name=handle.spec.name, spawn_index=handle.index, ok=False,
+                        error="sub-agent produced no result",
+                    )
+                results.append(handle.result)
 
-        results: list[SubAgentResult] = []
-        for handle in handles:
-            if handle.result is None:
-                handle.result = SubAgentResult(
-                    name=handle.spec.name, spawn_index=handle.index, ok=False,
-                    error="sub-agent produced no result",
-                )
-            results.append(handle.result)
-
-        if cleanup and self.worktrees is not None:
-            for handle in handles:
-                self.worktrees.remove(handle.spec.name)
+            if board is not None:
+                for handle in handles:
+                    board.finish(handle.index, handle.result.ok if handle.result else False, usage=handle.result)
+                if parent_ctx is not None:
+                    parent_ctx.collective = board.endpoint(None)
+                self._emit("subagents.collective", mode=mode, count=len(handles),
+                           **{k:v for k,v in board.snapshot(None, self.config.repo_root).items() if k != "hints"})
+        finally:
+            try:
+                if scopes:
+                    budget.seal(scopes)
+            finally:
+                if cleanup and self.worktrees is not None:
+                    for handle in handles:
+                        # Never remove a pre-existing worktree after a failed create.
+                        if handle.worktree is not None and handle.worktree.created:
+                            self.worktrees.remove(handle.spec.name)
 
         self._emit("subagents.finish", count=len(results),
                    ok=sum(1 for r in results if r.ok),
                    duration_ms=round((self.clock.now() - started) * 1000.0, 3))
         return results
+
+    def _prepare_handle(self, handle: SubAgentHandle, board: Any, *, base: str = "") -> None:
+        if self.worktrees is not None:
+            try:
+                handle.worktree = (self.worktrees.create(handle.spec.name, base=base) if base else
+                                   self.worktrees.create(handle.spec.name))
+            except WorktreeError as exc:
+                handle.worktree = Worktree(name=handle.spec.name, path="", branch="", created=False,
+                                           error=str(exc))
+        wt = handle.worktree
+        if board is not None and wt is not None and wt.created and wt.branch:
+            handle.collective = board.endpoint(handle.index)
+
+    @staticmethod
+    def _not_started(handle: SubAgentHandle, reason: str) -> SubAgentResult:
+        # Zero is known only because the child callback was never invoked.
+        return SubAgentResult(name=handle.spec.name, spawn_index=handle.index, ok=False,
+                              error=reason, usage_reported=True,
+                              metrics={"conductor_status": "not_started"})
+
+    @staticmethod
+    def _stopped(parent_ctx: Optional[RunContext]) -> bool:
+        return parent_ctx is not None and (parent_ctx.cancellation.cancelled or parent_ctx.expired())
+
+    def _run_dependent(self, handles: list[SubAgentHandle], parent_ctx: Optional[RunContext],
+                       plan: Any, board: Any, *, base: str, parallel: bool) -> None:
+        """Work-conserving ready queue: no global topological wave barrier.
+
+        Only this coordinator writes scheduling state. Each child owns its
+        worktree; a success signal cannot merge its patch or grant write access.
+        """
+        pending = set(range(len(handles)))
+        running: dict[Any, int] = {}
+        limit = min(len(handles), self.max_workers) if parallel else 1
+        admission_closed = False
+        from gigaforge.economy import energy_max_units
+        # Number of remaining dependency edges on the longest path. This is
+        # a structural priority, not an estimate of actual task duration.
+        depth = [0] * len(handles)
+        for _ in handles:
+            for j, prereqs in enumerate(plan.prerequisites):
+                for i in prereqs:
+                    depth[i] = max(depth[i], depth[j] + 1)
+
+        def complete(i: int, result: SubAgentResult) -> None:
+            nonlocal admission_closed
+            from .pipeline_helpers import _child_usage_payload
+            report = _child_usage_payload(result)
+            scope = handles[i].energy_scope
+            if scope is not None:
+                # Seal before any descendant is admitted. A timed-out inner
+                # worker may still be alive, but cannot reserve after sealing.
+                recipients = [j for j in pending if i in plan.prerequisites[j]
+                              and energy_max_units(handles[j].spec) > handles[j].spec.energy_units
+                              and all(handles[k].result is None or handles[k].result.ok is True
+                                      for k in plan.prerequisites[j])]
+                recipients.sort(key=lambda j: (-depth[j], j))
+                if (recipients and result.ok is True and report["usage_reported"]
+                        and report["tokens"] <= handles[i].spec.budget_tokens
+                        and not admission_closed and not self._stopped(parent_ctx)):
+                    quota, moved = scope.budget.seal_and_redistribute(
+                        scope, [handles[j].energy_scope for j in recipients])
+                    names = {handles[j].energy_scope.key: handles[j].spec.name for j in recipients}
+                    result.metrics["energy_redistributed"] = [
+                        {"recipient": names[key], "units": units} for key, units in moved]
+                else:
+                    quota = scope.budget.seal([scope])[0]
+                result.metrics["energy_quota"] = quota
+                if quota["pending_attempts"] or quota["unknown_attempts"] or quota["overdrawn"]:
+                    result.ok = False
+                    result.error = result.error or "delegated energy usage uncertain or excessive"
+            # A finite parent allocation cannot safely admit additional work
+            # after an unknown or over-limit report, even in unrelated branches.
+            # In-flight callbacks remain cooperative; no charged claim is recycled.
+            if plan.parent_remaining is not None and (not report["usage_reported"] or
+                    report["tokens"] > handles[i].spec.budget_tokens):
+                admission_closed = True
+            handles[i].result = result
+            if board is not None:
+                board.finish(i, result.ok, usage=result)
+
+        with futures.ThreadPoolExecutor(max_workers=limit, thread_name_prefix="subagent-dag") as pool:
+            while pending or running:
+                # Propagate failed prerequisites and cancellation even if all
+                # worker slots are occupied. No worktree for blocked branches.
+                while True:
+                    removed = False
+                    for i in sorted(pending):
+                        bad = [j for j in sorted(plan.prerequisites[i])
+                               if handles[j].result is not None and handles[j].result.ok is not True]
+                        reason = ("parent cancelled or expired" if self._stopped(parent_ctx) else
+                                  "parent resource admission closed: uncertain or excessive child usage" if admission_closed else
+                                  "prerequisite failed: " + ", ".join(handles[j].spec.name for j in bad)
+                                  if bad else "")
+                        if reason:
+                            pending.remove(i)
+                            complete(i, self._not_started(handles[i], reason))
+                            removed = True
+                    if not removed:
+                        break
+                for i in sorted(pending):
+                    if len(running) >= limit or self._stopped(parent_ctx):
+                        break
+                    if all(handles[j].result is not None and handles[j].result.ok is True
+                           for j in plan.prerequisites[i]):
+                        pending.remove(i)
+                        handle = handles[i]
+                        if handle.evidence_requirements:
+                            refs = board.required_ranges(i, handle.evidence_requirements)
+                            if refs is None:
+                                complete(i, self._not_started(handle, "required predecessor evidence missing or conflicting"))
+                                continue
+                            handle.evidence = refs
+                        self._prepare_handle(handle, board, base=base)
+                        running[pool.submit(self._run_one, handles[i], parent_ctx)] = i
+                if running:
+                    done, _ = futures.wait(running, return_when=futures.FIRST_COMPLETED)
+                    for future in sorted(done, key=running.__getitem__):
+                        i = running.pop(future)
+                        try:
+                            result = future.result()
+                        except BaseException as exc:
+                            result = SubAgentResult(name=handles[i].spec.name, spawn_index=i, ok=False,
+                                                    error=f"{type(exc).__name__}: {exc}"[:1000])
+                        complete(i, result)
+                elif pending and not self._stopped(parent_ctx):
+                    # A required-evidence refusal can unblock failure propagation
+                    # without submitting a worker in this iteration.
+                    if any(handles[j].result is not None and handles[j].result.ok is not True
+                           for i in pending for j in plan.prerequisites[i]):
+                        continue
+                    raise RuntimeError("validated subagent dependency graph made no progress")
 
     def spawn_one(
         self,
@@ -486,6 +689,12 @@ class SubAgentRunner:
         runner owns them, and a graph node that created its own worktree would
         be a second, divergent implementation of the isolation rules.
         """
+        from gigaforge.conductor import has_dependencies
+        from gigaforge.economy import current_scope
+        if current_scope.get() is not None:
+            raise ValueError("nested fan-out inside delegated energy scope is unsupported")
+        if has_dependencies(spec):
+            raise ValueError("completion dependencies require a complete native fan-out")
         worktree: Optional[Worktree] = None
         if self.worktrees is not None:
             try:
@@ -497,7 +706,7 @@ class SubAgentRunner:
         try:
             handle.result = self._run_one(handle, parent_ctx)
         finally:
-            if cleanup and self.worktrees is not None:
+            if cleanup and self.worktrees is not None and worktree is not None and worktree.created:
                 self.worktrees.remove(spec.name)
         return handle.result or SubAgentResult(
             name=spec.name, spawn_index=index, ok=False,
@@ -526,9 +735,38 @@ class SubAgentRunner:
     def _run_one(
         self, handle: SubAgentHandle, parent_ctx: Optional[RunContext]
     ) -> SubAgentResult:
+        endpoint = handle.collective
+        if endpoint is None:
+            return self._execute_one(handle, parent_ctx)
+        endpoint.board.start(handle.index)
+        result = None
+        try:
+            result = self._execute_one(handle, parent_ctx)
+            return result
+        finally:
+            # Delegated outcomes are finalized by the coordinator only after
+            # the durable quota has been sealed and checked.
+            if handle.energy_scope is None:
+                endpoint.board.finish(handle.index, result.ok if result else False, usage=result)
+
+    def _execute_one(
+        self, handle: SubAgentHandle, parent_ctx: Optional[RunContext]
+    ) -> SubAgentResult:
         spec = handle.spec
         started = self.clock.now()
         worktree = handle.worktree
+        if handle.scheduled:
+            if self._stopped(parent_ctx):
+                return self._not_started(handle, "parent cancelled or expired")
+            if worktree is None or not worktree.created or not worktree.branch:
+                return self._not_started(handle, "isolated Git worktree unavailable: " +
+                                         (worktree.error if worktree else "missing"))
+        if handle.evidence_requirements:
+            # A predecessor may have observed modified bytes. No predecessor
+            # patch is applied; the actual recipient must contain the witness.
+            if (handle.collective is None or not handle.collective.board.confirm_required(
+                    handle.index, handle.evidence_requirements, handle.evidence, worktree.path)):
+                return self._not_started(handle, "required predecessor evidence stale or unavailable in recipient")
         if self.trace is not None:
             self.trace.event("subagent.start", name=spec.name, spawn_index=handle.index,
                              phase=spec.phase)
@@ -549,7 +787,9 @@ class SubAgentRunner:
         # child TaskState.  The parent's extras never cross.
         ctx = self._isolated_context(handle, parent_ctx, worktree)
         try:
-            produced = self.run_fn(spec, ctx)
+            from gigaforge.economy import scoped
+            with scoped(handle.energy_scope):
+                produced = self.run_fn(spec, ctx)
         except BaseException as exc:  # noqa: BLE001 - recorded, not raised
             error = f"{type(exc).__name__}: {exc}"[:1000]
             if self.trace is not None:
@@ -565,6 +805,33 @@ class SubAgentRunner:
             )
 
         result = self._normalise_result(handle, produced, worktree)
+        if handle.scheduled:
+            from .pipeline_helpers import _child_usage_payload
+            explicit_ok = (produced.get("ok") if isinstance(produced, Mapping) else
+                           produced.ok if isinstance(produced, SubAgentResult) else None)
+            report = _child_usage_payload(result)
+            for key, value in report.items():
+                setattr(result, key, value)
+            wrong_name = result.name != spec.name
+            result.name = spec.name
+            if (explicit_ok is not True or wrong_name or not report["usage_reported"] or
+                    report["tokens"] > spec.budget_tokens):
+                result.ok = False
+                reason = ("child identity mismatch" if wrong_name else
+                          "child reported failure" if explicit_ok is False else
+                          "missing explicit success report" if explicit_ok is not True else
+                          "unconfirmed child usage" if not report["usage_reported"] else
+                          "child token allocation exceeded")
+                result.error = result.error or reason
+        # This field is reserved for host admission evidence, not child claims.
+        result.metrics.pop("conductor_evidence", None)
+        result.metrics.pop("energy_quota", None)
+        result.metrics.pop("energy_redistributed", None)
+        if handle.evidence_requirements:
+            result.metrics["conductor_evidence"] = [
+                {"producer_slot": slot, "path": ref.path, "start": ref.start,
+                 "end": ref.end, "sha256": ref.sha256} for slot, ref in handle.evidence
+            ]
         result.metrics.setdefault("duration_ms", (self.clock.now() - started) * 1000.0)
 
         if self.metrics is not None:
@@ -588,7 +855,10 @@ class SubAgentRunner:
         if parent_ctx is None:
             ctx = RunContext(run_id=f"subagent-{handle.index}", phase=spec.phase,
                              node=spec.name, clock=self.clock, metrics=self.metrics,
-                             trace=self.trace)
+                             trace=self.trace, collective=handle.collective)
+            if worktree is not None and worktree.path:
+                ctx.extras["worktree"] = worktree.path
+                ctx.extras["worktree_branch"] = worktree.branch
             if self.settings.isolate_context:
                 ctx.state = _isolated_state(None, spec)
             return ctx
@@ -599,6 +869,7 @@ class SubAgentRunner:
             # The extras bag is where an "isolation leak" would hide, so it is
             # deliberately emptied for the sub-agent.
             extras={"spawn_index": handle.index, "subagent": spec.name},
+            collective=handle.collective,
         )
         if worktree is not None and worktree.path:
             ctx.extras["worktree"] = worktree.path
@@ -635,6 +906,9 @@ class SubAgentRunner:
             base.diff = str(produced.get("diff", ""))
             base.summary = str(produced.get("summary", ""))[:4000]
             base.usage = produced.get("usage")
+            from .pipeline_helpers import _child_usage_payload
+            for key, value in _child_usage_payload(produced).items():
+                setattr(base, key, value)
             base.error = str(produced.get("error", ""))
             base.validate = produced.get("validate")
             extra = produced.get("metrics")

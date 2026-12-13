@@ -566,7 +566,8 @@ def test_react_graph_stops_at_max_steps(tmp_path: Path) -> None:
     )
     assert result.finished is False
     assert result.finish_reason == "max_steps"
-    assert grep.calls == 3
+    assert grep.calls == 1  # repeated observations are content-addressed
+    assert result.llm_calls == 4
 
 
 def test_react_graph_repairs_unparseable_answer(tmp_path: Path) -> None:
@@ -769,3 +770,86 @@ def test_chat_keeps_pipeline_backend_for_one_shot_runs() -> None:
 
     engine = default_engine(store=None, goal_mode=False)  # type: ignore[arg-type]
     assert isinstance(engine.backend, PipelineBackend)
+
+
+
+def test_react_graph_accepts_finish_on_last_step(tmp_path):
+    from gigaforge.agents.langgraph_react import run_react_graph
+    step = json.dumps({"thought": "look", "action": "grep", "action_input": "x"})
+    finish = json.dumps({"thought": "done", "action": "finish", "action_input": "[]"})
+    runner = _react_runner([step, step, step, finish], [FakeTool("grep", "x.py:1:x")])
+    result = run_react_graph(runner, "x", _task_state(), ctx=_react_ctx(tmp_path), thread_id="last-step")
+    assert result.finished and result.finish_reason == "finish_action"
+    assert result.llm_calls == 4
+
+
+def test_react_graph_parse_failure_never_replays_previous_action(tmp_path):
+    from gigaforge.agents.langgraph_react import run_react_graph
+    tool = FakeTool("grep", "ERROR: transient")
+    step = json.dumps({"thought": "look", "action": "grep", "action_input": "x"})
+    finish = json.dumps({"thought": "done", "action": "finish", "action_input": "[]"})
+    runner = _react_runner([step, "invalid JSON", finish], [tool])
+    result = run_react_graph(runner, "x", _task_state(), ctx=_react_ctx(tmp_path), thread_id="no-replay")
+    assert tool.calls == 1
+    assert any("ERROR: transient" in str(m.get("content", "")) for m in result.trajectory)
+
+
+def test_react_graph_parallel_is_real_and_refuses_writes(tmp_path):
+    from gigaforge.agents.langgraph_react import run_react_graph
+    grep, write = FakeTool("grep", "x.py:1:x"), FakeTool("write_file", "ok")
+    def batch(items):
+        return json.dumps({"thought": "batch", "action": "parallel", "action_input": json.dumps(items)})
+    finish = json.dumps({"thought": "done", "action": "finish", "action_input": "[]"})
+    runner = _react_runner([batch([{"tool": "grep", "args": "x"}, {"tool": "write_file", "args": "bad"}]), batch([{"tool": "grep", "args": "x"}, {"tool": "grep", "args": "y"}]), finish], [grep, write])
+    result = run_react_graph(runner, "x", _task_state(), ctx=_react_ctx(tmp_path), thread_id="parallel-guard")
+    assert write.calls == 0 and grep.calls == 2
+    assert any("ERROR: [PARALLEL]" in str(m.get("content", "")) for m in result.trajectory)
+
+
+@pytest.mark.parametrize('mode,expected', [('off', False), ('shadow', False), ('active', True)])
+def test_adaptive_react_routes_on_evidence_only(tmp_path, monkeypatch, mode, expected):
+    from gigaforge.agents.langgraph_react import run_react_graph
+    from gigaforge.core.ladder import Ladder, Signals
+
+    monkeypatch.setenv('GIGAFORGE_ADAPTIVE_REACT', mode)
+    finish = json.dumps({'thought': 'done', 'action': 'finish', 'action_input': '[]'})
+    runner = _react_runner(['bad json', 'bad json', finish], [])
+
+    class Router:
+        last_fallback = None
+        def __init__(self):
+            self.levels = []
+        def decide_level(self, phase, **signals):
+            return Ladder().decide(Signals(phase=phase, **signals))
+        def route(self, phase, *, level=None):
+            self.levels.append(level)
+            return 'GigaChat-2-Max' if level is not None else 'GigaChat-2-Pro'
+
+    router = Router()
+    runner._router = router
+    result = run_react_graph(runner, 'find add', _task_state(), ctx=_react_ctx(tmp_path),
+                             thread_id='adaptive-mode')
+    assert result.finished
+    assert len(router.levels) == 3  # same route for context guard and chat
+    assert (router.levels[-1] is not None) is expected
+    assert result.steps[-1]['adaptive']['recommend'] is (mode != 'off')
+    assert result.steps[-1]['llm_usage']['model'] == ('GigaChat-2-Max' if expected else 'GigaChat-2-Pro')
+
+
+def test_goal_graph_default_checkpoint_cannot_follow_a_link(tmp_path: Path) -> None:
+    from gigaforge.core.langgraph_goal import run_goal_graph
+
+    root = tmp_path / "repo"
+    goal_dir = root / ".gigaforge" / "goals"
+    goal_dir.mkdir(parents=True)
+    other_db = tmp_path / "other.sqlite3"
+    try:
+        (goal_dir / "example.graph.sqlite3").symlink_to(other_db)
+    except OSError:
+        pytest.skip("symlink support unavailable")
+    pipeline = FakePipeline()
+    with pytest.raises(ValueError, match="default Goal checkpoint path must be canonical"):
+        run_goal_graph(pipeline, repo_root=root, goal="inspect", goal_id="example",
+                       verifier=FakeVerifier())
+    assert pipeline.calls == 0
+    assert not other_db.exists() and not (goal_dir / "example.json").exists()

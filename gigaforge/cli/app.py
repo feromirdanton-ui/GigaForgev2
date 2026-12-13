@@ -711,35 +711,27 @@ def _engine(
     session_id: Optional[str] = None,
     offline: bool = False,
     repo: Optional[Path] = None,
+    commands_only: bool = False,
 ) -> ChatEngine:
-    """Build a chat engine whose backend drives the *real* composed pipeline.
+    """Chat never switches to a coding pipeline, including on startup failure."""
+    from gigaforge.ui.chat import default_engine, direct_engine
 
-    Previously this called ``default_engine`` without a pipeline, so the backend
-    built a ``TaskPipeline`` with no model client: slash commands worked and every
-    goal failed.  The engine now comes from the runtime, which owns the client.
-    """
-    from gigaforge.runtime import build_runtime
-    from gigaforge.ui.chat import default_engine
+    display = dict(session_id=session_id, prices=_prices(), default_model=state["model"])
+    # Building a runtime can probe a configured account. An offline demo
+    # or a local one-shot command must not even construct that runtime.
+    if offline:
+        return default_engine(store, offline=True, **display)
+    if commands_only:
+        return direct_engine(store, client=None, search=False, **display)
 
     try:
+        from gigaforge.runtime import build_runtime
+
         runtime = build_runtime(repo_root=str(repo) if repo else None)
-    except Exception:  # noqa: BLE001 - chat must still start (scripted/commands only)
-        runtime = None
-    if runtime is not None:
-        state["runtime"] = runtime
-        return runtime.chat_engine(
-            session_id=session_id,
-            prices=_prices(),
-            default_model=state["model"],
-            offline=offline,
-        )
-    return default_engine(
-        store,
-        session_id=session_id,
-        prices=_prices(),
-        default_model=state["model"],
-        offline=offline,
-    )
+    except Exception:  # noqa: BLE001 - preserve local commands, not a task fallback
+        return direct_engine(store, client=None, search=False, **display)
+    state["runtime"] = runtime
+    return runtime.chat_engine(mode="chat", **display)
 
 
 def _chat_engine(store: UiStore) -> Optional[ChatEngine]:
@@ -754,22 +746,36 @@ def chat(
     message: Annotated[Optional[str], typer.Option("--message", "-m", help="Send one message and exit (no REPL).")] = None,
     repo: Annotated[Optional[Path], typer.Option("--repo", "-r", help="Repository root to operate on (default: cwd).")] = None,
     session_id: Annotated[Optional[str], typer.Option("--session-id", help="Resume a specific transcript.")] = None,
-    offline: Annotated[bool, typer.Option("--offline", help="Use the scripted backend (no model calls).")] = False,
-    loop: Annotated[bool, typer.Option("--loop", help="Keep working through a goal queue (long-running mode).")] = False,
-    queue: Annotated[Optional[Path], typer.Option("--queue", help="Goal queue file for --loop (one goal per line).")] = None,
-    once: Annotated[bool, typer.Option("--once", help="With --loop: drain the queue and exit instead of watching it.")] = False,
-    max_goals: Annotated[int, typer.Option("--max-goals", help="With --loop: stop after N goals (0 = unlimited).")] = 0,
+    offline: Annotated[bool, typer.Option("--offline", help="Local simulation only: no model, search or task execution.")] = False,
+    # Recognise the former queue options to explain why they cannot safely be
+    # used with Chat. A model reply is not evidence that a task was completed.
+    loop: Annotated[bool, typer.Option("--loop", hidden=True)] = False,
+    queue: Annotated[Optional[Path], typer.Option("--queue", hidden=True)] = None,
+    once: Annotated[bool, typer.Option("--once", hidden=True)] = False,
+    max_goals: Annotated[Optional[int], typer.Option("--max-goals", hidden=True)] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit events as JSON lines.")] = False,
 ) -> None:
-    """Talk to the harness: type a goal, or a /command, and watch it work."""
-    store = _store()
-    engine = _engine(store, session_id=session_id, offline=offline, repo=repo)
-    if loop:
-        from gigaforge.ui.loop import run_queue
+    """Converse or use /mode and /help. For a project task use 'run' or 'goal'."""
+    if loop or queue is not None or once or max_goals is not None:
+        from gigaforge.ui.chat import ChatEvent
 
-        code = run_queue(engine, repo=repo, queue_path=queue, once=once,
-                         max_goals=max_goals, as_json=as_json, emit=_emit)
-        raise typer.Exit(code)
+        error = "Chat cannot execute a task queue. Use 'gigaforge run' or 'gigaforge goal' for one task."
+        if as_json:
+            R.write_machine(json.dumps(ChatEvent(kind="error", text=error).to_dict()))
+        else:
+            _emit(error)
+        raise typer.Exit(R.EXIT_USAGE)
+
+    if as_json and message is None:
+        _emit("--json requires --message", machine=True)
+        raise typer.Exit(R.EXIT_USAGE)
+    engine = _engine(
+        _store(repo),
+        session_id=session_id,
+        offline=offline,
+        repo=repo,
+        commands_only=message is not None and (not message.strip() or message.lstrip().startswith("/")),
+    )
     if message is not None:
         events = engine.handle(message)
         if as_json:
@@ -781,10 +787,9 @@ def chat(
                 line = render_event(event)
                 if line:
                     _emit(line)
+        if any(event.kind == "error" for event in events):
+            raise typer.Exit(R.EXIT_FAILED)
         return
-    if as_json:
-        _emit("--json requires --message", machine=True)
-        raise typer.Exit(R.EXIT_USAGE)
     run_repl(engine)
 
 
@@ -863,74 +868,147 @@ def stack() -> None:
     typer.echo("  live probe      python -m gigaforge.harness.live_probe")
 
 
+def _provider_exit(exc: Exception, stage: str) -> typer.Exit:
+    """Expose typed status, never an upstream body, URL or traceback."""
+    from gigaforge.client.errors import AuthError, GigaForgeError
+    from gigaforge.provider_probe import certificate_failure
+    from gigaforge.providers.base import ProviderNotConfigured
+
+    status = getattr(exc, "status", None)
+    status_text = f" (HTTP {status})" if type(status) is int and 100 <= status <= 599 else ""
+    if isinstance(exc, ProviderNotConfigured):
+        typer.echo("config error: check GIGAFORGE_PROVIDER, the model and required key environment variable.", err=True)
+        return typer.Exit(3)
+    if certificate_failure(exc):
+        typer.echo(f"{stage} error: certificate verification failed. Set GIGAFORGE_CA_CERT.", err=True)
+        return typer.Exit(1)
+    if isinstance(exc, AuthError) or status in (401, 403):
+        typer.echo(f"{stage} auth error{status_text}. Check the key and scope; use smoke --probe for TLS and GIGAFORGE_CA_CERT diagnostics.", err=True)
+        return typer.Exit(3)
+    if isinstance(exc, GigaForgeError):
+        typer.echo(f"{stage} upstream error{status_text}.", err=True)
+    else:
+        typer.echo(f"{stage} error. Check configuration and run smoke --probe.", err=True)
+    return typer.Exit(1)
+
+
+def _model_display(value: object, *, limit: int = 180) -> str:
+    """Strip terminal control characters from the fields we explicitly display."""
+    if not isinstance(value, str):
+        return ""
+    return "".join(char for char in value[:limit] if char.isprintable())
+
+
 @app.command()
 def models(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> None:
-    """List available GigaChat models (live API call)."""
-    from gigaforge.client.errors import AuthError, UpstreamError
+    """Fetch the selected provider's model catalog (live API call)."""
     from gigaforge.runtime import build_runtime
 
     rt = None
     try:
-        rt = build_runtime(require_provider=True)
+        # Exactly one explicit list; startup must not probe first.
+        rt = build_runtime(require_provider=True, probe_models=False)
         ms = rt.client.list_models()
-    except UpstreamError as e:
-        typer.echo(f"upstream error: {e}", err=True)
-        raise typer.Exit(1) from e
-    except AuthError as e:
-        typer.echo(f"auth error: {e}", err=True)
-        raise typer.Exit(3) from e
-    except Exception as e:
-        typer.echo(f"error[{type(e).__name__}]: {e}", err=True)
-        raise typer.Exit(1) from e
+    except Exception as exc:
+        raise _provider_exit(exc, "models") from None
     finally:
         if rt is not None:
             rt.aclose()
 
     for m in ms:
-        typer.echo(f"{m.get('id')}\t{m.get('owned_by', 'GigaChat')}")
+        if not isinstance(m, dict):
+            continue
+        model_id = _model_display(m.get("id"))
+        if model_id:
+            typer.echo(f"{model_id}\t{_model_display(m.get('owned_by'), limit=80)}")
 
 
 @app.command()
-def smoke(verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False) -> None:
-    """Live connectivity smoke test against GigaChat (OAuth + models + 1 chat)."""
-    from gigaforge.client.errors import AuthError, UpstreamError
+def smoke(
+    verbose: Annotated[bool, typer.Option("--verbose", "-v")] = False,
+    probe: Annotated[bool, typer.Option("--probe", help="Check endpoint reachability without a key or model call.")] = False,
+    chat_only: Annotated[bool, typer.Option("--chat-only", help="Skip model listing for gateways that omit it; sends a short model call.")] = False,
+) -> None:
+    """Test the selected provider using a fixed marker, or run a keyless preflight."""
+    from gigaforge.config import get_settings
+    from gigaforge.provider_probe import probe_catalog, probe_provider, validate_endpoint
+    from gigaforge.providers.profiles import resolve_profile
+
+    if probe and chat_only:
+        typer.echo("config error: --probe and --chat-only are mutually exclusive.", err=True)
+        raise typer.Exit(3)
+    try:
+        profile = resolve_profile(require_ready=False)
+    except Exception as exc:
+        raise _provider_exit(exc, "setup") from None
+    settings = get_settings()
+    giga = profile.protocol == "giga"
+    if probe:
+        results = probe_provider(settings) if giga else probe_catalog(profile.base_url, bundle=settings.ca_cert)
+        for item in results:
+            status = f" (HTTP {item.status})" if item.status is not None else ""
+            typer.echo(f"{item.stage}: {item.outcome}{status}")
+        if any("certificate" in item.outcome or "CA bundle" in item.outcome for item in results):
+            typer.echo("hint: set GIGAFORGE_CA_CERT to a verified provider CA bundle.", err=True)
+        raise typer.Exit(0 if all(item.ok for item in results) else 1)
+
+    if giga:
+        try:
+            validate_endpoint(settings.auth_url)
+            validate_endpoint(settings.base_url)
+        except ValueError:
+            typer.echo("config error: use HTTPS endpoints without embedded credentials or query parameters.", err=True)
+            raise typer.Exit(3) from None
+        if not settings.verify:
+            typer.echo("config error: authenticated smoke requires certificate verification. Use --probe or GIGAFORGE_CA_CERT.", err=True)
+            raise typer.Exit(3)
+
     from gigaforge.runtime import build_runtime
 
     rt = None
+    stage = "setup"
+    count = int(giga) + int(not chat_only) + 1
+    step = 0
+
+    def report(message: str) -> None:
+        nonlocal step
+        step += 1
+        typer.echo(f"[{step}/{count}] {message}")
+
     try:
-        rt = build_runtime(require_provider=True)
-        rt.token_provider.get_token()
-        typer.echo("[1/3] OAuth ok")
+        rt = build_runtime(require_provider=True, probe_models=False)
+        if giga:
+            stage = "OAuth"
+            rt.token_provider.get_token()
+            report("OAuth ok")
+        if not chat_only:
+            stage = "models"
+            ms = rt.client.list_models()
+            report(f"models: {len(ms)} available")
 
-        ms = rt.client.list_models()
-        typer.echo(f"[2/3] models: {len(ms)} available")
-        for m in ms[:5]:
-            typer.echo(f"      - {m.get('id')}")
-
-        route = rt.pipeline.router.route("summarize")
+        stage = "chat"
+        model = rt.pipeline.router.route("summarize").model if giga else profile.model
         res = rt.client.complete(
             [{"role": "user", "content": "Say 'pong' and nothing else."}],
-            model=route.model,
+            model=model,
             temperature=0.0,
             max_tokens=10,
             task_id="smoke",
             phase="summarize",
         )
-        typer.echo(f"[3/3] chat ok: {res.content!r} usage={res.usage}")
-    except AuthError as e:
-        typer.echo(
-            f"auth error: {e}\n"
-            "hint: if hitting a TLS trust issue with the Sber corp CA, try "
-            "GIGAFORGE_TLS_VERIFY_OFF=1 (dev/test only — disables TLS verification).",
-            err=True,
-        )
-        raise typer.Exit(3) from e
-    except UpstreamError as e:
-        typer.echo(f"upstream error: {e}", err=True)
-        raise typer.Exit(1) from e
-    except Exception as e:
-        typer.echo(f"error[{type(e).__name__}]: {e}", err=True)
-        raise typer.Exit(1) from e
+        if (res.content or "").strip().casefold() != "pong":
+            typer.echo("chat response did not match the test marker", err=True)
+            raise typer.Exit(1)
+        usage = {
+            key: val
+            for key, val in (res.usage or {}).items()
+            if key in {"prompt_tokens", "completion_tokens", "total_tokens"} and type(val) is int
+        }
+        report(f"chat ok: 'pong' usage={usage}")
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        raise _provider_exit(exc, stage) from None
     finally:
         if rt is not None:
             rt.aclose()
@@ -1003,6 +1081,14 @@ def bench(
             help="Use the real provider instead of the scripted fake (nightly).",
         ),
     ] = False,
+    task: Annotated[
+        str,
+        typer.Option("--task", help="Run only the fixture with this task name."),
+    ] = "",
+    budget_tokens: Annotated[
+        int,
+        typer.Option("--budget", min=0, help="Hard token cap per live task."),
+    ] = 0,
     baseline: Annotated[
         str,
         typer.Option(
@@ -1022,10 +1108,26 @@ def bench(
     run of a stochastic pipeline is a coin flip reported as a fact: "5/5 passed"
     cannot distinguish a harness that works every time from one that works four
     times in five, and that difference is the whole question.
-    """
-    from gigaforge.bench import BenchRunner, bench_report, bench_report_json
 
-    runner = BenchRunner(repeats=repeats, live=live)
+    Live runs require an explicit positive ``--budget``; ``--task`` narrows the
+    run to one named fixture for focused debugging.
+    """
+    from gigaforge.bench import TASKS, BenchRunner, bench_report, bench_report_json
+
+    if live and budget_tokens <= 0:
+        raise typer.BadParameter("--budget must be positive when --live is enabled")
+    selected_tasks = None
+    if task:
+        selected_tasks = [fixture for fixture in TASKS if fixture.name == task]
+        if not selected_tasks:
+            choices = ", ".join(fixture.name for fixture in TASKS)
+            raise typer.BadParameter(f"unknown task {task!r}; choose from: {choices}")
+    runner = BenchRunner(
+        repeats=repeats,
+        live=live,
+        tasks=selected_tasks,
+        budget_tokens=budget_tokens,
+    )
     results = runner.run_all()
     if baseline:
         # ``noise_floor`` existed and was covered by tests, but nothing in the
@@ -1095,14 +1197,19 @@ def swebench(
         str, typer.Option("--instance", help="Only this instance id.")
     ] = "",
     dataset: Annotated[
-        str, typer.Option("--dataset", help="Path to the Verified parquet copy.")
-    ] = "/tmp/swe.parquet",
+        str, typer.Option(
+            "--dataset", help="Path to the Verified parquet copy (defaults to OS temp)."
+        )
+    ] = "",
     out: Annotated[
         str, typer.Option("--out", help="Write the JSON report to this path.")
     ] = "",
     keep: Annotated[
         bool, typer.Option("--keep", help="Keep the cloned repo for inspection.")
     ] = False,
+    timeout: Annotated[
+        int, typer.Option("--timeout", help="Wall-clock budget per instance in seconds.")
+    ] = 1800,
 ) -> None:
     """Run SWE-bench Verified instances against the real model.
 
@@ -1111,19 +1218,23 @@ def swebench(
     Verified is 500 real issues with maintainer-written tests: an instance
     passes only if FAIL_TO_PASS goes green and PASS_TO_PASS stays green.
 
-    No Docker: the repo is cloned at ``base_commit``, the model's diff is
-    applied, the maintainer's test patch is applied, and the named tests run
-    with the repo's own pytest.  An instance whose 2022 dependencies cannot be
-    installed here is reported as ``environment_error`` and excluded from the
-    pass rate rather than scored as a model failure.
+    Docker is required. Repository setup runs in a restricted per-instance
+    container, and its network is disconnected before pytest runs. Instances
+    whose dependencies cannot be installed are reported as ``environment_error``
+    and excluded from the pass rate rather than scored as model failures.
     """
     import json as _json
     from pathlib import Path
 
-    from gigaforge.bench.swebench import load_instances, run_swebench, summarise
+    from gigaforge.bench.swebench import (
+        DEFAULT_DATASET,
+        load_instances,
+        run_swebench,
+        summarise,
+    )
 
     instances = load_instances(
-        dataset,
+        dataset or DEFAULT_DATASET,
         limit=limit,
         repos=[repo] if repo else None,
         instance_ids=[instance] if instance else None,
@@ -1135,7 +1246,12 @@ def swebench(
     def _progress(line: str) -> None:
         typer.echo(line, err=True)
 
-    results = run_swebench(instances, keep=keep, progress=_progress)
+    results = run_swebench(
+        instances,
+        keep=keep,
+        timeout_s=max(60, timeout),
+        progress=_progress,
+    )
     summary = summarise(results)
     payload = {"summary": summary, "results": [r.to_dict() for r in results]}
     if out:
@@ -1158,8 +1274,7 @@ def swebench(
     )
     if summary["environment_errors"]:
         typer.echo(
-            "  environment errors are NOT model failures: the 2022 dependency "
-            "set could not be built in this sandbox"
+            "  environment errors are not model scores; inspect each result detail"
         )
 
 
@@ -1513,34 +1628,40 @@ app.command(name="app", hidden=True)(desktop)
 def providers(
     as_json: Annotated[bool, typer.Option("--json", help="Emit JSON.")] = False,
 ) -> None:
-    """List the registered model providers and their capabilities."""
-    try:
-        from gigaforge.providers.registry import default_registry
-        from gigaforge.runtime import build_runtime
+    """List built-in provider presets and local configuration; never connects."""
+    from gigaforge.providers.base import ProviderNotConfigured
+    from gigaforge.providers.profiles import PROVIDER_PRESETS, resolve_profile
 
-        runtime = build_runtime()
-        rows = runtime.describe()
-        registry_rows = default_registry().describe()
-    except Exception as exc:  # noqa: BLE001
-        _emit(f"cannot inspect providers: {exc}")
-        raise typer.Exit(R.EXIT_USAGE)
+    registry_rows = [
+        {"name": preset.provider, "label": preset.label, "protocol": preset.protocol,
+         "key_env": preset.key_env, "needs_key": preset.needs_key,
+         "preset_base_url": preset.base_url}
+        for preset in PROVIDER_PRESETS
+    ]
+    rows: dict[str, Any] = {"network_checked": False}
+    try:
+        profile = resolve_profile(require_ready=False)
+        rows["provider"] = profile.provider
+        rows["protocol"] = profile.protocol
+        rows["key_env"] = profile.key_env
+        rows["key_present"] = profile.has_key
+        try:
+            resolve_profile()
+        except ProviderNotConfigured:
+            rows["status"] = "incomplete"
+        else:
+            rows["status"] = "configured"
+    except ProviderNotConfigured:
+        rows.update(provider=None, status="invalid configuration")
+
     if as_json:
         _emit(R.render_json({"live": rows, "registry": registry_rows}), machine=True)
         return
-    _emit(f"live provider: {rows.get('provider')}  "
-          f"({'read-only' if rows.get('offline') else 'runnable'})")
+    _emit(f"selected: {rows.get('provider') or '—'} ({rows['status']}; not connected)")
     for row in registry_rows:
-        name = row.get("name", "?")
-        if row.get("error"):
-            _emit(f"  [--] {name}: {row['error']}")
-            continue
-        caps = row.get("capabilities") or {}
-        flags = ", ".join(
-            f"{key}={value}" for key, value in caps.items() if value not in (None, "", 0, False)
-        )
-        _emit(f"  [ok] {name}: {flags or 'no capabilities reported'}")
-    _emit("select with GIGAFORGE_PROVIDER=giga|openai "
-          "(openai also needs GIGAFORGE_OPENAI_BASE_URL + GIGAFORGE_OPENAI_API_KEY)")
+        key_hint = f"; key: {row['key_env']}" if row["needs_key"] and row["key_env"] else ""
+        _emit(f"  {row['name']}: {row['label']} [{row['protocol']}{key_hint}]")
+    _emit("Set GIGAFORGE_PROVIDER to a preset ID. Use smoke --probe to check the selected endpoint.")
 
 
 @app.command()

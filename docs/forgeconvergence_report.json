@@ -1,0 +1,66 @@
+{
+  "schema": "gf-forgeconvergence-validation-v1",
+  "scope": "native Goal proposal bridge with real Git and trusted subprocess checks; controlled test authors, no live model",
+  "environment": {
+    "python": "3.13.5",
+    "git": "git version 2.47.3",
+    "langgraph_available": false,
+    "tree_sitter_available": false
+  },
+  "runs": [
+    {
+      "name": "offline regression",
+      "command": "python -m pytest --confcutdir=tests/offline tests/offline -q",
+      "passed": 336,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 183.0,
+      "note": "before final Goal-only refinements; transaction regression included"
+    },
+    {
+      "name": "final new integration scenarios",
+      "command": "python -m pytest --noconftest tests/test_convergence_integration.py -q",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 79.01
+    },
+    {
+      "name": "final native integration",
+      "profile": "native",
+      "command": "GIGAFORGE_RUNTIME_PROFILE=native python -m pytest --noconftest tests/test_continuity_integration.py tests/test_forgeunity_integration.py tests/test_native_react_integration.py tests/test_forgefusion_integration.py tests/test_goal_workspace.py tests/test_goal_workspace_isolation.py tests/test_collective_integration.py tests/test_homeostasis_integration.py tests/test_predictive_integration.py tests/test_energetics_integration.py tests/test_convergence_integration.py -q",
+      "passed": 135,
+      "failed": 0,
+      "skipped": 1,
+      "seconds": 91.95,
+      "note": "includes 28 new scenarios; reference LangGraph parity skipped"
+    }
+  ],
+  "development_issues_resolved": [
+    "CLI confirmation initially echoed input into JSON stdout under test; final CLI test passes",
+    "Combined integration run without native profile failed one legacy telemetry test because reference LangGraph could not be installed (network/DNS); targeted native test and full correct-profile run passed"
+  ],
+  "new_tests": 28,
+  "new_dependencies": 0,
+  "changed_or_added_files": 10,
+  "observed_scenarios": [
+    "canonical Git patch shown instead of author-reported diff",
+    "verified proposal leaves checkout and HEAD unchanged",
+    "explicit approval and rejection",
+    "unreported writes rejected",
+    "two-file composition verified as one tree",
+    "policy/patch/report/prepared-commit/HEAD/index/ref mutation refused",
+    "definite test failure triggers bounded retry and preserves usage; indeterminate failure blocks",
+    "real process death after committed author resumes without another author",
+    "real process death after ref creation is observed by transaction inspector without replay",
+    "terminal Goal report reconstructed without rewriting checkout",
+    "runtime dispatch and explicit CLI review with JSON stdout"
+  ],
+  "limitations": [
+    "no live GigaChat or SWE-bench measurement",
+    "no general cross-database atomic commit, automatic pending Goal publication recovery, or hostile-code sandbox",
+    "strict clean Git text-patch scope",
+    "no new hierarchical resource allocation or separate subagent fragment integration",
+    "remote CI not executed"
+  ]
+}

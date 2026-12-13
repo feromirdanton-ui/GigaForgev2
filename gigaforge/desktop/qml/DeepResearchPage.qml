@@ -80,7 +80,7 @@ Item {
                 color: themeTokens.ink4
                 font.family: themeTokens.mono
                 font.pixelSize: Math.round(8 * root.textScale)
-                visible: root.width >= themeTokens.bpCompact
+                visible: root.width >= 720
             }
         }
 
@@ -190,7 +190,7 @@ Item {
                 font.pixelSize: Math.round(8 * root.textScale)
                 elide: Text.ElideRight
                 Layout.maximumWidth: root.width * 0.58
-                visible: root.width >= themeTokens.bpCompact
+                visible: root.width >= 650
             }
         }
 
@@ -256,17 +256,18 @@ Item {
             id: researchGrid
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: root.width >= themeTokens.bpNarrow ? 2 : 1
+            columns: root.width >= 860 ? 2 : 1
             columnSpacing: 9 * root.densityScale
             rowSpacing: 8 * root.densityScale
 
             GlassCard {
+                materialRole: "research"
                 id: sourcePanel
                 objectName: "researchSourcePanel"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: root.width >= themeTokens.bpNarrow ? root.width * 0.56 : root.width
-                Layout.preferredHeight: root.width >= themeTokens.bpNarrow
+                Layout.preferredWidth: root.width >= 860 ? root.width * 0.56 : root.width
+                Layout.preferredHeight: root.width >= 860
                     ? -1 : Math.max(104, (root.height - 155) * 0.58)
                 inset: 0
 
@@ -530,12 +531,13 @@ Item {
             }
 
             GlassCard {
+                materialRole: "graph"
                 id: graphPanel
                 objectName: "researchKnowledgeGraph"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredWidth: root.width >= themeTokens.bpNarrow ? root.width * 0.40 : root.width
-                Layout.preferredHeight: root.width >= themeTokens.bpNarrow
+                Layout.preferredWidth: root.width >= 860 ? root.width * 0.40 : root.width
+                Layout.preferredHeight: root.width >= 860
                     ? -1 : Math.max(82, (root.height - 155) * 0.42)
                 inset: 0
 
@@ -737,6 +739,8 @@ Item {
         }
         return { nodes: nodes, edges: edges }
     }
+
+    function focusSearch() { researchQuery.forceActiveFocus() }
 
     function startQuery(value) {
         const query = String(value === undefined ? researchQuery.text : value).trim()

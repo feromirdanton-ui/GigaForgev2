@@ -188,7 +188,7 @@ class SettingsDialog(tk.Toplevel):
                   f"state: {'read-only (no credential)' if offline else 'runnable'}   ·   "
                   f"base url: {info.get('base_url') or 'default'}\n"
                   f"models served by this account: {len(models)}   ·   "
-                  f"TLS verification: {'on' if verify_tls else 'off (API compatibility)'}"),
+                  f"TLS verification: {'on' if verify_tls else 'off (development override)'}"),
             fg=Palette.warn if offline else Palette.text,
         )
         mode = self.app.ctx.approval_mode

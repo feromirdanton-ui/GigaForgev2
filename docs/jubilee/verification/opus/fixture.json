@@ -1,0 +1,168 @@
+{
+  "board": {
+    "version": 1,
+    "project": "941f440583d27b1e0b6b83014ef24a0284a030446d0333a8fa069f9063e02c62",
+    "revision": 11,
+    "tasks": [
+      {
+        "id": "c3553830b25a4b3d9729b9a603e52181",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Исследование и референсы",
+        "brief": "Сопоставить эталон, текущий Harness и существующие ограничения.",
+        "state": "done",
+        "deps": [],
+        "blocked": [],
+        "layer": 1,
+        "dependents": [
+          "dcd22894142948378bac2dbc918a4575",
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ]
+      },
+      {
+        "id": "dcd22894142948378bac2dbc918a4575",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Архитектура рабочего пространства",
+        "brief": "Определить структуру областей и сохранить непрерывность визуальной навигации.",
+        "state": "done",
+        "deps": [
+          "c3553830b25a4b3d9729b9a603e52181"
+        ],
+        "blocked": [],
+        "layer": 2,
+        "dependents": [
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ]
+      },
+      {
+        "id": "cdc3b3cf9b354d7882d9435aca2c9a85",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Интеграция навигатора",
+        "brief": "Цель\nСоздать единый вход в рабочие инструменты.\n\nРезультат\nПодключение к существующему QML-мосту и контексту Harness.\n\nПриёмка\nПроверить переходы, сохранение черновика и клавиатурное управление.",
+        "state": "doing",
+        "deps": [
+          "c3553830b25a4b3d9729b9a603e52181",
+          "dcd22894142948378bac2dbc918a4575"
+        ],
+        "blocked": [],
+        "layer": 3,
+        "dependents": [
+          "f5b0ae77d8c046fe88c862776cb65af9",
+          "34097d323e3545bab60c84d32f9f1f99"
+        ]
+      },
+      {
+        "id": "f5b0ae77d8c046fe88c862776cb65af9",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Проверка результата",
+        "brief": "Выполнить тесты и сравнить контрольные снимки.",
+        "state": "todo",
+        "deps": [
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ],
+        "blocked": [
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ],
+        "layer": 4,
+        "dependents": [
+          "9b0cf994ce204593a5cbfe4d0aab310a"
+        ]
+      },
+      {
+        "id": "34097d323e3545bab60c84d32f9f1f99",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Документация проекта",
+        "brief": "Описать алгоритмы, ограничения и способ запуска.",
+        "state": "todo",
+        "deps": [
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ],
+        "blocked": [
+          "cdc3b3cf9b354d7882d9435aca2c9a85"
+        ],
+        "layer": 4,
+        "dependents": [
+          "9b0cf994ce204593a5cbfe4d0aab310a"
+        ]
+      },
+      {
+        "id": "f8c3bb5ab771495bb6d3bb1462fb0d57",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Материалы визуального атласа",
+        "brief": "Подготовить контрольную композицию без изменения оптики.",
+        "state": "todo",
+        "deps": [],
+        "blocked": [],
+        "layer": 1,
+        "dependents": []
+      },
+      {
+        "id": "9b0cf994ce204593a5cbfe4d0aab310a",
+        "created": "2026-12-12T10:29:48+00:00",
+        "title": "Финальная приёмка",
+        "brief": "Проверить согласованность документации и результатов.",
+        "state": "todo",
+        "deps": [
+          "f5b0ae77d8c046fe88c862776cb65af9",
+          "34097d323e3545bab60c84d32f9f1f99"
+        ],
+        "blocked": [
+          "f5b0ae77d8c046fe88c862776cb65af9",
+          "34097d323e3545bab60c84d32f9f1f99"
+        ],
+        "layer": 5,
+        "dependents": []
+      }
+    ],
+    "decisions": [
+      {
+        "id": "f4ce83d425ef406e9c297da70c5cf695",
+        "task": "cdc3b3cf9b354d7882d9435aca2c9a85",
+        "title": "Сохранить архитектуру Harness",
+        "reason": "Новая мастерская не создаёт собственный механизм исполнения. Черновики передаются через штатный конструктор, а статусы планирования задаёт пользователь.",
+        "created": "2026-12-12T10:29:48+00:00"
+      },
+      {
+        "id": "81f92f8854294540aa47e9877695ac15",
+        "task": "cdc3b3cf9b354d7882d9435aca2c9a85",
+        "title": "Отделить результат от проверки",
+        "reason": "Отпечаток файла подтверждает только совпадение байтов. Качество и приёмку следует оценивать независимо.",
+        "created": "2026-12-12T10:29:48+00:00"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": "535226a2289948fb8c5a09d5b83a80bc",
+        "task": "cdc3b3cf9b354d7882d9435aca2c9a85",
+        "path": "design/workspace.qml",
+        "created": "2026-12-12T10:29:48+00:00",
+        "sha256": "0818ddaa4febb680c25dc55c78b46f63f5e04e03c5c88df8ad63a77747e9e846",
+        "size": 21
+      },
+      {
+        "id": "9e0c8ea87dd845f790331048156d91df",
+        "task": "cdc3b3cf9b354d7882d9435aca2c9a85",
+        "path": "design/evidence.md",
+        "created": "2026-12-12T10:29:48+00:00",
+        "sha256": "72a3a70e6c44c3c4e7ec4c207b3e2597c0af2062cb256da4686671f663ac260f",
+        "size": 11
+      }
+    ]
+  },
+  "selected": "cdc3b3cf9b354d7882d9435aca2c9a85",
+  "comparisons": {
+    "535226a2289948fb8c5a09d5b83a80bc": {
+      "state": "changed",
+      "baseline": "0818ddaa4febb680c25dc55c78b46f63f5e04e03c5c88df8ad63a77747e9e846",
+      "current": "17e5439e2a8007a8ecd2224d48366116de6fb63526646856f7f3b7c5b2edbff8",
+      "baselineSize": 21,
+      "currentSize": 21
+    },
+    "9e0c8ea87dd845f790331048156d91df": {
+      "state": "same",
+      "baseline": "72a3a70e6c44c3c4e7ec4c207b3e2597c0af2062cb256da4686671f663ac260f",
+      "current": "72a3a70e6c44c3c4e7ec4c207b3e2597c0af2062cb256da4686671f663ac260f",
+      "baselineSize": 11,
+      "currentSize": 11
+    }
+  }
+}

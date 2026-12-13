@@ -7,30 +7,27 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import sqlite3
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-
-import tree_sitter_python as tspython
-from tree_sitter import Language, Parser
 
 from gigaforge.config import get_settings
 
 from .config import L0Config
+from .python_parser import parse_python
 
 log = logging.getLogger(__name__)
 
-# --- tree-sitter setup (NEW API for tree_sitter 0.26) ----------------------
-# Verify once at import; this is the form other agents should copy.
-PY_LANG = Language(tspython.language())
-_PARSER = Parser(PY_LANG)
+# Parser initializes lazily per thread via python_parser.
 
 
-def _parse(source: str):
+def _parse(source: bytes):
     """Parse Python source; return tree.root_node."""
-    return _PARSER.parse(bytes(source, "utf8")).root_node
+    return parse_python(source).root_node
 
 
 # --- data classes (CONTRACT — Slicer / Coder consume these) ----------------
@@ -95,8 +92,30 @@ _IGNORE_DIRS = {".git", "__pycache__", ".gigaforge", "node_modules", ".venv", "d
 _PY_EXT = ".py"
 
 
-def _sha(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+@dataclass(frozen=True)
+class _Snapshot:
+    """One file read shared by change detection, Tree-sitter and persistence."""
+
+    path: Path
+    data: bytes
+    sha: str
+    stat: os.stat_result
+
+    @classmethod
+    def read(cls, path: Path, stat: os.stat_result | None = None) -> _Snapshot:
+        before = stat if stat is not None else path.stat()
+        # Preserve the index's universal-newline hashes and line numbers. All
+        # subsequent offsets (including those after Cyrillic text) are bytes.
+        data = path.read_text(encoding="utf-8").encode("utf-8")
+        return cls(path, data, hashlib.sha256(data).hexdigest(), before)
+
+    def verify_current(self) -> None:
+        # Best effort, not a filesystem lock. Do not mix an old parse with
+        # metadata from a file changed/replaced while parsing or waiting on SQL.
+        current = self.path.stat()
+        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        if any(getattr(self.stat, key) != getattr(current, key) for key in fields):
+            raise OSError(f"{self.path} changed during indexing")
 
 
 # tree-sitter points are 0-indexed rows; we expose 1-indexed line numbers.
@@ -170,6 +189,8 @@ class L0Index:
             CREATE INDEX IF NOT EXISTS idx_symbols_qname ON symbols(qname);
             CREATE INDEX IF NOT EXISTS idx_symbols_path ON symbols(path);
             CREATE INDEX IF NOT EXISTS idx_imports_path ON imports(path);
+            CREATE INDEX IF NOT EXISTS idx_string_literals_path ON string_literals(path);
+            CREATE INDEX IF NOT EXISTS idx_calls_caller_path ON calls(caller_path);
             CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee);
             CREATE INDEX IF NOT EXISTS idx_calls_caller ON calls(caller_symbol);
             """
@@ -178,37 +199,67 @@ class L0Index:
 
     # -- single-file indexing --
 
-    def _clear_file(self, path: str) -> None:
-        cur = self.conn.cursor()
+    def _delete_file_rows(self, path: str) -> None:
+        """Caller owns the transaction, including any replacement inserts."""
         for tbl in ("symbols", "imports", "string_literals", "files"):
-            cur.execute(f"DELETE FROM {tbl} WHERE path = ?", (path,))
-        cur.execute("DELETE FROM calls WHERE caller_path = ?", (path,))
-        self.conn.commit()
+            self.conn.execute(f"DELETE FROM {tbl} WHERE path = ?", (path,))
+        self.conn.execute("DELETE FROM calls WHERE caller_path = ?", (path,))
+
+    def _publish(
+        self,
+        snapshot: _Snapshot,
+        *,
+        symbols: Sequence[dict] = (),
+        imports: Sequence[dict] = (),
+        strings: Sequence[dict] = (),
+        calls: Sequence[dict] = (),
+    ) -> None:
+        # Only hold the SQLite write lock for one file, never during parsing.
+        # A failed insert must not leak into the next successful file's commit.
+        path = str(snapshot.path)
+        lines = snapshot.data.count(b"\n") + 1
+        with self.conn as db:
+            self._delete_file_rows(path)
+            db.execute(
+                "INSERT INTO files (path, sha, mtime, lines) VALUES (?,?,?,?)",
+                (path, snapshot.sha, snapshot.stat.st_mtime, lines),
+            )
+            db.executemany(
+                "INSERT INTO symbols (path,name,kind,qname,signature,start_line,end_line,body_hash) "
+                "VALUES (:path,:name,:kind,:qname,:signature,:start_line,:end_line,:body_hash)",
+                symbols,
+            )
+            db.executemany(
+                "INSERT INTO imports (path,module,alias) VALUES (:path,:module,:alias)", imports
+            )
+            db.executemany(
+                "INSERT INTO string_literals (path,value,line) VALUES (:path,:value,:line)", strings
+            )
+            db.executemany(
+                "INSERT INTO calls (caller_path,caller_symbol,callee) "
+                "VALUES (:caller_path,:caller_symbol,:callee)",
+                calls,
+            )
+            snapshot.verify_current()
 
     def index_file(self, path: Path) -> None:
-        """Parse a Python file and store its symbols/imports/calls/strings."""
-        path = Path(path)
-        source = path.read_text(encoding="utf-8")
-        rel = str(path)
-        self._clear_file(rel)
+        """Parse a Python file and atomically replace its symbols/imports/calls/strings."""
+        self._index_snapshot(_Snapshot.read(Path(path)))
 
+    def _index_snapshot(self, snapshot: _Snapshot) -> None:
+        source = snapshot.data
+        rel = str(snapshot.path)
         root = _parse(source)
         if root is None or root.has_error:
             log.warning("L0: skipping %s (parse error)", rel)
-            # still record file as seen
-            self.conn.execute(
-                "INSERT OR REPLACE INTO files (path, sha, mtime, lines) VALUES (?,?,?,?)",
-                (rel, _sha(source), path.stat().st_mtime, source.count("\n") + 1),
-            )
-            self.conn.commit()
+            # A syntax error is an observed state, unlike a parser exception.
+            self._publish(snapshot)
             return
 
-        # walk
         symbols: list[dict] = []
         imports: list[dict] = []
         calls: list[dict] = []
         strings: list[dict] = []
-        lines = source.split("\n")
 
         # Top-level walk: collect function/class/imports/strings, recurse into classes.
         def _walk(node, parent_qname: str, parent_kind: str):
@@ -250,13 +301,12 @@ class L0Index:
                 kind = "method" if parent_kind == "class" else "function"
             else:
                 kind = "class"
-            # signature: the `def ...(...)` line OR `class Name(...):` line
-            # We grab from start of def/class token to end of parameters (or identifier for class).
-            sig = _signature_text(node, source, lines)
-            # body bytes: from after `:` to end of node
-            body_text = _body_text(node, source)
-            # body_hash on body text (without leading colon etc.) for change detection
-            bhash = _sha(body_text)
+            sig = _signature_text(node, source)
+            body = node.child_by_field_name("body")
+            body_bytes = (
+                memoryview(source)[body.start_byte : body.end_byte] if body is not None else b""
+            )
+            bhash = hashlib.sha256(body_bytes).hexdigest()
             # if decorated, span includes the decorator lines
             span_node = decorated_node if decorated_node is not None else node
             start_line = _line1(span_node.start_point[0])
@@ -391,46 +441,7 @@ class L0Index:
 
         _walk_calls(root, "", "")
 
-        # persist
-        cur = self.conn.cursor()
-        cur.execute(
-            "INSERT OR REPLACE INTO files (path, sha, mtime, lines) VALUES (?,?,?,?)",
-            (rel, _sha(source), path.stat().st_mtime, len(lines)),
-        )
-        if symbols:
-            cur.executemany(
-                "INSERT INTO symbols (path,name,kind,qname,signature,start_line,end_line,body_hash) "
-                "VALUES (?,?,?,?,?,?,?,?)",
-                [
-                    (
-                        s["path"],
-                        s["name"],
-                        s["kind"],
-                        s["qname"],
-                        s["signature"],
-                        s["start_line"],
-                        s["end_line"],
-                        s["body_hash"],
-                    )
-                    for s in symbols
-                ],
-            )
-        if imports:
-            cur.executemany(
-                "INSERT INTO imports (path,module,alias) VALUES (?,?,?)",
-                [(i["path"], i["module"], i["alias"]) for i in imports],
-            )
-        if strings:
-            cur.executemany(
-                "INSERT INTO string_literals (path,value,line) VALUES (?,?,?)",
-                [(s["path"], s["value"], s["line"]) for s in strings],
-            )
-        if calls:
-            cur.executemany(
-                "INSERT INTO calls (caller_path,caller_symbol,callee) VALUES (?,?,?)",
-                [(c["caller_path"], c["caller_symbol"], c["callee"]) for c in calls],
-            )
-        self.conn.commit()
+        self._publish(snapshot, symbols=symbols, imports=imports, strings=strings, calls=calls)
 
     # -- repo indexing --
 
@@ -479,11 +490,12 @@ class L0Index:
                         changed.append(p)
                 # also detect deletions: remove from index files that no longer exist
                 self._prune_missing_files(root)
-                self._set_meta("last_index_commit", head)
                 n_indexed = 0
                 for p in changed:
                     self.index_file(p)
                     n_indexed += 1
+                # A failed refresh must remain eligible for the next diff.
+                self._set_meta("last_index_commit", head)
                 return n_indexed
         elif head is not None and not last_commit:
             # first git-aware run: index everything
@@ -507,10 +519,9 @@ class L0Index:
             except OSError:
                 continue
             old = known.get(rel)
-            source = path.read_text(encoding="utf-8")
-            sha = _sha(source)
-            if old is None or old[0] != sha or abs(old[1] - st.st_mtime) > 1e-6:
-                self.index_file(path)
+            snapshot = _Snapshot.read(path, st)
+            if old is None or old[0] != snapshot.sha or abs(old[1] - st.st_mtime) > 1e-6:
+                self._index_snapshot(snapshot)
                 n += 1
         # prune deleted
         self._prune_missing_files(root)
@@ -524,8 +535,8 @@ class L0Index:
         for r in rows:
             p = Path(r["path"])
             if not p.exists() and not (root / r["path"]).exists():
-                # remove
-                self._clear_file(r["path"])
+                with self.conn:
+                    self._delete_file_rows(r["path"])
 
     # -- meta --
 
@@ -678,7 +689,7 @@ def _dotted_text(node) -> str:
     return node.text.decode("utf-8")
 
 
-def _signature_text(node, source: str, lines: list[str]) -> str:
+def _signature_text(node, src_bytes: bytes) -> str:
     """For function_definition: `def name(params) -> Ret` (no trailing colon).
     For class_definition: `class Name` or `class Name(Bases)`.
     Returns the text up to (but not including) the block / colon.
@@ -692,8 +703,6 @@ def _signature_text(node, source: str, lines: list[str]) -> str:
     offsets corrupts output when the source contains non-ASCII (e.g. Cyrillic
     comments) before the node. We slice the UTF-8 bytes and decode instead.
     """
-    src_bytes = source.encode("utf-8")
-
     def _slice(start_byte: int, end_byte: int) -> str:
         return src_bytes[start_byte:end_byte].decode("utf-8", errors="replace")
 
@@ -727,7 +736,7 @@ def _signature_text(node, source: str, lines: list[str]) -> str:
                 colon = ch
                 break
         if colon is None:
-            return lines[node.start_point[0]].strip()
+            return node.text.partition(b"\n")[0].decode("utf-8").strip()
         end = colon.start_byte
         if node.start_point[0] != colon.start_point[0]:
             chunk = _slice(node.start_byte, end)
@@ -735,14 +744,6 @@ def _signature_text(node, source: str, lines: list[str]) -> str:
             return chunk
         return _slice(node.start_byte, end)
     return node.text.decode("utf-8").splitlines()[0] if node.text else ""
-
-
-def _body_text(node, source: str) -> str:
-    """Return body text of a function/class (the block child's text, or empty)."""
-    body = node.child_by_field_name("body")
-    if body is None:
-        return ""
-    return body.text.decode("utf-8")
 
 
 def _callee_name(call_node) -> str:

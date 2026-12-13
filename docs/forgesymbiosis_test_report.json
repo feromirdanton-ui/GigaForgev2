@@ -1,0 +1,46 @@
+{
+  "schema": "gf-symbiosis-tests-v1",
+  "baseline_archive_sha256": "6e6b435a160f3d60d1417acfe774d20e5e0e915b3d4f1b7dae3fdc622e5b1276",
+  "offline": {
+    "completed": true,
+    "exit": 0,
+    "summary": "643 passed in 300.60s (0:05:00)",
+    "passed": 643,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 300.6
+  },
+  "native_integration": {
+    "completed": true,
+    "exit": 0,
+    "summary": "212 passed, 1 skipped in 102.98s (0:01:42)",
+    "passed": 212,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 102.98
+  },
+  "targeted": {
+    "passed": 125,
+    "seconds": 2.45,
+    "exit": 0,
+    "profile": "native",
+    "scope": "symbiosis, conductor, collective, forgefusion, worktree_snapshot"
+  },
+  "new_unique_tests": {
+    "offline": 29,
+    "native": 13,
+    "total": 42
+  },
+  "dependencies": {
+    "langgraph_available": false,
+    "tree_sitter_python_available": false,
+    "new_mandatory_dependencies": 0
+  },
+  "benchmark": "docs/forgesymbiosis_report.json",
+  "live_llm": false,
+  "swe_bench": false,
+  "compileall": "passed",
+  "git_diff_check": "passed",
+  "offline_command": "python -m pytest --confcutdir=tests/offline tests/offline -q",
+  "native_command": "CI native integration list, GIGAFORGE_RUNTIME_PROFILE=native python -m pytest --noconftest ... -q"
+}

@@ -1,0 +1,34 @@
+{
+  "scope": "HTML proxy; real Python discover/preview and stored timeline; actual project file contents; static HARMONIA backdrop; simulated run; native controls not tested",
+  "calls": [
+    {
+      "query": "exposure",
+      "scope": "photonic/",
+      "scanned": 9,
+      "totalMatches": 9,
+      "results": 3
+    },
+    {
+      "query": "zz_unfindable_923801",
+      "scope": "photonic/",
+      "scanned": 9,
+      "totalMatches": 0,
+      "results": 0
+    },
+    {
+      "query": "exposure",
+      "scope": "photonic/",
+      "scanned": 9,
+      "totalMatches": 9,
+      "results": 3
+    }
+  ],
+  "timelineRecords": 9,
+  "timelineFilter": true,
+  "relatedNavigationProxy": true,
+  "quotedDraft": true,
+  "preview": true,
+  "compactNoPageOverflow": true,
+  "640NoPageOverflow": true,
+  "errors": []
+}

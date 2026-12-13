@@ -1,0 +1,44 @@
+{
+  "schema": "gf-forgesynapse-tests-v1",
+  "offline_initial": {
+    "passed": 429,
+    "skipped": 0,
+    "deselected": 0,
+    "seconds": 268.12,
+    "log_tail": "429 passed in 268.12s (0:04:28)"
+  },
+  "final_affected_offline": {
+    "passed": 97,
+    "skipped": 0,
+    "deselected": 0,
+    "seconds": 2.88,
+    "log_tail": "97 passed in 2.88s"
+  },
+  "final_apex_pin": {
+    "passed": 1,
+    "skipped": 0,
+    "deselected": 43,
+    "seconds": 0.13,
+    "log_tail": "1 passed, 43 deselected in 0.13s"
+  },
+  "offline_unique_total": 435,
+  "native_final": {
+    "passed": 154,
+    "skipped": 1,
+    "deselected": 0,
+    "seconds": 93.83,
+    "log_tail": "154 passed, 1 skipped in 93.83s (0:01:33)"
+  },
+  "new_offline_tests": 23,
+  "new_integration_tests": 9,
+  "new_unique_tests": 32,
+  "dependencies_added": 0,
+  "live_model_calls": 0,
+  "compileall": "passed",
+  "benchmark": "forgesynapse_navigation_report.json",
+  "limitations": [
+    "Initial complete offline suite ran before final metacognition additions and new tests; affected context, metacognition, navigation, genome and Apex pin checks were re-run. 435 is the union, not one final full run.",
+    "Native combined regression ran after final runtime changes. The single reference parity check was skipped because LangGraph was unavailable.",
+    "Navigation benchmark uses local synthetic files and scripted tool requests, not live LLM output, provider usage/billing, learned policy, or SWE-bench."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "scope": "Reference HTML shell, production Canvas light, MATERIA and ANIMA; browser proxy geometry and demo data, not Qt.",
+  "frames": [
+    {
+      "name": "workspace-forge",
+      "phase": 1.85,
+      "morph": {
+        "enabled": true,
+        "active": 0,
+        "revision": 0,
+        "retiring": 0
+      }
+    },
+    {
+      "name": "workspace-transition",
+      "phase": 1.85,
+      "morph": {
+        "enabled": true,
+        "active": 21,
+        "revision": 0,
+        "retiring": 14
+      }
+    },
+    {
+      "name": "workspace-morph",
+      "phase": 2.092621978940649,
+      "morph": {
+        "enabled": true,
+        "active": 21,
+        "revision": 10,
+        "retiring": 14
+      }
+    },
+    {
+      "name": "workspace-files",
+      "phase": 2.7598324210274288,
+      "morph": {
+        "enabled": true,
+        "active": 0,
+        "revision": 26,
+        "retiring": 0
+      }
+    }
+  ],
+  "errors": []
+}

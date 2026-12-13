@@ -47,9 +47,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-import tree_sitter_python as tspython
 from pydantic import BaseModel, Field
-from tree_sitter import Language, Parser
+from gigaforge.l0.python_parser import parse_python
 
 from gigaforge.l0.ast_edit import ASTEditError, add_symbol, edit_function_body
 from gigaforge.l0.index import L0Index
@@ -58,8 +57,6 @@ from gigaforge.l0.lint import lint
 __all__ = ["DiffValidator", "DiffApplyResult", "Hunk", "HunkLine"]
 
 # tree-sitter setup (form verified by Task 2).
-PY_LANG = Language(tspython.language())
-_PARSER = Parser(PY_LANG)
 
 Method = Literal["exact", "fuzzy", "ast_surgical", "none"]
 
@@ -267,7 +264,7 @@ class DiffValidator:
         for fp in applied_files:
             full = worktree / fp
             src = full.read_text(encoding="utf-8")
-            root = _PARSER.parse(bytes(src, "utf8")).root_node
+            root = parse_python(bytes(src, "utf8")).root_node
             if root.has_error:
                 err_line = _first_error_line(root)
                 return DiffApplyResult(

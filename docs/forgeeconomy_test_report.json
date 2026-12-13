@@ -1,0 +1,35 @@
+{
+  "schema": "gf-economy-tests-v1",
+  "baseline_archive_sha256": "721235ed9b126030fd0a89b95b76d3fb9eefa0c5d48e049074ff7b157c4c4a67",
+  "offline": {
+    "passed": 661,
+    "seconds": 334.94,
+    "exit": 0,
+    "additional_passed": 2,
+    "unique_verified": 663
+  },
+  "native_integration": {
+    "passed": 222,
+    "skipped": 1,
+    "seconds": 108.62,
+    "exit": 0,
+    "additional_passed": 1,
+    "unique_verified": 223
+  },
+  "new_tests": {
+    "offline": 20,
+    "native": 11,
+    "total": 31,
+    "passed": 31,
+    "seconds": 8.86
+  },
+  "targeted": {
+    "passed": 151,
+    "seconds": 12.48,
+    "exit": 0
+  },
+  "note": "Three tests added after full collection and passed separately on the same production code. LangGraph parity skipped. No live LLM or SWE-bench.",
+  "compileall": "passed",
+  "git_diff_check": "passed (CRLF preserved)",
+  "new_mandatory_dependencies": 0
+}

@@ -29,7 +29,11 @@ _READY: RuntimeDependencyStatus | None = None
 def ensure_agent_runtime(
     *, auto_install: bool = True, timeout_s: int = 600
 ) -> RuntimeDependencyStatus:
-    """Require the complete LangGraph runtime before the product starts."""
+    """Provision the reference runtime only when a configured component needs it."""
+    from gigaforge.backend_profile import backend_plan
+    if all(value == "native" for value in backend_plan().values()):
+        from gigaforge.native_runtime import CheckpointJournal, execute
+        return RuntimeDependencyStatus(True, "ForgeKernel native runtime is ready")
     requirements = (
         "langgraph>=1.2,<2",
         "langgraph-checkpoint-sqlite>=2.0",

@@ -5,6 +5,10 @@ import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from gigaforge.providers.profiles import ProviderProfile
 
 
 def _env(key: str, default: str) -> str:
@@ -93,7 +97,11 @@ class Settings:
     # MetricsCollector construction) MUST work without GIGAFORGE_AUTH_KEY.
     # Placed last because Python dataclasses require all default-valued
     # fields to come AFTER any required-positional field.
-    auth_key: str = ""  # base64(client_id:client_secret) — SECRET, never log
+    auth_key: str = field(default="", repr=False)  # base64(client_id:client_secret)
+
+    # Resolved per runtime, never cached globally by get_settings(). Preserve
+    # the exact endpoint across project switches and isolated Goal runtimes.
+    provider_profile: ProviderProfile | None = field(default=None, repr=False)
 
     @property
     def default_model(self) -> str:
@@ -142,9 +150,8 @@ def get_settings() -> Settings:
         auth_key=auth_key,
         base_url=_env("GIGAFORGE_BASE_URL", "https://api.giga.chat/v1"),
         ca_cert=_env("GIGAFORGE_CA_CERT", ""),
-        # GigaChat's current certificate chain is unreliable in this deployment.
-        # Operators can explicitly enable verification from the Settings dialog.
-        verify_tls=not _env_bool("GIGAFORGE_TLS_VERIFY_OFF", True),
+        # Use a provider CA bundle where needed; never disable verification by default.
+        verify_tls=not _env_bool("GIGAFORGE_TLS_VERIFY_OFF", False),
         rpm=_env_int("GIGAFORGE_RPM", 200),
         tpm=_env_int("GIGAFORGE_TPM", 500_000),
         timeout_connect=_env_float("GIGAFORGE_TIMEOUT_CONNECT", 10.0),

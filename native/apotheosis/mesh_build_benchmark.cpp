@@ -1,0 +1,7 @@
+#include "CompactFiberMesh.h"
+#include <chrono>
+#include <iostream>
+#include <cstring>
+using namespace gf;
+static CompactMesh legacy(const std::vector<Route>& r,Config c){auto m=indexedMesh(r,c);CompactMesh out;out.vertices.reserve(m.vertices.size());for(auto& v:m.vertices)out.vertices.push_back(pack(v));if(m.vertices.size()<=65536){out.shortIndices.reserve(m.indices.size());for(auto i:m.indices)out.shortIndices.push_back(static_cast<uint16_t>(i));}else out.longIndices=std::move(m.indices);return out;}
+int main(){const auto r=fixture();Config c;auto a=legacy(r,c), b=compactMesh(r,c);if(a.shortIndices!=b.shortIndices||a.vertices.size()!=b.vertices.size()||std::memcmp(a.vertices.data(),b.vertices.data(),a.vertices.size()*sizeof(CompactVertex)))return 1;using Clock=std::chrono::steady_clock;std::vector<double> x,y;volatile size_t sum=0;for(int i=0;i<60;++i){for(int j=0;j<2;++j){bool direct=(i+j)%2;auto t=Clock::now();auto m=direct?compactMesh(r,c):legacy(r,c);auto dt=std::chrono::duration<double,std::milli>(Clock::now()-t).count();sum+=m.bytes();if(i>=10)(direct?y:x).push_back(dt);}}std::sort(x.begin(),x.end());std::sort(y.begin(),y.end());auto idx=x.size()/2;std::cout<<"{\"status\":\"PASS\",\"samplesPerVariant\":"<<x.size()<<",\"legacyMedianMs\":"<<(x[idx-1]+x[idx])/2<<",\"directMedianMs\":"<<(y[idx-1]+y[idx])/2<<",\"intermediateLogicalBytesAvoided\":"<<a.vertices.size()*48+a.indexCount()*4<<",\"finalBytes\":"<<b.bytes()<<",\"identical\":true}\n";return sum==0;}

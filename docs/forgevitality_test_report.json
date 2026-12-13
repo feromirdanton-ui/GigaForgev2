@@ -1,0 +1,37 @@
+{
+  "schema": "gf-vitality-tests-v1",
+  "baseline": "Wave30",
+  "baseline_zip_sha256": "dbdccc491063ef1ff35b91fb71e141e8fcc1cc9205c23fad6d351f7ba208c613",
+  "offline": {
+    "passed": 710,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 342.71,
+    "command": "python -m pytest --confcutdir=tests/offline tests/offline -q"
+  },
+  "native_integration": {
+    "passed": 242,
+    "failed": 0,
+    "skipped": 1,
+    "seconds": 119.49,
+    "command": "GIGAFORGE_RUNTIME_PROFILE=native python -m pytest --noconftest <native integration files in .github/workflows/ci.yml> -q"
+  },
+  "new_tests": {
+    "offline": 21,
+    "integration": 7,
+    "total": 28
+  },
+  "earlier_targeted": {
+    "economy_equilibrium_conductor": 69,
+    "new_offline": 21,
+    "new_integration_final": 7
+  },
+  "compileall": "passed",
+  "live_llm": false,
+  "limitations": [
+    "LangGraph and tree_sitter_python not installed",
+    "mock HTTP provider responses",
+    "no live GigaChat or SWE-bench runs",
+    "both full test sets executed on final Python code"
+  ]
+}

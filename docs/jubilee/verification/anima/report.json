@@ -1,0 +1,12 @@
+{
+  "scope": "Production ANIMA Canvas painter in Chromium; source HTML shell and fixture for comparison; native QML not rendered",
+  "errors": [],
+  "atlas_cards": 8,
+  "atlas_roles": 7,
+  "comparison": {
+    "mae_rgb_0_255": 0.6282399691358025,
+    "max_abs": 226,
+    "pixels_different": 28211,
+    "pixels_total": 1296000
+  }
+}

@@ -73,6 +73,18 @@ class TestTheRunner:
         assert (tmp_path / TASK2.name).is_dir()
         assert (tmp_path / f"{TASK2.name}__attempt1").is_dir()
 
+    def test_per_task_token_budget_is_enforced(self, tmp_path: Path) -> None:
+        budget = 1_500
+        runner = BenchRunner(
+            work_root=tmp_path,
+            tasks=[TASK2],
+            budget_tokens=budget,
+        )
+
+        result = runner.run_all()[0]
+
+        assert result.tokens_in + result.tokens_out <= budget
+
     def test_a_flaky_task_fails_the_gate(self, tmp_path: Path) -> None:
         """A task that passes 1 of 2 attempts is not a pass."""
         fixture = TASK2

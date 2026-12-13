@@ -1,0 +1,352 @@
+{
+  "schema": "gf-neuroscheduler-synthetic-eval-v1",
+  "synthetic": true,
+  "training_tasks": 160,
+  "training_seed": 705,
+  "holdout_seeds": [
+    706,
+    707
+  ],
+  "budget": 300,
+  "task_family_weights": {
+    "train": [
+      55,
+      25,
+      20
+    ],
+    "in_distribution": [
+      55,
+      25,
+      20
+    ],
+    "distribution_shift": [
+      15,
+      15,
+      70
+    ]
+  },
+  "history_sha256": "1941c54f99cbc4cb27190e95d35fc344179a5bb9984db259546343b3a893d3cb",
+  "evaluations": {
+    "in_distribution": {
+      "1": {
+        "fixed": {
+          "solved": 787,
+          "tasks": 1000,
+          "mean_reserved_tokens": 227.8,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              100
+            ],
+            [
+              2,
+              100
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 0,
+            "regressions": 0,
+            "mean_reserved_delta": 0
+          }
+        },
+        "static": {
+          "solved": 893,
+          "tasks": 1000,
+          "mean_reserved_tokens": 193.75,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ],
+            [
+              0,
+              50
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 106,
+            "regressions": 0,
+            "mean_reserved_delta": -34.05
+          }
+        },
+        "adaptive": {
+          "solved": 893,
+          "tasks": 1000,
+          "mean_reserved_tokens": 193.75,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ],
+            [
+              0,
+              50
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 106,
+            "regressions": 0,
+            "mean_reserved_delta": -34.05
+          }
+        }
+      },
+      "2": {
+        "fixed": {
+          "solved": 787,
+          "tasks": 1000,
+          "mean_reserved_tokens": 239.7,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              100
+            ],
+            [
+              2,
+              100
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 0,
+            "regressions": 0,
+            "mean_reserved_delta": 0
+          }
+        },
+        "static": {
+          "solved": 893,
+          "tasks": 1000,
+          "mean_reserved_tokens": 238.4,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 106,
+            "regressions": 0,
+            "mean_reserved_delta": -1.3
+          }
+        },
+        "adaptive": {
+          "solved": 893,
+          "tasks": 1000,
+          "mean_reserved_tokens": 238.4,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 106,
+            "regressions": 0,
+            "mean_reserved_delta": -1.3
+          }
+        }
+      }
+    },
+    "distribution_shift": {
+      "1": {
+        "fixed": {
+          "solved": 639,
+          "tasks": 1000,
+          "mean_reserved_tokens": 210.6,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              100
+            ],
+            [
+              2,
+              100
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 0,
+            "regressions": 0,
+            "mean_reserved_delta": 0
+          }
+        },
+        "static": {
+          "solved": 830,
+          "tasks": 1000,
+          "mean_reserved_tokens": 242.5,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ],
+            [
+              0,
+              50
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 191,
+            "regressions": 0,
+            "mean_reserved_delta": 31.9
+          }
+        },
+        "adaptive": {
+          "solved": 830,
+          "tasks": 1000,
+          "mean_reserved_tokens": 242.5,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ],
+            [
+              0,
+              50
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 191,
+            "regressions": 0,
+            "mean_reserved_delta": 31.9
+          }
+        }
+      },
+      "2": {
+        "fixed": {
+          "solved": 639,
+          "tasks": 1000,
+          "mean_reserved_tokens": 248.8,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              100
+            ],
+            [
+              1,
+              100
+            ],
+            [
+              2,
+              100
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 0,
+            "regressions": 0,
+            "mean_reserved_delta": 0
+          }
+        },
+        "static": {
+          "solved": 830,
+          "tasks": 1000,
+          "mean_reserved_tokens": 284,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 191,
+            "regressions": 0,
+            "mean_reserved_delta": 35.2
+          }
+        },
+        "adaptive": {
+          "solved": 830,
+          "tasks": 1000,
+          "mean_reserved_tokens": 284,
+          "changed_conditional_plans": 0,
+          "initial_plan": [
+            [
+              0,
+              50
+            ],
+            [
+              1,
+              50
+            ],
+            [
+              2,
+              200
+            ]
+          ],
+          "paired_vs_fixed": {
+            "newly_solved": 191,
+            "regressions": 0,
+            "mean_reserved_delta": 35.2
+          }
+        }
+      }
+    }
+  },
+  "planner_microbenchmark": {
+    "tasks": 512,
+    "strategies": 4,
+    "tiers": 4,
+    "iterations": 30,
+    "evaluated_plans": 5304,
+    "median_ms": 10.407836499780387,
+    "p95_ms": 11.324312999931863
+  }
+}

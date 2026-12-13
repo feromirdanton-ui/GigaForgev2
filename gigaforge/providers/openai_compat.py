@@ -1,89 +1,28 @@
-"""OpenAICompatProvider — opt-in adapter for any OpenAI-compatible endpoint.
+"""Text-only OpenAI Chat Completions and model discovery.
 
-This is a STUB adapter proving the provider abstraction is real: GigaForge
-can be pointed at any OpenAI-shape HTTP endpoint (a local vLLM/Ollama server,
-a self-hosted llama.cpp, an OpenRouter gateway, etc.) WITHOUT wrapping
-GigaChat and WITHOUT requiring GigaChat credentials.
-
-Selected via ``GIGAFORGE_PROVIDER=openai`` (NOT the default). Configuration:
-
-    GIGAFORGE_OPENAI_BASE_URL=https://api.openai.com/v1   (or your gateway)
-    GIGAFORGE_OPENAI_API_KEY=sk-...                         (Bearer token)
-    GIGAFORGE_OPENAI_MODEL=gpt-4o-mini                      (default model)
-    GIGAFORGE_OPENAI_MAX_CONTEXT=128000                     (optional)
-
-Capabilities:
-- ``streaming=False`` — stub raises NotImplementedError(streaming).
-- ``function_calling=False`` — stub raises NotImplementedError(functions).
-- ``max_context`` — from env or default 8192.
-
-The non-streaming ``chat()`` and ``list_models()`` use httpx directly, parse
-the OpenAI response shape (``choices[0].message`` + ``usage``), and return
-the same :class:`~gigaforge.client.giga_client.ChatResult` the GigaChat path
-returns — so the agents / pipeline can stay unchanged.
-
-This is the ONLY file in gigaforge/ that talks a non-GigaChat HTTP shape.
-Nowhere in the GigaChat path is this class imported at module load — it is
-loaded lazily by the registry when ``GIGAFORGE_PROVIDER=openai`` is set.
+The adapter sends no OAuth requests, follows no redirects and makes no probes
+during construction. It neither owns retries nor implements tools or streaming.
 """
 from __future__ import annotations
 
 import json
 import os
-import time
 from typing import Any
 
 import httpx
 
-from gigaforge.client.errors import UpstreamError
+from gigaforge.client.errors import AuthError, NetworkError, RequestTimeout, UpstreamError
 from gigaforge.client.giga_client import ChatResult, StreamAccumulator
-from gigaforge.providers.base import (
-    ProviderCapabilities,
-    ProviderError,
-    ProviderNotConfigured,
-)
+from gigaforge.energetics import EnergyBudget, model_attempt
+from gigaforge.provider_probe import verified_context
+from gigaforge.providers.base import ProviderCapabilities, ProviderError, ProviderNotConfigured
+from gigaforge.providers.profiles import resolve_profile
 
 __all__ = ["OpenAICompatProvider"]
 
-# Default model — required; there is no portable "default" OpenAI model.
-_DEFAULT_MODEL = "gpt-4o-mini"
-_DEFAULT_MAX_CONTEXT = 128_000
-
 
 class OpenAICompatProvider:
-    """STUB adapter for any OpenAI-compatible endpoint.
-
-    Construction
-    -------------
-    The constructor accepts explicit kwargs for tests; the
-    :func:`gigaforge.providers.registry.default_registry` factory reads from
-    env when ``GIGAFORGE_PROVIDER=openai``. Raises
-    :class:`ProviderNotConfigured` if either of base_url or api_key is
-    missing.
-
-    Behaviour
-    ---------
-    - ``chat()``: POST ``{base_url}/chat/completions`` with
-      ``Authorization: Bearer {api_key}`` and the OpenAI request shape
-      (``model``, ``messages``, ``temperature``, ``max_tokens``). Parses the
-      OpenAI response into a :class:`ChatResult` (``content``,
-      ``finish_reason``, ``usage``). ``functions`` raises
-      :class:`NotImplementedError` (capability gap surfaced explicitly).
-    - ``list_models()``: GET ``{base_url}/models``, returns a list of
-      ``{"id":..., "owned_by":...}`` dicts (the OpenAI shape).
-    - ``stream_chat()``: raises :class:`NotImplementedError`. The
-      capability flag is ``False`` so callers SHOULD check before invoking.
-    - ``aclose()``: closes the underlying httpx.AsyncClient if we own it.
-
-    Limitations
-    -----------
-    - No streaming. No function-calling. The capability flags reflect this
-      so callers (agents, pipeline) can branch — the GigaChat path is
-      still the only fully-featured provider.
-    - No rate limiting, no metrics sink, no proactive token refresh. The
-      GigaChat path owns those concerns; bringing them to OpenAICompat
-      is a follow-up if/when the abstraction graduates from stub.
-    """
+    """One endpoint and one provider-specific secret for the adapter's lifetime."""
 
     def __init__(
         self,
@@ -94,30 +33,84 @@ class OpenAICompatProvider:
         max_context: int | None = None,
         http_client: httpx.AsyncClient | None = None,
         timeout: float = 300.0,
+        provider: str | None = None,
     ) -> None:
-        base_url = base_url or os.environ.get("GIGAFORGE_OPENAI_BASE_URL", "").strip()
-        api_key = api_key or os.environ.get("GIGAFORGE_OPENAI_API_KEY", "").strip()
-        if not base_url:
-            raise ProviderNotConfigured(
-                "GIGAFORGE_OPENAI_BASE_URL is required when GIGAFORGE_PROVIDER=openai "
-                "(set it to your endpoint, e.g. https://api.openai.com/v1)"
-            )
-        if not api_key:
-            raise ProviderNotConfigured(
-                "GIGAFORGE_OPENAI_API_KEY is required when GIGAFORGE_PROVIDER=openai"
-            )
-        # Strip trailing slash so {base_url}/chat/completions composes cleanly.
-        self._base_url = base_url.rstrip("/")
-        self._api_key = api_key
-        self._model = model or os.environ.get("GIGAFORGE_OPENAI_MODEL", _DEFAULT_MODEL)
-        self._max_context = max_context or int(
-            os.environ.get("GIGAFORGE_OPENAI_MAX_CONTEXT", _DEFAULT_MAX_CONTEXT)
+        # An explicitly supplied URL never inherits a different provider's key.
+        name = provider or ("custom" if base_url is not None else "openai")
+        profile = resolve_profile(
+            name, base_url=base_url, api_key=api_key, model=model, require_ready=False,
+            env={} if provider is None and base_url is not None else None,
         )
+        if profile.protocol != "openai" or not profile.base_url:
+            raise ProviderNotConfigured("Expected an OpenAI-compatible provider and base URL")
+        if profile.needs_key and not profile.has_key:
+            raise ProviderNotConfigured(f"{profile.key_env} is required")
+        self.name = profile.provider
+        self._base_url = profile.base_url
+        self._api_key = profile.api_key
+        self._model = profile.model
+        # A configurable planning ceiling, not a claim about a remote model.
+        try:
+            self._max_context = int(
+                os.getenv(f"GIGAFORGE_{self.name.upper()}_MAX_CONTEXT", "8192")
+                if max_context is None else max_context
+            )
+        except (ValueError, TypeError):
+            raise ProviderNotConfigured("Invalid provider context limit") from None
+        if self._max_context <= 0:
+            raise ProviderNotConfigured("Provider context limit must be positive")
+        bundle = os.getenv("GIGAFORGE_CA_CERT", "") if self._base_url.startswith("https://") else ""
+        try:
+            self._verify = verified_context(bundle) if bundle and http_client is None else True
+        except (OSError, ValueError):
+            raise ProviderNotConfigured("Could not load GIGAFORGE_CA_CERT") from None
+        self._energy = EnergyBudget.from_env()
         self._timeout = timeout
-        self._owns_http = http_client is None
-        self._http = http_client or httpx.AsyncClient(timeout=timeout)
+        self._http = http_client
+        self._closed = False
 
-    # --- public Provider surface -------------------------------------------
+    async def _request(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self._closed:
+            raise ProviderError("Provider is closed")
+        headers = {"Accept": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        # Never inherit another endpoint's cookies, client auth, headers or query
+        # params, even when using an injected client with a shared transport.
+        request = httpx.Request(
+            "GET" if payload is None else "POST", self._base_url + path,
+            headers=headers, json=payload,
+        )
+        try:
+            if self._http is None:
+                # The sync bridge can also run callbacks on temporary event
+                # loops. A connection pool must not outlive its owning loop.
+                async with httpx.AsyncClient(
+                    timeout=self._timeout, trust_env=False, follow_redirects=False, verify=self._verify,
+                ) as client:
+                    response = await client.send(request, follow_redirects=False, auth=None)
+            else:
+                response = await self._http.send(request, follow_redirects=False, auth=None)
+        except httpx.TimeoutException:
+            raise RequestTimeout("Provider request timed out") from None
+        except (httpx.HTTPError, httpx.InvalidURL, OSError):
+            raise NetworkError("Provider request failed") from None
+
+        status = response.status_code
+        if status in {401, 403}:
+            raise AuthError("Provider rejected credentials", status=status, retryable=False)
+        if status != 200:
+            # Do not log bodies, response headers, redirect targets or request URLs.
+            error = UpstreamError(status, f"Provider returned HTTP {status}")
+            error.retryable = status == 429 or 500 <= status < 600
+            raise error
+        try:
+            data = response.json()
+        except (ValueError, RecursionError):
+            raise ProviderError("Provider returned invalid JSON") from None
+        if not isinstance(data, dict) or data.get("error"):
+            raise ProviderError("Invalid provider response")
+        return data
 
     async def chat(
         self,
@@ -131,130 +124,96 @@ class OpenAICompatProvider:
         function_name_hint: str | None = None,
         task_id: str = "",
         phase: str = "unknown",
+        response_format: dict[str, Any] | None = None,
     ) -> ChatResult:
         if stream:
-            raise NotImplementedError(
-                "OpenAICompatProvider does not support stream=True; use "
-                "stream_chat() (also not implemented in this stub). The "
-                "GigaChatProvider is the only streaming-capable built-in provider."
-            )
-        if functions is not None:
-            raise NotImplementedError(
-                "OpenAICompatProvider does not support function-calling in "
-                "this stub. Use the GigaChatProvider for function-calling "
-                "or extend this adapter with tools/tool_choice support."
-            )
+            raise NotImplementedError("Streaming is unavailable for OpenAI-compatible profiles")
+        if functions is not None or function_name_hint is not None:
+            raise NotImplementedError("Function calling is unavailable for OpenAI-compatible profiles")
+        selected = model or self._model
+        if not selected:
+            raise ProviderNotConfigured("An explicit provider model is required")
         payload: dict[str, Any] = {
-            "model": model or self._model,
-            "messages": messages,
-            "temperature": temperature,
+            "model": selected, "messages": messages, "temperature": temperature,
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if response_format is not None:
+            if response_format.get("type") == "json_schema" and "json_schema" not in response_format:
+                # The harness uses GigaChat's flat envelope and open-ended
+                # object schemas, not OpenAI's strict JSON Schema subset.
+                # Preserve the schema as guidance and the agent's own local
+                # validation. Do not silently restrict open argument objects.
+                schema = response_format.get("schema") or response_format.get("schema_")
+                if not isinstance(schema, dict) or schema.get("type") != "object":
+                    raise ProviderError("Expected a JSON object schema")
+                payload["messages"] = [*messages, {
+                    "role": "user",
+                    "content": "Return one JSON object matching: " + json.dumps(schema, ensure_ascii=False),
+                }]
+            else:
+                payload["response_format"] = response_format
 
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self._api_key}",
-        }
-        try:
-            resp = await self._http.post(
-                f"{self._base_url}/chat/completions",
-                json=payload,
-                headers=headers,
-            )
-        except (httpx.TimeoutException, httpx.NetworkError) as exc:
-            raise UpstreamError(None, f"openai_compat network error: {exc}") from exc
-
-        if resp.status_code != 200:
-            raise UpstreamError(resp.status_code, resp.text[:500])
-
-        try:
-            data = resp.json()
-        except (json.JSONDecodeError, ValueError) as exc:
-            raise ProviderError(f"openai_compat: invalid JSON response: {exc}") from exc
-
+        with model_attempt(self._energy, payload) as receipt:
+            data = await self._request("/chat/completions", payload)
+            receipt.observe(data.get("usage"))
         return self._parse_chat_response(data)
 
     async def list_models(self) -> list[dict[str, Any]]:
-        headers = {"Authorization": f"Bearer {self._api_key}"}
-        try:
-            resp = await self._http.get(f"{self._base_url}/models", headers=headers)
-        except (httpx.TimeoutException, httpx.NetworkError) as exc:
-            raise UpstreamError(None, f"openai_compat network error: {exc}") from exc
-        if resp.status_code != 200:
-            raise UpstreamError(resp.status_code, resp.text[:500])
-        body = resp.json()
-        if isinstance(body, dict):
-            data = body.get("data", [])
-            return [
-                {"id": m.get("id", ""), "owned_by": m.get("owned_by", "openai")}
-                for m in data
-                if isinstance(m, dict)
-            ]
-        return []
+        data = (await self._request("/models")).get("data")
+        if not isinstance(data, list):
+            raise ProviderError("Invalid provider model list")
+        rows = []
+        for item in data:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
+                raise ProviderError("Invalid provider model ID")
+            rows.append({"id": item["id"], "owned_by": item.get("owned_by") or self.name})
+        return rows
 
-    def stream_chat(
-        self,
-        messages: list[dict[str, Any]],
-        *,
-        model: str | None = None,
-        temperature: float = 0.2,
-        max_tokens: int | None = None,
-        functions: list[dict[str, Any]] | None = None,
-        function_name_hint: str | None = None,
-        task_id: str = "",
-        phase: str = "unknown",
-    ) -> StreamAccumulator:
-        raise NotImplementedError(
-            "OpenAICompatProvider.stream_chat is not implemented in this stub. "
-            "Use the GigaChatProvider for SSE streaming."
-        )
+    def stream_chat(self, *args: Any, **kwargs: Any) -> StreamAccumulator:
+        raise NotImplementedError("Streaming is unavailable for OpenAI-compatible profiles")
+
+    async def count_tokens(self, messages: list[dict[str, Any]], *, model: str = "") -> None:
+        # There is no portable token-count endpoint for this protocol.
+        return None
 
     async def aclose(self) -> None:
-        if self._owns_http:
-            aclose = getattr(self._http, "aclose", None)
-            if aclose is not None:
-                try:
-                    await aclose()
-                except Exception:  # noqa: BLE001 — best-effort
-                    pass
+        self._closed = True  # injected clients remain owned by the caller
 
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities(
-            streaming=False,
-            function_calling=False,
-            max_context=self._max_context,
+            streaming=False, function_calling=False, max_context=self._max_context,
             default_model=self._model,
         )
 
-    # --- internals ---------------------------------------------------------
-
     @staticmethod
     def _parse_chat_response(data: dict[str, Any]) -> ChatResult:
-        """Parse the OpenAI response shape into a :class:`ChatResult`."""
-        choices = data.get("choices") or []
-        msg: dict[str, Any] = {}
-        finish_reason: str | None = None
-        if choices and isinstance(choices[0], dict):
-            msg = choices[0].get("message") or {}
-            finish_reason = choices[0].get("finish_reason")
-        content = msg.get("content") or ""
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ProviderError("Expected a chat completion")
+        choice = choices[0]
+        msg = choice.get("message")
+        if not isinstance(msg, dict) or msg.get("role", "assistant") != "assistant":
+            raise ProviderError("Expected an assistant message")
+        if msg.get("function_call") or msg.get("tool_calls") or msg.get("refusal"):
+            raise ProviderError("Provider did not return a plain text answer")
+        reason = choice.get("finish_reason")
+        if reason not in (None, "stop"):
+            raise ProviderError("Provider did not complete its answer")
+        content = msg.get("content")
         if isinstance(content, list):
-            # OpenAI vision models return content as a list of parts.
-            content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+            if not all(
+                isinstance(part, dict) and part.get("type", "text") == "text"
+                and isinstance(part.get("text"), str) for part in content
+            ):
+                raise ProviderError("Expected text content parts")
+            content = "".join(part["text"] for part in content)
+        if not isinstance(content, str) or not content.strip():
+            raise ProviderError("Provider returned no text")
         usage = data.get("usage")
-        return ChatResult(
-            content=content,
-            function_call=msg.get("function_call") or None,
-            usage=usage,
-            finish_reason=finish_reason,
-            estimated=False,
-        )
-
-    # Convenience for the MCP / runtime wiring: a stable string repr.
-    def __repr__(self) -> str:  # pragma: no cover - trivial
-        return f"OpenAICompatProvider(base_url={self._base_url!r}, model={self._model!r})"
-
-
-# Silence unused-import lint for time — kept for future latency tracking.
-_ = time
+        if usage is not None and (not isinstance(usage, dict) or any(
+            type(usage[key]) is not int or not 0 <= usage[key] < 2**63
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens") if key in usage
+        )):
+            raise ProviderError("Invalid provider usage")
+        return ChatResult(content=content, usage=usage, finish_reason=reason, estimated=False)

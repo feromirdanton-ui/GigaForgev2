@@ -1,0 +1,41 @@
+{
+  "wave": 15,
+  "name": "ForgeUnity",
+  "base": "Wave14",
+  "offline_regression": {
+    "passed": 316,
+    "failed": 0,
+    "duration_s": 196.34,
+    "note": "run started before final integration-only adjustments"
+  },
+  "new_integration": {
+    "passed": 21,
+    "failed": 0,
+    "duration_s": 0.63
+  },
+  "combined_native_integration": {
+    "passed": 67,
+    "skipped": 1,
+    "failed": 0,
+    "duration_s": 1.54,
+    "note": "includes the 21 new tests; not additive"
+  },
+  "reference_dependency_guard": {
+    "passed": 2,
+    "deselected": 1
+  },
+  "cli_help_exit": 0,
+  "python": "3.13.5",
+  "langgraph_available": false,
+  "tree_sitter_python_available": false,
+  "live_model_calls": 0,
+  "limitations": [
+    "reference parity test skipped because LangGraph unavailable",
+    "one initial reference-profile startup test failed because pip could not resolve the package index; passed under native profile",
+    "full product suite and remote CI not executed",
+    "no live GigaChat benchmark",
+    "native Goal does not automatically resume unfinished episodes",
+    "normal package installation still lists LangGraph dependencies",
+    "GoalWorkspace publication is not ForgeTransactions publication"
+  ]
+}

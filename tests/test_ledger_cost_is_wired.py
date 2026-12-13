@@ -75,3 +75,21 @@ class TestTheHarnessActuallyCallsIt:
         assert "_ledger_model" in source, (
             "the ledger needs a model name to look up a price"
         )
+
+
+def test_mixed_model_graph_receipts_are_priced_individually():
+    from types import SimpleNamespace
+    from gigaforge.core.cost import PriceTable
+    from gigaforge.harness import Harness
+    from gigaforge.harness.ledger import RunLedger
+
+    models = ['GigaChat-2-Pro', 'GigaChat-2-Max']
+    result = SimpleNamespace(llm_calls=2, steps=[
+        {'step_idx': i, 'llm_usage': {'model': model, 'tokens_in': 1000, 'tokens_out': 500}}
+        for i, model in enumerate(models)
+    ])
+    ledger = RunLedger(run_id='r', goal='g', engine='langgraph')
+    Harness()._record_result(ledger, result)
+    assert ledger.tokens_in == 2000 and ledger.tokens_out == 1000
+    assert ledger.llm_calls == 2
+    assert ledger.cost_micros == sum(PriceTable.from_env().cost_micros(m, 1000, 500) for m in models)

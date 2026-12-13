@@ -1,0 +1,21 @@
+Python 3.13.5. No provider calls.
+
+Accumulated offline run (before adding two final inspection/tool-switch cases):
+........................................................................ [ 32%]
+........................................................................ [ 65%]
+........................................................................ [ 98%]
+...                                                                      [100%]
+219 passed in 139.62s (0:02:19)
+
+After adding the inspection CLI and explicit SearchContextTool opt-in test:
+python -m pytest --confcutdir=tests/offline tests/offline/test_evidence_vm.py tests/offline/test_context_compiler.py -q
+..............................................                           [100%]
+46 passed in 0.23s
+
+221 distinct cases passed across these overlapping runs (197 prior + 24 new).
+The complete 221-case suite was not rerun as one command after adding the final two cases.
+The real Git portfolio receipt/reverify tamper scenario also passed separately (1 passed).
+
+Full product integration attempt:
+ERROR: LangGraph is a required runtime dependency. Install project dependencies with `python -m pip install -e .` before running tests.
+

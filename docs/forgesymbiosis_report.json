@@ -1,0 +1,507 @@
+{
+  "schema": "gf-symbiosis-replay-v1",
+  "scenario": "constructed source-observation contract; three of four cases lack fresh complete evidence",
+  "live_llm": false,
+  "transport": "httpx.MockTransport",
+  "iterations_per_case": 5,
+  "summary": {
+    "completion": {
+      "model_attempts": 40,
+      "worktrees": 40,
+      "charged_allocation_units": 9280,
+      "qualified_followups": 5,
+      "unqualified_followups": 15,
+      "median_seconds": 0.0435653189997538
+    },
+    "evidence": {
+      "model_attempts": 25,
+      "worktrees": 30,
+      "charged_allocation_units": 5800,
+      "qualified_followups": 5,
+      "unqualified_followups": 0,
+      "median_seconds": 0.032183088500460144
+    }
+  },
+  "trials": [
+    {
+      "pair": 0,
+      "scenario": "valid",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.05059059700033686,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.04367960200033849,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 0,
+      "scenario": "missing",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.03723212600016268,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.02387353500125755,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 0,
+      "scenario": "partial",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.044167301999550546,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.02331125099954079,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 0,
+      "scenario": "stale",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.03718578599909961,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.032754583000496496,
+        "model_attempts": 1,
+        "worktrees": 2,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence stale or unavailable in recipient"
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "valid",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.03850515200065274,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "completion": {
+        "seconds": 0.049114653000287944,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "missing",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.024815555998429772,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      },
+      "completion": {
+        "seconds": 0.04668438599946967,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "partial",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.026396217001092737,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      },
+      "completion": {
+        "seconds": 0.0498189320005622,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "stale",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.03511390399944503,
+        "model_attempts": 1,
+        "worktrees": 2,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence stale or unavailable in recipient"
+      },
+      "completion": {
+        "seconds": 0.04296333599995705,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "valid",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.04120096099904913,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.04156866999983322,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "missing",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.03578226799982076,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.027707145000022138,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "partial",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.039045978999638464,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.025080031000470626,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "stale",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.04107121499873756,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.03506345200003125,
+        "model_attempts": 1,
+        "worktrees": 2,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence stale or unavailable in recipient"
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "valid",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.038972371999989264,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "completion": {
+        "seconds": 0.03757065100035106,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "missing",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.024203858998589567,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      },
+      "completion": {
+        "seconds": 0.041739398999197874,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "partial",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.03161159400042379,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      },
+      "completion": {
+        "seconds": 0.04810423900016758,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "stale",
+      "order": [
+        "evidence",
+        "completion"
+      ],
+      "evidence": {
+        "seconds": 0.04054398799962655,
+        "model_attempts": 1,
+        "worktrees": 2,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence stale or unavailable in recipient"
+      },
+      "completion": {
+        "seconds": 0.04782440700000734,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "valid",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.05072848999952839,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.05326602999957686,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "missing",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.04841698100062786,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.024077437999949325,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "partial",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.05489205200137803,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.02972777099967061,
+        "model_attempts": 1,
+        "worktrees": 1,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence missing or conflicting"
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "stale",
+      "order": [
+        "completion",
+        "evidence"
+      ],
+      "completion": {
+        "seconds": 0.0405708689995663,
+        "model_attempts": 2,
+        "worktrees": 2,
+        "followup_started": true,
+        "charged_allocation_units": 464,
+        "followup_error": ""
+      },
+      "evidence": {
+        "seconds": 0.04160103899994283,
+        "model_attempts": 1,
+        "worktrees": 2,
+        "followup_started": false,
+        "charged_allocation_units": 232,
+        "followup_error": "required predecessor evidence stale or unavailable in recipient"
+      }
+    }
+  ]
+}

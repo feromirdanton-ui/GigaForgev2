@@ -1,0 +1,88 @@
+{
+  "schema": "gf-compass-local-v1",
+  "iterations_per_fixture": 200,
+  "rows": [
+    {
+      "fixture": "palette",
+      "files": 1,
+      "bytes": 36,
+      "final_checker": {
+        "median_us": 37.537,
+        "p95_us": 66.34
+      },
+      "snapshot_and_hint": {
+        "median_us": 114.347,
+        "p95_us": 163.396
+      },
+      "hint_chars": 552,
+      "met": [
+        "colour 'cyan'"
+      ],
+      "missing": [
+        "colour 'magenta'"
+      ],
+      "measurements": [],
+      "snapshot": "4880ef6ba53f0967f3106d34509f986e2c23c0556fa6020216ea8c2f683e15f6"
+    },
+    {
+      "fixture": "exact_words",
+      "files": 1,
+      "bytes": 2880,
+      "final_checker": {
+        "median_us": 480.019,
+        "p95_us": 580.917
+      },
+      "snapshot_and_hint": {
+        "median_us": 581.497,
+        "p95_us": 680.286
+      },
+      "hint_chars": 668,
+      "met": [],
+      "missing": [
+        "exactly 500 words"
+      ],
+      "measurements": [
+        {
+          "label": "exactly 500 words",
+          "file": "docs/note.txt",
+          "unit": "words",
+          "actual": 480,
+          "minimum": 500,
+          "maximum": 500
+        }
+      ],
+      "snapshot": "f6f4aa7d5d85da27e5b3725191f66baf69dae9789cc24e6b396013b3a14bb4be"
+    },
+    {
+      "fixture": "eight_files",
+      "files": 8,
+      "bytes": 48000,
+      "final_checker": {
+        "median_us": 7209.506,
+        "p95_us": 9100.826
+      },
+      "snapshot_and_hint": {
+        "median_us": 7755.1,
+        "p95_us": 9790.056
+      },
+      "hint_chars": 790,
+      "met": [],
+      "missing": [
+        "exactly 500 words"
+      ],
+      "measurements": [
+        {
+          "label": "exactly 500 words",
+          "file": "docs/note0.txt",
+          "unit": "words",
+          "actual": 1000,
+          "minimum": 500,
+          "maximum": 500
+        }
+      ],
+      "snapshot": "323b67ee6064a29ce07f11a0f0a0207183d83d569933338d4cd48e1f8885ad24"
+    }
+  ],
+  "compass_sha256": "1f5c5cde54fcfab8c9ac869c6b5f2b8954fd842dbcab7964b504f3461ddb813b",
+  "note": "Synthetic bounded fixtures. Timings include local filesystem reads and predicates; early includes hashes, path checks and JSON. No model calls, token-count service, or live billing. Reuses same checker; not a claim of agent quality or task-level speedup."
+}

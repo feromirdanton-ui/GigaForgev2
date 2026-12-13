@@ -13,8 +13,8 @@ keeps working through a list is an assistant.  This module is the loop:
   can be left running while goals are appended by something else;
 * ``Ctrl-C`` stops between goals and leaves the journal consistent.
 
-The chat engine is the driver, so a queued goal and a typed goal take exactly the
-same path through the DAG.
+The caller must supply a task-capable engine. Direct Chat answers and simulated
+steps provide no evidence that a queue item was implemented.
 """
 from __future__ import annotations
 
@@ -124,13 +124,17 @@ def run_queue(
     watching the file, which is the long-running mode.  ``max_goals`` bounds a
     single invocation.
     """
+    if getattr(engine, "mode", None) in {"chat", "demo"}:
+        emit("A task queue requires an explicit task engine, not Chat or a demo.")
+        return 3
+
     path = Path(queue_path) if queue_path else Path(".gigaforge") / "queue.txt"
     if not path.is_file():
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 "# GigaForge goal queue — one goal per line, '#' starts a comment.\n"
-                "# `gigaforge chat --loop` works through this file and resumes where it stopped.\n",
+                "# Use an explicitly configured task engine to process this queue.\n",
                 encoding="utf-8",
             )
         except OSError:

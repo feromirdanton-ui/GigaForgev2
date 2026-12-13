@@ -1,0 +1,259 @@
+{
+  "schema": "gf-causality-replay-v1",
+  "scenario": "six constructed activation conditions; Git patches modify MASK only; independent control/candidate subprocesses",
+  "probe_limit": 3,
+  "repetitions": 1,
+  "live_llm": false,
+  "modes": {
+    "declared": {
+      "resolved_worlds": 3,
+      "total_check_attempts": 30,
+      "mean_remaining": 2.0,
+      "total_seconds": 29.131
+    },
+    "minimax": {
+      "resolved_worlds": 6,
+      "total_check_attempts": 32,
+      "mean_remaining": 1.0,
+      "total_seconds": 32.817
+    }
+  },
+  "worlds": [
+    {
+      "world": "A",
+      "base": "5805ca31ffcc94ffcbbdcd28dd14c888bcf93458",
+      "declared": {
+        "remaining": [
+          "A"
+        ],
+        "attempts": 2,
+        "probes": [
+          "pA"
+        ],
+        "seconds": 2.539549,
+        "plan_sha256": "a04f2190efca16e3549563604485566af80b58480441b7cb0bce2904b464e2a6",
+        "receipts": [
+          "d9ed833818c0c9c8381ff051f96078601adc5a7bf8e989cdad661a3072eafe10"
+        ]
+      },
+      "minimax": {
+        "remaining": [
+          "A"
+        ],
+        "attempts": 4,
+        "probes": [
+          "balanced",
+          "pA"
+        ],
+        "seconds": 4.791372,
+        "plan_sha256": "ffbedbf6119ed3ef6c5c5e498db4fb4d6a7332e12add1853c1afb2c57b28143b",
+        "receipts": [
+          "d33ae9fbf19ba85b2fecca592cdb5e066058137ee1590898a610c1bb986f03a7",
+          "9df0beceeb39a22b587b253df659a65421a437c1667d14b01e4e9178d87af925"
+        ]
+      }
+    },
+    {
+      "world": "B",
+      "base": "929c8750480361d5bc902dfcf991931fc7e775d5",
+      "minimax": {
+        "remaining": [
+          "B"
+        ],
+        "attempts": 6,
+        "probes": [
+          "balanced",
+          "pA",
+          "pB"
+        ],
+        "seconds": 5.986174,
+        "plan_sha256": "3626a83bda8d6aa56d915f5ee7029f7c7fcc053664f76724c045fbe29d4afb43",
+        "receipts": [
+          "8b65f540baac2507935dad9a209e276aa95c69252a158140e42f7f7badb99db8",
+          "e22bbeb7848f2688841890fd8cb41958fba1395d514948ff0fb85515e7c735e5",
+          "f71955ef4876c768e2697c1a1311fa8044c8d16296a53846408820ff31b9b3c5"
+        ]
+      },
+      "declared": {
+        "remaining": [
+          "B"
+        ],
+        "attempts": 4,
+        "probes": [
+          "pA",
+          "pB"
+        ],
+        "seconds": 3.858404,
+        "plan_sha256": "b09f97ce3c8b5059410b82c3b71c6681235e8bfa12dec5dc2360165324359117",
+        "receipts": [
+          "5f4e0deea4bc79280ef78987fbbd349656fdc4dce7ee61113f8b2ddf9dadd98e",
+          "5091f0b2db3857582dbf6239c3edf7b119762354b1bf6b6227976f23d68ea759"
+        ]
+      }
+    },
+    {
+      "world": "C",
+      "base": "95d18aa16e9c67735fa82990dd724a93599a26ba",
+      "declared": {
+        "remaining": [
+          "C"
+        ],
+        "attempts": 6,
+        "probes": [
+          "pA",
+          "pB",
+          "pC"
+        ],
+        "seconds": 6.048067,
+        "plan_sha256": "2bb3e2ac1265464f5d39511e09dfa5993413b23d88a9537580918bfea53b863a",
+        "receipts": [
+          "b006206fd4bed6d10529bf91f5068c6527ed51d0b6fc5495b491bad7d96346a2",
+          "edbc739545af4ac1883b3d6c8750d1038e10351e3f34bc674577564097d01f87",
+          "02a9dcd3cc656ef017c42d361468203d959e13ebdee7130fde4aa864d8b5d91e"
+        ]
+      },
+      "minimax": {
+        "remaining": [
+          "C"
+        ],
+        "attempts": 6,
+        "probes": [
+          "balanced",
+          "pA",
+          "pB"
+        ],
+        "seconds": 6.463445,
+        "plan_sha256": "d961d26d2c309bc9bf4cc638b7005456587cb73c580b40941300ffb3f60b04a0",
+        "receipts": [
+          "5fb199c59254ccfc5566ba79d6c0e3aa3c85ee4fb738a29091b38da0ad49e710",
+          "f5e1eca6e1537ed5888c9c2e830c5c852960e5ee9e96fb5557690de0e3d666c2",
+          "b3e3724ad1e1e4f25aa3ceea0e7c84086ad7ab363b5f50ba408f7a1f62f3a0a4"
+        ]
+      }
+    },
+    {
+      "world": "D",
+      "base": "2e1dadd48d94324ce9b43bb7496ffb0a5265e2fc",
+      "minimax": {
+        "remaining": [
+          "D"
+        ],
+        "attempts": 4,
+        "probes": [
+          "balanced",
+          "pD"
+        ],
+        "seconds": 4.61744,
+        "plan_sha256": "47a46c57d9ccfa9c049756643010644a76e14b304ec10379f2de4f05f1bce078",
+        "receipts": [
+          "6caeba5c39545680409037ede94a4880400cb2e759aeaf3ad1addeee614a4557",
+          "61567b85a7ed3a2ac322982e47d4b8daafa30bf79c89627200f7a682902fb3df"
+        ]
+      },
+      "declared": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempts": 6,
+        "probes": [
+          "pA",
+          "pB",
+          "pC"
+        ],
+        "seconds": 5.435507,
+        "plan_sha256": "8f7143a50d0d1bd458a2b8cd712c8007c8d848c483afe2e241f195fed4db6117",
+        "receipts": [
+          "b04edd9524cc6df1bce48618202bc86ba8159ff6f69dfc54ac6c53d5c987e427",
+          "5c298d0b8566e1ec208de79459a91b0faffa46d9e68e1709161c090ff2ea651f",
+          "e2219c6763df243afeba88557b5ff438518e20af7bb5b6600a5c5bb40d0ef04b"
+        ]
+      }
+    },
+    {
+      "world": "E",
+      "base": "9444d178afbac7bc5c9a81e9d6ba55ad51966c5a",
+      "declared": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempts": 6,
+        "probes": [
+          "pA",
+          "pB",
+          "pC"
+        ],
+        "seconds": 5.35344,
+        "plan_sha256": "d04af2570b8a5aa303d417777e25213e390dbf579b9c6e4c13de77ab3d7c51c3",
+        "receipts": [
+          "45887ea1eb539c7cf11f5ccf92c809b8496501e23f0e2b4f1846b244762c506b",
+          "78e4f099459d08cb233690c9c94837226dbfd3dbed4811b5d808e4361e2aff0b",
+          "336f49ce25c972332782a3d6eea1f6605967cc4ec6dcba6757a01e6e5e1fe34d"
+        ]
+      },
+      "minimax": {
+        "remaining": [
+          "E"
+        ],
+        "attempts": 6,
+        "probes": [
+          "balanced",
+          "pD",
+          "pE"
+        ],
+        "seconds": 5.394665,
+        "plan_sha256": "bc9124b44cea6ac6f0422c51338379f4aa6d5d564c957abac61b47e95de1aa44",
+        "receipts": [
+          "34c26c4f6a9253ad7f556b32e34cd6e9e9452acbf1824f6259f99c11b525449f",
+          "a569ceba7868b9d7c9bfa5d3e7ed8f6d0deee8464332e68934ba8d3d08eff229",
+          "c528d34e532acb83250c5a0879f910ba77e641688dab552e56e4df8f71e32628"
+        ]
+      }
+    },
+    {
+      "world": "F",
+      "base": "ba833f5c92ea8f4ff26ff6773ed4d4aadb2957ab",
+      "minimax": {
+        "remaining": [
+          "F"
+        ],
+        "attempts": 6,
+        "probes": [
+          "balanced",
+          "pD",
+          "pE"
+        ],
+        "seconds": 5.563793,
+        "plan_sha256": "350aabbc64e888c6262d1f13ee34f6a2c3d139080dd97db35e8695dea10e3048",
+        "receipts": [
+          "9c5b60b69cf6a5363ba679e955828e2c19e11113f8d184662ccc1954509ecdca",
+          "4c5752e185077022358135b92f787d955b222a89436f8327cea1c7c5c853e9e1",
+          "7ad4a6a00bcb2979681bfb172fa60b48ca5603f065ed75428b21cf7d2b5212e2"
+        ]
+      },
+      "declared": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempts": 6,
+        "probes": [
+          "pA",
+          "pB",
+          "pC"
+        ],
+        "seconds": 5.896363,
+        "plan_sha256": "cbfeb9b973f3f8151a3df8ef2f02b69230e181d93e05d7c0ba5994dcdc9466bf",
+        "receipts": [
+          "3c22f18d75663d4160639360f5fc1f56cc7b9b27566d55a7e69f27e724f24c76",
+          "337e1a8d72c25fc2b6a9340c46331276ecfb4d8ba5583aded5e37c58b388c855",
+          "594782ec4cd94824151d89da785570e0d09f149cd9b7a06671280ef99f006e84"
+        ]
+      }
+    }
+  ]
+}

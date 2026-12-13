@@ -1,0 +1,16 @@
+{
+  "scope": "HTML proxy; production storage, preview, JS; temporary project and static HARMONIA background; no native Qt or agent",
+  "twoFilePreviews": true,
+  "twoRecordPreviews": true,
+  "fourCardLimit": true,
+  "reorderPersisted": true,
+  "reloadClearsSnapshots": true,
+  "singleColumn": true,
+  "viewportWidths": [
+    640,
+    1024,
+    1440
+  ],
+  "removalLeavesFile": true,
+  "pageErrors": []
+}

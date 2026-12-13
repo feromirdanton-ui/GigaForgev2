@@ -1,0 +1,1 @@
+{"exactFileSearches":1200,"pinCap":8,"duplicates":true,"staleReferences":true,"summaryUnknown":true,"metadataReasons":true,"relatedArtifacts":true,"bilingual":true}

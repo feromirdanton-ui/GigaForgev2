@@ -1,0 +1,220 @@
+{
+  "data": {
+    "tasks": [
+      {
+        "id": "cf908c6d7fd7428e867539fcdcc1f511",
+        "title": "Исследование",
+        "state": "done",
+        "blocked": [],
+        "layer": 1,
+        "deps": []
+      },
+      {
+        "id": "96a7a96b91d84ca69f74cd07e4b6f9f4",
+        "title": "Архитектура",
+        "state": "done",
+        "blocked": [],
+        "layer": 2,
+        "deps": [
+          "cf908c6d7fd7428e867539fcdcc1f511"
+        ]
+      },
+      {
+        "id": "a7289767e32f40afa107d407b526c446",
+        "title": "Интеграция Intellectus",
+        "state": "doing",
+        "blocked": [],
+        "layer": 3,
+        "deps": [
+          "96a7a96b91d84ca69f74cd07e4b6f9f4"
+        ]
+      },
+      {
+        "id": "31a04c7d134946129c4cc0cdc7cd640a",
+        "title": "Проверка интерфейса",
+        "state": "todo",
+        "blocked": [
+          "a7289767e32f40afa107d407b526c446"
+        ],
+        "layer": 4,
+        "deps": [
+          "a7289767e32f40afa107d407b526c446"
+        ]
+      },
+      {
+        "id": "a527440d9ec344d7aa54d1de80173181",
+        "title": "Документация",
+        "state": "todo",
+        "blocked": [
+          "a7289767e32f40afa107d407b526c446"
+        ],
+        "layer": 4,
+        "deps": [
+          "a7289767e32f40afa107d407b526c446"
+        ]
+      },
+      {
+        "id": "b64234bb3f014d0885e82cc570595118",
+        "title": "Визуальный атлас",
+        "state": "todo",
+        "blocked": [],
+        "layer": 1,
+        "deps": []
+      },
+      {
+        "id": "2b477a2e6d4349d79e6ef2b9be732981",
+        "title": "Финальная приёмка",
+        "state": "todo",
+        "blocked": [
+          "31a04c7d134946129c4cc0cdc7cd640a",
+          "a527440d9ec344d7aa54d1de80173181",
+          "b64234bb3f014d0885e82cc570595118"
+        ],
+        "layer": 5,
+        "deps": [
+          "31a04c7d134946129c4cc0cdc7cd640a",
+          "a527440d9ec344d7aa54d1de80173181",
+          "b64234bb3f014d0885e82cc570595118"
+        ]
+      }
+    ],
+    "artifacts": [
+      {
+        "id": "76f93b6cf0fa40ac9f64440af712155f",
+        "task": "a7289767e32f40afa107d407b526c446",
+        "path": "gigaforge/desktop/qml/IntellectusPage.qml",
+        "size": 20064
+      },
+      {
+        "id": "7530df600261458c81aec53f3d8166ca",
+        "task": "a7289767e32f40afa107d407b526c446",
+        "path": "gigaforge/desktop/qml/Intellectus.js",
+        "size": 4671
+      },
+      {
+        "id": "9edc985317bf4727b6113dc1f2f57e05",
+        "task": "a7289767e32f40afa107d407b526c446",
+        "path": "gigaforge/desktop/intellectus.py",
+        "size": 8940
+      }
+    ],
+    "sessions": [
+      {
+        "id": "6caf37867ac14453b85f796d0de67076",
+        "title": "Рабочий редактор",
+        "kind": "bookmark",
+        "chat": "",
+        "page": "files",
+        "file": "gigaforge/desktop/qml/IntellectusPage.qml"
+      },
+      {
+        "id": "ac427380a4e443f29572aeafee8ea048",
+        "title": "Проверка архитектуры",
+        "kind": "template",
+        "chat": "",
+        "page": "forge",
+        "file": ""
+      },
+      {
+        "id": "8f60e8561dfc4886bdeb9bd48460483e",
+        "title": "Архитектура интеллектуальной среды",
+        "kind": "draft",
+        "chat": "chat-1",
+        "page": "forge",
+        "file": ""
+      }
+    ],
+    "runs": [
+      {
+        "id": "fcc3bd21ed6d421e81ab74873dc207e2",
+        "title": "Визуальный атлас",
+        "task": "b64234bb3f014d0885e82cc570595118",
+        "displayState": "unconfirmed",
+        "review": "unreviewed",
+        "session": ""
+      },
+      {
+        "id": "b95352ae75ea4dfd94e631168609f52f",
+        "title": "Интеграция Intellectus",
+        "task": "a7289767e32f40afa107d407b526c446",
+        "displayState": "ended",
+        "review": "unreviewed",
+        "session": ""
+      }
+    ],
+    "recommendations": [
+      "b64234bb3f014d0885e82cc570595118",
+      "a7289767e32f40afa107d407b526c446"
+    ],
+    "decisions": 0,
+    "errors": {}
+  },
+  "pins": [
+    {
+      "key": "file:gigaforge/desktop/qml/IntellectusPage.qml",
+      "kind": "file",
+      "id": "gigaforge/desktop/qml/IntellectusPage.qml",
+      "title": "IntellectusPage.qml"
+    },
+    {
+      "key": "mission:a7289767e32f40afa107d407b526c446",
+      "kind": "mission",
+      "id": "a7289767e32f40afa107d407b526c446",
+      "title": "Интеграция Intellectus"
+    },
+    {
+      "key": "session:ac427380a4e443f29572aeafee8ea048",
+      "kind": "session",
+      "id": "ac427380a4e443f29572aeafee8ea048",
+      "title": "Проверка архитектуры"
+    }
+  ],
+  "selected": "a7289767e32f40afa107d407b526c446",
+  "files": [
+    {
+      "path": "gigaforge/desktop/qml/Main.qml",
+      "name": "Main.qml"
+    },
+    {
+      "path": "gigaforge/desktop/qml/IntellectusPage.qml",
+      "name": "IntellectusPage.qml"
+    },
+    {
+      "path": "gigaforge/desktop/qml/Intellectus.js",
+      "name": "Intellectus.js"
+    },
+    {
+      "path": "gigaforge/desktop/intellectus.py",
+      "name": "intellectus.py"
+    },
+    {
+      "path": "gigaforge/desktop/qml/OrchestraDock.qml",
+      "name": "OrchestraDock.qml"
+    },
+    {
+      "path": "gigaforge/assets/gigaforge-mark.png",
+      "name": "gigaforge-mark.png"
+    },
+    {
+      "path": "ORCHESTRA_EXECUTION_RU.md",
+      "name": "ORCHESTRA_EXECUTION_RU.md"
+    },
+    {
+      "path": "tests/test_intellectus.py",
+      "name": "test_intellectus.py"
+    }
+  ],
+  "library": [
+    {
+      "path": "ORCHESTRA_EXECUTION_RU.md"
+    }
+  ],
+  "attachments": [
+    {
+      "relative": "gigaforge/desktop/qml/IntellectusPage.qml"
+    }
+  ],
+  "openPath": "gigaforge/desktop/qml/Main.qml",
+  "draft": "8f60e8561dfc4886bdeb9bd48460483e",
+  "template": "ac427380a4e443f29572aeafee8ea048"
+}

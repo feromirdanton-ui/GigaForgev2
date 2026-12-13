@@ -4,13 +4,12 @@ The client never talks to ``requests`` directly. It talks to :class:`Transport`,
 which returns a :class:`Response`. That keeps the client testable without a network
 and makes the TLS policy explicit in exactly one place.
 
-Note the deliberate difference from the reference ``app.py``: ``verify`` follows
-``config.tls_verify`` (default ``False`` for current GigaChat API compatibility), and
-the connection pool is sized instead of relying on one global session.
+TLS verification defaults to on. An explicit provider CA bundle takes precedence.
 """
 from __future__ import annotations
 
 import json as _json
+import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Optional
 
@@ -59,6 +58,20 @@ class Response:
         return default
 
     # -- streaming -------------------------------------------------------------
+    def iter_bytes(self, chunk_size: int = 8192) -> Iterator[bytes]:
+        """Expose raw chunks before requests buffers or decodes an entire SSE line."""
+        if self._raw is None and self._body is not None:
+            yield self._body
+        elif hasattr(self._raw, "iter_content"):
+            try:
+                yield from self._raw.iter_content(chunk_size=chunk_size, decode_unicode=False)
+            except Exception as exc:
+                raise error_for_exception(exc) from exc
+        else:
+            # Compatibility for injected line-only response doubles.
+            for line in self.iter_lines(chunk_size):
+                yield (line + "\n").encode()
+
     def iter_lines(self, chunk_size: int = 8192) -> Iterator[str]:
         """Yield decoded lines. Never yields a trailing empty line twice."""
         if self._raw is not None:
@@ -128,6 +141,10 @@ class RequestsTransport(Transport):
 
     def request(self, method, url, *, headers=None, params=None, json_body=None,
                 data=None, timeout=None, stream=False) -> Response:
+        authenticated = any(name.lower() == "authorization" for name in (headers or {}))
+        allow_redirects = not (
+            authenticated or (method.upper() == "POST" and os.getenv("GIGAFORGE_ENERGY_LEDGER"))
+        )
         try:
             raw = self._session.request(
                 method,
@@ -138,7 +155,8 @@ class RequestsTransport(Transport):
                 data=data,
                 timeout=timeout,
                 stream=stream,
-                verify=bool(getattr(self._config, "tls_verify", True)),
+                verify=getattr(self._config, "ca_bundle", "") or bool(getattr(self._config, "tls_verify", True)),
+                allow_redirects=allow_redirects,
             )
         except Exception as exc:
             raise error_for_exception(exc)

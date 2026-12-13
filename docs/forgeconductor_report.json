@@ -1,0 +1,263 @@
+{
+  "schema": "gf-conductor-replay-v1",
+  "scenario": "constructed three-actor dependency graph with scripted waits and real Git worktrees",
+  "live_llm": false,
+  "collective": "off",
+  "declared_wait_seconds": {
+    "scan": 0.05,
+    "independent": 0.25,
+    "followup": 0.25
+  },
+  "pairs": 5,
+  "summary": {
+    "wave_barrier": {
+      "median_seconds": 0.584163408000677,
+      "overlap_pairs": 0,
+      "total_callbacks": 15,
+      "peak_workers": 2
+    },
+    "ready_queue": {
+      "median_seconds": 0.3747345609990589,
+      "overlap_pairs": 5,
+      "total_callbacks": 15,
+      "peak_workers": 2
+    }
+  },
+  "trials": [
+    {
+      "pair": 0,
+      "order": [
+        "wave_barrier",
+        "ready_queue"
+      ],
+      "wave_barrier": {
+        "seconds": 0.5747130939998897,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": false,
+        "events_seconds": {
+          "scan": {
+            "started": 0.04399297099917021,
+            "finished": 0.09408935799910978
+          },
+          "independent": {
+            "started": 0.044255717999476474,
+            "finished": 0.2943602960003773
+          },
+          "followup": {
+            "started": 0.31974802299919247,
+            "finished": 0.5698565189995861
+          }
+        }
+      },
+      "ready_queue": {
+        "seconds": 0.3524213890013925,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": true,
+        "events_seconds": {
+          "scan": {
+            "started": 0.021498938000149792,
+            "finished": 0.07160814500093693
+          },
+          "independent": {
+            "started": 0.034312502000830136,
+            "finished": 0.28542840400041314
+          },
+          "followup": {
+            "started": 0.08298774400100228,
+            "finished": 0.33563152300121146
+          }
+        }
+      }
+    },
+    {
+      "pair": 1,
+      "order": [
+        "ready_queue",
+        "wave_barrier"
+      ],
+      "ready_queue": {
+        "seconds": 0.3777241679999861,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": true,
+        "events_seconds": {
+          "scan": {
+            "started": 0.021066425000753952,
+            "finished": 0.0736729740001465
+          },
+          "independent": {
+            "started": 0.03302791200076172,
+            "finished": 0.28316734500003804
+          },
+          "followup": {
+            "started": 0.08630916000038269,
+            "finished": 0.33654102200125635
+          }
+        }
+      },
+      "wave_barrier": {
+        "seconds": 0.6334395169997151,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": false,
+        "events_seconds": {
+          "scan": {
+            "started": 0.056876447999457014,
+            "finished": 0.10700153899961151
+          },
+          "independent": {
+            "started": 0.057000425998921855,
+            "finished": 0.30955062999964866
+          },
+          "followup": {
+            "started": 0.3783693469995342,
+            "finished": 0.6284979529991688
+          }
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "order": [
+        "wave_barrier",
+        "ready_queue"
+      ],
+      "wave_barrier": {
+        "seconds": 0.584163408000677,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": false,
+        "events_seconds": {
+          "scan": {
+            "started": 0.04431612700136611,
+            "finished": 0.09441030100060743
+          },
+          "independent": {
+            "started": 0.044498172001112835,
+            "finished": 0.294860576001156
+          },
+          "followup": {
+            "started": 0.3282853070013516,
+            "finished": 0.5783763170002203
+          }
+        }
+      },
+      "ready_queue": {
+        "seconds": 0.34937231199910457,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": true,
+        "events_seconds": {
+          "scan": {
+            "started": 0.02316321699981927,
+            "finished": 0.07327685199925327
+          },
+          "independent": {
+            "started": 0.036681004999991274,
+            "finished": 0.28683546199863486
+          },
+          "followup": {
+            "started": 0.0874392829991848,
+            "finished": 0.33753932799845643
+          }
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "order": [
+        "ready_queue",
+        "wave_barrier"
+      ],
+      "ready_queue": {
+        "seconds": 0.38119068200103357,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": true,
+        "events_seconds": {
+          "scan": {
+            "started": 0.017949711000255775,
+            "finished": 0.06807664600091812
+          },
+          "independent": {
+            "started": 0.03355834800095181,
+            "finished": 0.28364726600011636
+          },
+          "followup": {
+            "started": 0.08053530400138698,
+            "finished": 0.33359416900020733
+          }
+        }
+      },
+      "wave_barrier": {
+        "seconds": 0.571027181998943,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": false,
+        "events_seconds": {
+          "scan": {
+            "started": 0.03197622900006536,
+            "finished": 0.08207210599903192
+          },
+          "independent": {
+            "started": 0.032107155999256065,
+            "finished": 0.2822177569996711
+          },
+          "followup": {
+            "started": 0.3160683980004251,
+            "finished": 0.5661607809997804
+          }
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "order": [
+        "wave_barrier",
+        "ready_queue"
+      ],
+      "wave_barrier": {
+        "seconds": 0.5984723560013663,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": false,
+        "events_seconds": {
+          "scan": {
+            "started": 0.034438587999829906,
+            "finished": 0.0845629680006823
+          },
+          "independent": {
+            "started": 0.03456536900011997,
+            "finished": 0.2846709719997307
+          },
+          "followup": {
+            "started": 0.3433646570010751,
+            "finished": 0.5934597049999866
+          }
+        }
+      },
+      "ready_queue": {
+        "seconds": 0.3747345609990589,
+        "peak_workers": 2,
+        "callbacks": 3,
+        "followup_overlaps_independent": true,
+        "events_seconds": {
+          "scan": {
+            "started": 0.019982171999799903,
+            "finished": 0.07290368800022407
+          },
+          "independent": {
+            "started": 0.0322541679997812,
+            "finished": 0.2888663599987922
+          },
+          "followup": {
+            "started": 0.08897294899907138,
+            "finished": 0.3448611780004285
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "base": "GigaForge-Jubilee-Magnum-Opus.zip",
+  "base_files": 1154,
+  "changed": [
+    "TheProject/gigaforge/desktop/qml/IntellectusPage.qml",
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py"
+  ],
+  "preserved": 1151,
+  "added": 15,
+  "python": "238 passed, 2 skipped; isolated --noconftest",
+  "javascript": "17 suites",
+  "qt": "unavailable",
+  "langgraph": "unavailable"
+}

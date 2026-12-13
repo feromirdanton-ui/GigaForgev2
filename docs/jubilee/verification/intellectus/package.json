@@ -1,0 +1,35 @@
+{
+  "base": "GigaForge-Jubilee-Orchestra.zip",
+  "original_files": 1092,
+  "modified": [
+    "TheProject/gigaforge/desktop/cognitio.py",
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml/TaskComposer.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py",
+    "TheProject/gigaforge/desktop/qml/OpusDock.qml",
+    "TheProject/gigaforge/desktop/qml/OrchestraDock.qml"
+  ],
+  "new_files_excluding_manifest": [
+    "TheProject/INTELLECTUS_UNIFIED_RU.md",
+    "TheProject/docs/jubilee/verification/intellectus/browser.json",
+    "TheProject/docs/jubilee/verification/intellectus/compact.png",
+    "TheProject/docs/jubilee/verification/intellectus/fixture.json",
+    "TheProject/docs/jubilee/verification/intellectus/graph.png",
+    "TheProject/docs/jubilee/verification/intellectus/javascript-new.txt",
+    "TheProject/docs/jubilee/verification/intellectus/javascript.txt",
+    "TheProject/docs/jubilee/verification/intellectus/materials.png",
+    "TheProject/docs/jubilee/verification/intellectus/overview.png",
+    "TheProject/docs/jubilee/verification/intellectus/pytest.txt",
+    "TheProject/docs/jubilee/verification/intellectus/sessions.png",
+    "TheProject/docs/jubilee/verification/intellectus/workflow.png",
+    "TheProject/gigaforge/desktop/intellectus.py",
+    "TheProject/gigaforge/desktop/qml/Intellectus.js",
+    "TheProject/gigaforge/desktop/qml/IntellectusPage.qml",
+    "TheProject/gigaforge/desktop/qml/IntellectusShelf.qml",
+    "TheProject/scripts/test_intellectus.js",
+    "TheProject/scripts/verify_intellectus_preview.py",
+    "TheProject/tests/test_intellectus.py"
+  ],
+  "unchanged": 1086,
+  "scope": "Project files; prior archive entries compared by size and CRC then verified byte-for-byte below."
+}

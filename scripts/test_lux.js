@@ -1,0 +1,9 @@
+const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const L=require('../gigaforge/desktop/qml/photonic/lux.js');let cases=0,tones=0;
+for(const intensity of [0,30,94,100,150,NaN])for(const energy of [.3,.66,1,1.8,NaN])for(const agents of [0,1,3,6,99])for(const mode of ['balance','read','compose','observe','verify','quiet'])for(const bloom of [0,75,150]){
+  const t=L.target({intensity,energy,agents,mode,bloom});assert(t.exposure>=.59&&t.exposure<=1.12);assert(t.near>=0&&t.near<=.4&&t.far>=0&&t.far<=.25);if(bloom===0)assert(t.near===0&&t.far===0);cases++;
+}
+for(const r of [0,.001,.1,1,4,16])for(const g of [0,.001,.1,1,4,16])for(const b of [0,.001,.1,1,4,16])for(const e of [.60,.88,1,1.12]){const c=L.tone([r,g,b],e);assert(c.every(v=>Number.isFinite(v)&&v>=0&&v<=1));assert(c.slice(0,3).every(v=>v<=c[3]+1e-12));if(r>g)assert(c[0]>=c[1]);tones++;}
+let a=L.target({intensity:70,agents:0,mode:'observe'}),b=L.target({intensity:150,agents:6,mode:'read'});assert(b.exposure<a.exposure&&b.near<a.near&&b.far<a.far);let live=a;for(let i=0;i<200;i++){const prev=live;live=L.approach(live,b,.025,true);assert(live.exposure<=prev.exposure&&live.exposure>=b.exposure);}assert(Math.abs(live.exposure-b.exposure)<1e-8);assert.deepEqual(L.approach(a,b,.025,false),b);
+const c=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/../gigaforge/desktop/qml/JubileeReference.js','utf8').replace(/^\.pragma library\s*/,''),c);const p=c.builtPresets.find(p=>p.name.startsWith('Lux'));assert(c.applyProfile({},p.values).luxOptics);assert(!c.applyProfile({luxOptics:true},c.builtPresets.find(p=>p.name.startsWith('Morphos')).values).luxOptics);assert.equal(c.sanitizeVisual({luxOptics:'true'}).luxOptics,false);
+console.log(JSON.stringify({cases,tones,transitionSteps:200,presetCompatibility:true}));

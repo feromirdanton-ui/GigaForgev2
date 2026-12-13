@@ -233,6 +233,7 @@ class L0Store:
                 )
                 counts["calls"] += 1
 
+            self._invalidate_repo_maps(conn)
         return counts
 
     def remove_file(self, path: str) -> bool:
@@ -251,13 +252,15 @@ class L0Store:
                 "UPDATE l0_files SET deleted_at = ?, symbols = 0, edges = 0 WHERE file_id = ?",
                 (_now(), fid),
             )
+            self._invalidate_repo_maps(conn)
         return True
 
     def purge_file(self, path: str) -> None:
         """Hard-delete a file row (used by tests and ``--prune``)."""
         fid = file_id_for(path)
         with self.transaction() as conn:
-            conn.execute("DELETE FROM l0_files WHERE file_id = ?", (fid,))
+            if conn.execute("DELETE FROM l0_files WHERE file_id = ?", (fid,)).rowcount:
+                self._invalidate_repo_maps(conn)
 
     # ── reads ────────────────────────────────────────────────────────────
     def file_row(self, path: str) -> Optional[sqlite3.Row]:
@@ -503,7 +506,7 @@ class L0Store:
             edges.append((row["src"], row["dst"], float(row["weight"])))
         return sorted(nodes), edges
 
-    def resolve_dangling_edges(self) -> int:
+    def resolve_dangling_edges(self, *, batch_size: int = 512) -> int:
         """Rewrite call edges whose ``dst`` is a bare name into real symbol ids.
 
         The parser can only resolve calls within a single file, so a call to a
@@ -514,37 +517,94 @@ class L0Store:
 
         Returns the number of edges that were resolved.
         """
-        dangling = self.conn.execute(
-            """
-            SELECT e.id, e.src, e.dst, e.line, e.weight, e.file_id
-            FROM l0_edges e
-            LEFT JOIN l0_symbols s ON s.symbol_id = e.dst
-            WHERE e.kind = 'calls' AND s.symbol_id IS NULL
-            """
-        ).fetchall()
-        if not dangling:
-            return 0
+        if batch_size < 1:
+            raise ValueError("batch_size must be positive")
 
-        name_map: dict[str, list[str]] = {}
-        for row in self.conn.execute("SELECT symbol_id, name FROM l0_symbols"):
-            name_map.setdefault(row["name"], []).append(row["symbol_id"])
+        # Keep both the candidate edge set and the name lookup inside SQLite.
+        # The former implementation fetched every dangling call and every
+        # symbol into Python containers, which made memory usage scale with
+        # the entire repository (several GiB on large SWE-bench checkouts).
+        batch_table = "_gigaforge_dangling_edge_batch"
+        self.conn.execute(f"DROP TABLE IF EXISTS temp.{batch_table}")
+        self.conn.execute(
+            f"""
+            CREATE TEMP TABLE {batch_table} (
+              id INTEGER PRIMARY KEY,
+              src TEXT NOT NULL,
+              dst TEXT NOT NULL,
+              line INTEGER NOT NULL,
+              weight REAL NOT NULL,
+              file_id TEXT
+            )
+            """
+        )
 
         resolved = 0
-        with self.transaction() as conn:
-            for edge in dangling:
-                targets = name_map.get(edge["dst"])
-                if not targets:
-                    continue
-                conn.execute("DELETE FROM l0_edges WHERE id = ?", (edge["id"],))
-                for target in targets:
-                    if target == edge["src"]:
-                        continue
+        last_id = 0
+        try:
+            while True:
+                with self.transaction() as conn:
+                    conn.execute(f"DELETE FROM {batch_table}")
                     conn.execute(
-                        "INSERT INTO l0_edges(src, dst, kind, line, weight, file_id) "
-                        "VALUES(?,?,?,?,?,?)",
-                        (edge["src"], target, "calls", edge["line"], edge["weight"], edge["file_id"]),
+                        f"""
+                        INSERT INTO {batch_table}(id, src, dst, line, weight, file_id)
+                        SELECT e.id, e.src, e.dst, e.line, e.weight, e.file_id
+                        FROM l0_edges e
+                        WHERE e.kind = 'calls'
+                          AND e.id > ?
+                          AND NOT EXISTS (
+                            SELECT 1 FROM l0_symbols s WHERE s.symbol_id = e.dst
+                          )
+                        ORDER BY e.id
+                        LIMIT ?
+                        """,
+                        (last_id, batch_size),
                     )
-                resolved += 1
+                    batch = conn.execute(
+                        f"SELECT COUNT(*) AS n, MAX(id) AS max_id FROM {batch_table}"
+                    ).fetchone()
+                    if not batch["n"]:
+                        break
+
+                    last_id = int(batch["max_id"])
+                    matched = int(
+                        conn.execute(
+                            f"""
+                            SELECT COUNT(*)
+                            FROM {batch_table} b
+                            WHERE EXISTS (
+                              SELECT 1 FROM l0_symbols s WHERE s.name = b.dst
+                            )
+                            """
+                        ).fetchone()[0]
+                    )
+                    conn.execute(
+                        f"""
+                        INSERT INTO l0_edges(src, dst, kind, line, weight, file_id)
+                        SELECT b.src, s.symbol_id, 'calls', b.line, b.weight, b.file_id
+                        FROM {batch_table} b
+                        JOIN l0_symbols s ON s.name = b.dst
+                        WHERE s.symbol_id <> b.src
+                        """
+                    )
+                    conn.execute(
+                        f"""
+                        DELETE FROM l0_edges
+                        WHERE id IN (
+                          SELECT b.id
+                          FROM {batch_table} b
+                          WHERE EXISTS (
+                            SELECT 1 FROM l0_symbols s WHERE s.name = b.dst
+                          )
+                        )
+                        """
+                    )
+                    if matched:
+                        resolved += matched
+                        self._invalidate_repo_maps(conn)
+        finally:
+            self.conn.execute(f"DROP TABLE IF EXISTS temp.{batch_table}")
+
         return resolved
 
     def in_degrees(self) -> dict[str, int]:
@@ -632,21 +692,42 @@ class L0Store:
         ).fetchone()
 
     # ── repo map cache ───────────────────────────────────────────────────
+    @staticmethod
+    def _invalidate_repo_maps(conn: sqlite3.Connection) -> None:
+        # Keep invalidation in the same transaction as the file/graph change.
+        conn.execute(
+            "INSERT INTO l0_meta(key, value) VALUES('repo_map_generation', '1') "
+            "ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1"
+        )
+        conn.execute("DELETE FROM l0_repo_map_cache")
+
+    def repo_map_generation(self) -> str:
+        row = self.conn.execute(
+            "SELECT value FROM l0_meta WHERE key = 'repo_map_generation'"
+        ).fetchone()
+        return row[0] if row is not None else "0"
+
     def get_repo_map(self, cache_key: str) -> Optional[sqlite3.Row]:
         return self.conn.execute(
             "SELECT * FROM l0_repo_map_cache WHERE cache_key = ?", (cache_key,)
         ).fetchone()
 
-    def put_repo_map(self, cache_key: str, payload: str, *, tokens: int, symbols: int, rev: str = "") -> None:
+    def put_repo_map(
+        self, cache_key: str, payload: str, *, tokens: int, symbols: int,
+        rev: str = "", generation: str,
+    ) -> None:
         self.conn.execute(
             """
             INSERT INTO l0_repo_map_cache(cache_key, payload, tokens, symbols, built_at, rev)
-            VALUES(?,?,?,?,?,?)
+            SELECT ?,?,?,?,?,?
+            WHERE ? = COALESCE(
+                (SELECT value FROM l0_meta WHERE key = 'repo_map_generation'), '0'
+            )
             ON CONFLICT(cache_key) DO UPDATE SET
               payload=excluded.payload, tokens=excluded.tokens,
               symbols=excluded.symbols, built_at=excluded.built_at, rev=excluded.rev
             """,
-            (cache_key, payload, tokens, symbols, _now(), rev),
+            (cache_key, payload, tokens, symbols, _now(), rev, generation),
         )
 
 

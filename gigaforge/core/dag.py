@@ -625,7 +625,8 @@ class DagExecutor:
                         locals_by_name[name] = local
                         worker_ctx = base.child(extras=dict(extras_snapshot))
                         contexts_by_name[name] = worker_ctx
-                        pending[pool.submit(self._run_node, spec, worker_ctx, local,
+                        from gigaforge.economy import submit_scoped
+                        pending[submit_scoped(pool, self._run_node, spec, worker_ctx, local,
                                             missing_ok=not spec.critical)] = name
                     for future in futures.as_completed(pending):
                         name = pending[future]
@@ -922,7 +923,8 @@ class DagExecutor:
             ctx.raise_if_cancelled()
             return result
 
-        future = pool.submit(invoke)
+        from gigaforge.economy import submit_scoped
+        future = submit_scoped(pool, invoke)
         deadline = time.monotonic() + timeout if timeout and timeout > 0 else None
         try:
             while True:

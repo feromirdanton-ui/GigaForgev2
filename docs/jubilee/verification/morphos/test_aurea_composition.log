@@ -1,0 +1,2 @@
+PASS 653 adaptive layout cases; bounded, non-overlapping nodes/core; hierarchy and frame-rate independence
+PASS profile opt-in, validation, legacy return and preserved motion/panel settings

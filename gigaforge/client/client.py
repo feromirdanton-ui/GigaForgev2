@@ -11,7 +11,7 @@ What this replaces, from the reference ``app.py``:
 app.py           GigaClient
 ===============  ==========================================================
 key in source    ``auth_key`` from env, validated at construction
-``verify=False`` ``tls_verify`` config, default ``False`` for current GigaChat API compatibility
+``verify=False`` ``tls_verify`` config, default ``True``; use a verified CA bundle if needed
 no retries       exponential backoff with jitter, ``Retry-After`` aware
 no throttling    token buckets for RPM/TPM, reconciled against real usage
 ``0`` tokens     ``chars / 4`` fallback, flagged ``estimated=True``
@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence
 
@@ -49,7 +50,7 @@ from .functions import (
 from .metrics import CompositeMetrics, InMemoryMetrics, MetricsSink, NullMetrics
 from .ratelimit import RateLimiter, Reservation
 from .retry import RetryPolicy, parse_retry_after, retry_call
-from .sse import SSEParser
+from .sse import SSEEvent, SSEParser
 from .streaming import StreamAggregator, StreamStats
 from .transport import RequestsTransport, Response, Transport
 from .types import (
@@ -109,6 +110,17 @@ def _headers(token: str, config: ClientConfig, accept_stream: bool) -> Dict[str,
     return headers
 
 
+def _stream_events(response: Response) -> Iterator[SSEEvent]:
+    parser = SSEParser()
+    if hasattr(response, "iter_bytes"):
+        for chunk in response.iter_bytes():
+            yield from parser.feed_chunk(chunk)
+    else:
+        # Keep support for custom transports implementing the original interface.
+        yield from parser.feed_lines(response.iter_lines())
+    yield from parser.flush()
+
+
 class GigaClient:
     """Hardened synchronous client for the GigaChat chat-completions API."""
 
@@ -124,6 +136,8 @@ class GigaClient:
         clock=time.perf_counter,
         validate: bool = True,
     ) -> None:
+        from gigaforge.energetics import EnergyBudget
+        self._energy = EnergyBudget.from_env()
         self.config = (config or ClientConfig.from_env()).validate(require_auth=validate) \
             if validate else (config or ClientConfig.from_env())
         self.metrics = _metrics_for(self.config, metrics)
@@ -244,7 +258,7 @@ class GigaClient:
 
     def _complete_once(self, plan: RequestPlan) -> ChatResult:
         started = self._clock()
-        response, reservation, attempts = self._send_with_retry(plan, stream=False)
+        response, reservation, attempts, _, _ = self._send_with_retry(plan, stream=False)
         elapsed_ms = (self._clock() - started) * 1000.0
 
         payload = response.json()
@@ -328,9 +342,8 @@ class GigaClient:
             request_id=request_id,
         )
         started = self._clock()
-        response, reservation, attempts = self._send_stream_with_retry(plan)
+        response, reservation, attempts, energy_stack, receipt = self._send_stream_with_retry(plan)
 
-        parser = SSEParser()
         aggregator = StreamAggregator(
             model=plan.model,
             estimate_ratio=self.config.estimate_chars_per_token,
@@ -340,17 +353,21 @@ class GigaClient:
         )
 
         try:
-            for event in parser.feed_lines(response.iter_lines()):
+            for event in _stream_events(response):
+                if receipt is not None and self._energy is not None:
+                    raw = event.json()
+                    if isinstance(raw, Mapping):
+                        receipt.observe(raw.get("usage"))
                 delta = aggregator.accept(event)
-                if delta is not None:
-                    yield delta
-            # EOF: the stream may simply stop, with or without [DONE].
-            for event in parser.flush():
-                delta = aggregator.accept(event)
+                if event.is_done:
+                    break
                 if delta is not None:
                     yield delta
         finally:
-            response.close()
+            try:
+                response.close()
+            finally:
+                energy_stack.close()
             elapsed_ms = (self._clock() - started) * 1000.0
             result = aggregator.finalize(latency_ms=elapsed_ms, attempts=attempts)
             if not aggregator.stats.saw_done:
@@ -413,7 +430,7 @@ class GigaClient:
             rquid=str(uuid.uuid4()),
         )
         started = self._clock()
-        response, _, _ = self._send_with_retry(plan, stream=False, method="GET")
+        response, _, _, _, _ = self._send_with_retry(plan, stream=False, method="GET")
         self.metrics.observe("client.models.latency_ms", (self._clock() - started) * 1000.0)
         payload = response.json()
         data = payload.get("data") if isinstance(payload, Mapping) else None
@@ -600,14 +617,25 @@ class GigaClient:
             else:
                 self.metrics.incr("client.request", 1, {"model": plan.model, "stream": stream})
             try:
-                response = self._transport.request(
-                    method,
-                    plan.url,
-                    headers={**_headers(token, self.config, stream), "X-Request-ID": plan.rquid},
-                    json_body=None if method == "GET" else plan.payload,
-                    timeout=self.config.stream_timeouts if stream else self.config.timeouts,
-                    stream=stream,
-                )
+                from gigaforge.energetics import model_attempt
+                with ExitStack() as stack:
+                    receipt = (stack.enter_context(model_attempt(self._energy, plan.payload))
+                               if method != "GET" else None)
+                    response = self._transport.request(
+                        method,
+                        plan.url,
+                        headers={**_headers(token, self.config, stream), "X-Request-ID": plan.rquid},
+                        json_body=None if method == "GET" else plan.payload,
+                        timeout=self.config.stream_timeouts if stream else self.config.timeouts,
+                        stream=stream,
+                    )
+                    if response.status == 200 and stream:
+                        # Keep the attempt open until the generator is closed.
+                        return response, reservation, attempt, stack.pop_all(), receipt
+                    if response.status == 200 and receipt is not None and self._energy is not None:
+                        raw = response.json()
+                        if isinstance(raw, Mapping):
+                            receipt.observe(raw.get("usage"))
             except Exception as exc:  # noqa: BLE001 - classified into the GF-* taxonomy
                 error = exc if isinstance(exc, GigaForgeError) else error_for_exception(exc)
                 self.metrics.incr("client.error." + error.code, 1, {"model": plan.model})
@@ -618,7 +646,7 @@ class GigaClient:
 
             status = response.status
             if status == 200:
-                return response, reservation, attempt
+                return response, reservation, attempt, ExitStack(), None
 
             if status == 401:
                 response.close()

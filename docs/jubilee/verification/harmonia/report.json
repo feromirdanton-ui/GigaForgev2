@@ -1,0 +1,97 @@
+{
+  "scope": "Production Canvas with HARMONIA, original HTML shell; demo data, not Qt or HDR.",
+  "frames": [
+    {
+      "name": "lux",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": {
+        "exposure": 0.8498305903424115,
+        "near": 0.2444,
+        "far": 0.1504,
+        "quiet": false,
+        "canvasScattering": true,
+        "mode": "SDR"
+      },
+      "harmonia": null,
+      "routes": 28
+    },
+    {
+      "name": "harmonia",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": {
+        "exposure": 0.8254284377983119,
+        "near": 0.2444,
+        "far": 0.1504,
+        "quiet": false,
+        "canvasScattering": true,
+        "mode": "SDR"
+      },
+      "harmonia": {
+        "raw": 3.318740551235327,
+        "allocated": 2.15,
+        "cap": 2.15,
+        "groups": {
+          "hero": 0.9323859548112685,
+          "sidebar": 1,
+          "composer": 1,
+          "chat": 1,
+          "context": 1,
+          "edges": 0.4461414216751778,
+          "graph": 0.7298730813792993
+        },
+        "zeroRoutes": 4
+      },
+      "routes": 28
+    },
+    {
+      "name": "read",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": {
+        "exposure": 0.7263770252625145,
+        "near": 0.1504,
+        "far": 0.0705,
+        "quiet": true,
+        "canvasScattering": true,
+        "mode": "SDR"
+      },
+      "harmonia": {
+        "raw": 1.5356073193142268,
+        "allocated": 1.2543393065233581,
+        "cap": 1.5,
+        "groups": {
+          "hero": 1,
+          "sidebar": 1,
+          "composer": 1,
+          "chat": 1,
+          "context": 1,
+          "edges": 0.49153902855768544,
+          "graph": 1
+        },
+        "zeroRoutes": 4
+      },
+      "routes": 28
+    }
+  ],
+  "liveBudgetTransition": [
+    2.15,
+    2.0852109396810725,
+    1.88451098683843,
+    1.6345549092427494,
+    1.5164771135897712,
+    1.5007060793619516
+  ],
+  "paintChangesRebuilds": 0,
+  "routingChangeRebuilds": 1,
+  "protectedInteriorMaxAlpha": 0,
+  "reducedMotion": true,
+  "errors": [],
+  "samePhaseDelta": {
+    "mae_rgb_0_255": 1.0058341049382715,
+    "max_abs": 41,
+    "pixels_different": 313289,
+    "pixels_total": 1296000
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "gf-energy-eval-v1",
+  "iterations_per_mode": 300,
+  "allocation_per_request": 4769,
+  "simulated_reported_tokens_per_request": 100,
+  "timings": {
+    "off": {
+      "median_us": 2.974,
+      "p95_us": 4.507
+    },
+    "durable": {
+      "median_us": 2574.7075,
+      "p95_us": 3083.997
+    }
+  },
+  "final_ledger": {
+    "capacity": 1430700,
+    "charged": 1430700,
+    "remaining": 0,
+    "overdrawn": 0,
+    "pending_attempts": 0,
+    "unknown_attempts": 0
+  },
+  "next_request_denied": true,
+  "scope": "local SQLite reserve+settle, synthetic payload, no provider or network; timings host-specific",
+  "test_runs": {
+    "previous_offline": {
+      "passed": 316,
+      "seconds": 171.88,
+      "note": "before final integration changes"
+    },
+    "targeted_offline": {
+      "passed": 43,
+      "seconds": 2.87,
+      "includes_new_offline": 20
+    },
+    "final_native": {
+      "passed": 107,
+      "skipped": 1,
+      "seconds": 19.64,
+      "includes_new_integration": 16
+    },
+    "live_provider": false,
+    "full_product_suite": false
+  }
+}

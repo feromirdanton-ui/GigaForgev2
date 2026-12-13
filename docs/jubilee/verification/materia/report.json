@@ -1,0 +1,29 @@
+{
+  "scope": "Chromium proxy; production light, ANIMA, TEMPO and MATERIA JS; HTML layout, demo data, not Qt.",
+  "renderer": "Canvas 2D",
+  "image_delta": {
+    "mae_rgb_0_255": 5.143588477366255,
+    "max_abs": 234,
+    "pixels_different": 1087884,
+    "pixels_total": 1296000
+  },
+  "responsive": [
+    {
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "width": 480,
+      "scrollWidth": 480
+    },
+    {
+      "width": 720,
+      "scrollWidth": 720
+    },
+    {
+      "width": 1200,
+      "scrollWidth": 1200
+    }
+  ],
+  "errors": []
+}

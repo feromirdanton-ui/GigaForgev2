@@ -1,0 +1,46 @@
+{
+  "schema": "gf-foresight-test-report-v1",
+  "offline": {
+    "passed": 591,
+    "failed": 0,
+    "seconds": 312.62,
+    "exit": 0
+  },
+  "native_integration": {
+    "passed": 180,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 106.89,
+    "exit": 0
+  },
+  "targeted_offline": {
+    "passed": 97,
+    "seconds": 41.4,
+    "exit": 0
+  },
+  "targeted_react": {
+    "passed": 9,
+    "seconds": 0.58,
+    "exit": 0
+  },
+  "new_tests": {
+    "offline": 25,
+    "integration": 2
+  },
+  "oracle_matrices": 250,
+  "additional_rollouts": {
+    "seed": 2602,
+    "matrices": 1000,
+    "world_rollouts": 4007,
+    "budget_and_residual_violations": 0,
+    "rollouts_exceeding_initial_projected_cost": 149,
+    "max_extra_cost_units": 16
+  },
+  "compileall": "passed",
+  "live_llm": false,
+  "limitations": [
+    "LangGraph absent; reference integration skipped",
+    "Declared cost units are not measured API cost",
+    "Constructed benchmark, no representative live evaluation"
+  ]
+}

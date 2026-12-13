@@ -154,6 +154,20 @@ class TestRepairIsReachable:
 
 
 class TestExplicitRequirementsSurvivePlanContracts:
+    def test_code_fix_is_not_rejected_by_incidental_html_form_words(
+        self, repo: Path,
+    ) -> None:
+        (repo / "parser.py").write_text("def parse(value):\n    return value\n", encoding="utf-8")
+        pipeline = _Stub(repo)
+        ctx = _Ctx(
+            "Fix parser.py. The issue report mentions a form with validation "
+            "and a success state as unrelated example text."
+        )
+
+        verdict = pipeline._check_goal_contract(ctx, ["parser.py"])
+
+        assert verdict is None
+
     def test_contract_failures_are_passed_to_the_repair_loop(
         self, repo: Path,
     ) -> None:

@@ -1,0 +1,29 @@
+{
+  "base": "GigaForge-Jubilee-Intellectus.zip",
+  "original_files": 1112,
+  "unchanged": 1108,
+  "modified": [
+    "TheProject/gigaforge/desktop/intellectus.py",
+    "TheProject/gigaforge/desktop/qml/IntellectusPage.qml",
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py"
+  ],
+  "new_files_excluding_manifest": [
+    "TheProject/SAPIENTIA_DISCOVERY_RU.md",
+    "TheProject/docs/jubilee/verification/sapientia/browser.json",
+    "TheProject/docs/jubilee/verification/sapientia/compact.png",
+    "TheProject/docs/jubilee/verification/sapientia/discovery.png",
+    "TheProject/docs/jubilee/verification/sapientia/fixture.json",
+    "TheProject/docs/jubilee/verification/sapientia/javascript.txt",
+    "TheProject/docs/jubilee/verification/sapientia/pytest.txt",
+    "TheProject/docs/jubilee/verification/sapientia/timeline.png",
+    "TheProject/gigaforge/desktop/qml/Sapientia.js",
+    "TheProject/gigaforge/desktop/qml/SapientiaPage.qml",
+    "TheProject/gigaforge/desktop/sapientia.py",
+    "TheProject/scripts/test_sapientia.js",
+    "TheProject/scripts/verify_sapientia_preview.py",
+    "TheProject/tests/test_sapientia.py",
+    "TheProject/tests/test_sapientia_qml.py"
+  ],
+  "scope": "Every original file compared byte-for-byte before packaging; no cache files added."
+}

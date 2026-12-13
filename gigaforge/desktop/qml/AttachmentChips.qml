@@ -33,24 +33,26 @@ Flickable {
         Repeater {
             model: root.attachments
 
-            delegate: GfButton {
+            delegate: Button {
                 required property var modelData
                 Layout.preferredWidth: Math.min(
                     168 * root.densityScale,
                     Math.max(86 * root.densityScale, String(modelData.name || "").length * 6.5 + 40)
                 )
                 Layout.preferredHeight: 22 * root.densityScale
-                compactButton: true
-                radiusToken: themeTokens.radiusPill
-                variant: "soft"
+                padding: 0
                 Accessible.name: root.tr("Убрать файл ", "Remove file ")
                     + String(modelData.name || "")
                 ToolTip.visible: hovered
                 ToolTip.text: String(modelData.name || "")
                 onClicked: root.removeRequested(String(modelData.path || ""))
 
-                // The chip's own content (icon, name, ×) replaces GfButton's
-                // label row; the five states still come from the component.
+                background: Rectangle {
+                    radius: themeTokens.radiusPill
+                    color: parent.hovered ? themeTokens.surface3 : themeTokens.surface2
+                    border.color: themeTokens.line
+                }
+
                 contentItem: RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 7 * root.densityScale

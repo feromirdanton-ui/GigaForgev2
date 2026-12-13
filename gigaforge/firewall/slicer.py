@@ -29,9 +29,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
-import tree_sitter_python as tspython
 from pydantic import BaseModel, Field
-from tree_sitter import Language, Parser
+from gigaforge.l0.python_parser import parse_python
 
 from gigaforge.firewall.compress.base import estimate_tokens as estimate_tokens_from_chars
 from gigaforge.firewall.tokens import estimate_tokens
@@ -43,10 +42,7 @@ from .config import FirewallConfig
 from .errors import EmptySliceError, SliceError
 from .slicer_keywords import Extraction, Extractor
 
-# tree-sitter setup
-PY_LANG = Language(tspython.language())
-_PARSER = Parser(PY_LANG)
-
+# Python parsing is provided by the lazy thread-local parser.
 
 def _workspace_relative_path(raw: str, root: Path) -> str:
     """Resolve a file seed only when it stays inside the indexed project."""
@@ -820,7 +816,7 @@ def _l0_config(store: L0Store, cfg: FirewallConfig) -> Any:
 def _extract_body(sym: SymbolInfo, target_file: Path) -> str:
     """Return the body block text of ``sym`` from ``target_file``."""
     source = target_file.read_text(encoding="utf-8")
-    root = _PARSER.parse(bytes(source, "utf8")).root_node
+    root = parse_python(bytes(source, "utf8")).root_node
     found = _find_node_by_qname(root, sym.qname)
     if found is None:
         lines = source.split("\n")

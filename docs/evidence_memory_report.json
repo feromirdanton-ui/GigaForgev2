@@ -1,0 +1,314 @@
+{
+  "schema": "gf-memory-evaluation-v1",
+  "workload": "synthetic repeated repairs; real git and checks, stub author",
+  "cases": 6,
+  "aggregate": {
+    "cold_record": {
+      "trials": 6,
+      "verified": 6,
+      "author_invocations": 6,
+      "reserved_tokens": 6000,
+      "reported_stub_tokens": 120,
+      "median_seconds": 3.223423,
+      "replayed": 0
+    },
+    "repeated_off": {
+      "trials": 6,
+      "verified": 6,
+      "author_invocations": 6,
+      "reserved_tokens": 6000,
+      "reported_stub_tokens": 120,
+      "median_seconds": 3.241598,
+      "replayed": 0
+    },
+    "repeated_replay": {
+      "trials": 6,
+      "verified": 6,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "median_seconds": 3.189235,
+      "replayed": 6
+    },
+    "changed_context": {
+      "trials": 6,
+      "verified": 6,
+      "author_invocations": 6,
+      "reserved_tokens": 6000,
+      "reported_stub_tokens": 120,
+      "median_seconds": 3.271181,
+      "replayed": 0
+    }
+  },
+  "trials": [
+    {
+      "case": 0,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.154128,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 0,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.163652,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 0,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 3.177443,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 0,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.742605,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 1,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.224821,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 1,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 2.968334,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 1,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.248281,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 1,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.256713,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 2,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.238954,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 2,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.28809,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 2,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 3.201028,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 2,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.052438,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 3,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.222026,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 3,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 2.913339,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 3,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.234914,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 3,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.043379,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 4,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.188591,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 4,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.187846,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 4,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 3.401946,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 4,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.30944,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 5,
+      "mode": "cold_record",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.65892,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 5,
+      "mode": "repeated_replay",
+      "verified": true,
+      "author_invocations": 0,
+      "reserved_tokens": 0,
+      "reported_stub_tokens": 0,
+      "seconds": 3.365773,
+      "hit_count": 1,
+      "replayed": true
+    },
+    {
+      "case": 5,
+      "mode": "repeated_off",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.367633,
+      "hit_count": 0,
+      "replayed": false
+    },
+    {
+      "case": 5,
+      "mode": "changed_context",
+      "verified": true,
+      "author_invocations": 1,
+      "reserved_tokens": 1000,
+      "reported_stub_tokens": 20,
+      "seconds": 3.285649,
+      "hit_count": 0,
+      "replayed": false
+    }
+  ],
+  "limitations": [
+    "not a live model or provider billing experiment",
+    "exact repeats only",
+    "tiny local repositories"
+  ]
+}

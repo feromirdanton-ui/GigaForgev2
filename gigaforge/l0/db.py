@@ -170,7 +170,7 @@ _V1 = [
     "CREATE INDEX IF NOT EXISTS ix_l0_runs_started ON l0_index_runs(started_at);",
     """
     CREATE TABLE IF NOT EXISTS l0_repo_map_cache (
-      cache_key  TEXT PRIMARY KEY,            -- sha1(root|rev|budget|weights)
+      cache_key  TEXT PRIMARY KEY,            -- versioned ranking inputs and index generation
       payload    TEXT NOT NULL,
       tokens     INTEGER NOT NULL DEFAULT 0,
       symbols    INTEGER NOT NULL DEFAULT 0,

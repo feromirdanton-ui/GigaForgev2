@@ -1,0 +1,52 @@
+{
+  "schema": "gf-collective-local-benchmark-v1",
+  "source_files": 8,
+  "bytes_per_file": 8280,
+  "note": "Synthetic bounded file reads and metadata construction; no LLM, provider tokenizer or task-quality evaluation.",
+  "cases": [
+    {
+      "scenario": "empty",
+      "iterations": 1000,
+      "median_us": 2.193,
+      "p95_us": 2.383,
+      "hints": 0,
+      "conflicting_paths": 0,
+      "stale_paths_checked": 0,
+      "additional_frame_chars": 565,
+      "rough_additional_tokens": 189
+    },
+    {
+      "scenario": "matched",
+      "iterations": 1000,
+      "median_us": 263.297,
+      "p95_us": 401.285,
+      "hints": 4,
+      "conflicting_paths": 0,
+      "stale_paths_checked": 0,
+      "additional_frame_chars": 1168,
+      "rough_additional_tokens": 390
+    },
+    {
+      "scenario": "stale",
+      "iterations": 1000,
+      "median_us": 535.527,
+      "p95_us": 708.108,
+      "hints": 0,
+      "conflicting_paths": 0,
+      "stale_paths_checked": 8,
+      "additional_frame_chars": 565,
+      "rough_additional_tokens": 189
+    },
+    {
+      "scenario": "conflict",
+      "iterations": 1000,
+      "median_us": 3.906,
+      "p95_us": 4.046,
+      "hints": 0,
+      "conflicting_paths": 8,
+      "stale_paths_checked": 0,
+      "additional_frame_chars": 565,
+      "rough_additional_tokens": 189
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Additional wheels for the opt-in headless QML gate.
+PySide6-Essentials>=6.8,<7

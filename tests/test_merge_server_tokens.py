@@ -108,5 +108,7 @@ def test_react_graph_wires_the_server_counter() -> None:
 
     from gigaforge.agents import langgraph_react
 
-    source = inspect.getsource(langgraph_react.build_react_graph)
+    source = inspect.getsource(langgraph_react._react_workflow)
     assert "_server_token_counter" in source
+    assert "_react_workflow" in inspect.getsource(langgraph_react.build_react_graph)
+    assert "_react_workflow" in inspect.getsource(langgraph_react.run_react_native_async)

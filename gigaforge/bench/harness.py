@@ -15,6 +15,9 @@ API:
     results: list[BenchResult] = runner.run_all()
     report: str = bench_report(results)
 
+Each runner without an explicit ``work_root`` gets an isolated scratch root.
+Callers that provide a root are responsible for not sharing it concurrently.
+
 Doctrine:
 - Context is budget. The bench records tokens per task (from the metrics DB).
 - Diff is contract. Each task has an expected_diff + a test that must pass
@@ -24,13 +27,15 @@ Doctrine:
 from __future__ import annotations
 
 import json as _json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from gigaforge.bench.report import bench_report  # re-export
@@ -42,6 +47,12 @@ __all__ = ["BenchRunner", "BenchResult", "bench_report", "TASKS"]
 
 class _NoTestCommand(Exception):
     """A fixture with no test command: its acceptance is the artifact check."""
+
+
+@dataclass(frozen=True)
+class _TestOutcome:
+    passed: bool
+    summary: str
 
 
 # --- Task fixtures ---------------------------------------------------------
@@ -918,6 +929,51 @@ class BenchResult:
         }
 
 
+_FIXTURE_ENV = frozenset({
+    "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC",
+    "LANG", "LC_ALL", "LC_CTYPE", "TMP", "TEMP", "TMPDIR",
+    # Preserve the curated regression gate's Python network guard and I/O settings.
+    "PYTHONPATH", "PYTHONUTF8", "PYTHONNOUSERSITE", "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
+    "GIT_ALLOW_PROTOCOL", "PIP_NO_INDEX", "UV_OFFLINE",
+})
+
+
+def _fixture_env(home: Path) -> dict[str, str]:
+    """Do not directly inherit credential or app configuration variables.
+
+    This is environment hygiene for trusted fixtures, not a process sandbox.
+    """
+    home.mkdir(exist_ok=True)
+    env = {key: value for key, value in os.environ.items() if key.upper() in _FIXTURE_ENV}
+    env.update(HOME=str(home), USERPROFILE=str(home), GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0")
+    return env
+
+
+def _validate_fixture(fixture: TaskFixture) -> None:
+    if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", fixture.name) is None:
+        raise ValueError("invalid benchmark fixture name")
+    win_name = PureWindowsPath(fixture.name)
+    if getattr(os.path, "isreserved", lambda _: win_name.is_reserved())(fixture.name):
+        raise ValueError("reserved benchmark fixture name")
+    for path in fixture.repo_files:
+        portable = PurePosixPath(path)
+        windows = PureWindowsPath(path)
+        if (
+            not portable.parts or portable.is_absolute() or windows.anchor
+            or "\\" in path or ".." in portable.parts
+            or any(part.casefold() == ".git" for part in portable.parts)
+            or any(
+                any(ord(char) < 32 or char in '<>:"|?*' for char in part)
+                or part.endswith((".", " "))
+                or getattr(os.path, "isreserved", lambda name: PureWindowsPath(name).is_reserved())(part)
+                for part in portable.parts
+            )
+        ):
+            raise ValueError("invalid benchmark fixture path")
+
+
+
 def _safe_rmtree(path: Path) -> None:
     if not path.exists():
         return
@@ -947,8 +1003,13 @@ class BenchRunner:
         tasks: list[TaskFixture] | None = None,
         repeats: int = 1,
         live: bool = False,
+        budget_tokens: int = 0,
     ) -> None:
-        self._work_root = work_root or Path("/tmp/gigaforge_bench")
+        self._work_root = (
+            Path(work_root)
+            if work_root is not None
+            else Path(tempfile.mkdtemp(prefix="gigaforge_bench-"))
+        )
         self._work_root.mkdir(parents=True, exist_ok=True)
         self._tasks = tasks if tasks is not None else list(TASKS)
         #: Independent attempts per task.  ``1`` is the default because the
@@ -966,6 +1027,7 @@ class BenchRunner:
         #: measures the thing the user experiences, so it runs nightly where a
         #: slow, flaky, paid run is acceptable and a push-time gate is not.
         self._live = bool(live)
+        self._budget_tokens = max(0, int(budget_tokens))
 
     def run_all(self) -> list[BenchResult]:
         """Run every task fixture; return a list of BenchResult (one per task)."""
@@ -1011,32 +1073,37 @@ class BenchRunner:
         do not share a tree — sharing one would make attempt 2 start from
         attempt 1's result and measure nothing.
         """
+        # Validate before deleting or writing anything under the scratch root.
+        _validate_fixture(fixture)
         # Each task gets its own scratch dir under work_root.
         task_dir = self._work_root / (
             fixture.name if attempt == 0 else f"{fixture.name}__attempt{attempt}"
         )
+        if task_dir.is_symlink() or getattr(task_dir, "is_junction", lambda: False)():
+            raise ValueError("benchmark task directory is a link")
         if task_dir.exists():
             _safe_rmtree(task_dir)
-        task_dir.mkdir(parents=True, exist_ok=True)
+        task_dir.mkdir(parents=True)
+        fixture_env = _fixture_env(task_dir / "home")
         repo = task_dir / "repo"
-        repo.mkdir(exist_ok=True)
+        repo.mkdir()
         for rel_path, source in fixture.repo_files.items():
             target = repo / rel_path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(source, encoding="utf-8")
 
-        # git init + initial commit (so the worktree helper works).
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"],
-            cwd=repo,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "init"],
-            cwd=repo,
-            check=True,
-        )
+        # Snapshot fixture files before initializing Git or running the
+        # pipeline. Copying an active .git could race a maintenance lock or
+        # carry an altered index into the verification stage.
+        verify_dir = task_dir / "verify"
+        if fixture.test_command:
+            shutil.copytree(repo, verify_dir)
+
+        git = ["git", "-c", "maintenance.auto=false", "-c", "gc.auto=0",
+               "-c", "user.email=t@t", "-c", "user.name=t"]
+        for directory in (repo, verify_dir) if fixture.test_command else (repo,):
+            for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
+                subprocess.run([*git, *args], cwd=directory, check=True, env=fixture_env, timeout=15)
 
         # The real wiring: same config, firewall, indexer and pipeline as the app,
         # with the fake provider standing in for the model.
@@ -1071,14 +1138,36 @@ class BenchRunner:
 
             provider = GigaClient(ClientConfig.from_env())
         client = SyncChatClient(provider)
+
+        def run_fixture_tests() -> _TestOutcome:
+            cmd = list(fixture.test_command)
+            if sys.platform == "win32" and cmd and cmd[0] == "python3":
+                cmd[0] = sys.executable
+            try:
+                proc = subprocess.run(
+                    cmd, cwd=repo, capture_output=True, text=True, timeout=60, env=fixture_env
+                )
+            except subprocess.TimeoutExpired:
+                return _TestOutcome(False, "fixture tests timed out after 60 seconds")
+            except OSError as exc:
+                return _TestOutcome(
+                    False, f"fixture test runner failed: {type(exc).__name__}: {exc}"
+                )
+            output = (proc.stdout or "") + (proc.stderr or "")
+            lines = [line.strip() for line in output.splitlines() if line.strip()]
+            summary = "\n".join(lines[-12:])[-1200:]
+            return _TestOutcome(proc.returncode == 0, summary or f"exit code {proc.returncode}")
+
         pipeline = TaskPipeline(config=cfg, client=client, firewall=firewall,
-                                indexer=indexer)
+                                indexer=indexer, allow_web_search=self._live,
+                                test_runner=run_fixture_tests if fixture.test_command else None)
 
         started = time.monotonic()
         try:
             result = pipeline.run(
                 fixture.task,
                 files=(fixture.target_file,) if fixture.target_file else (),
+                budget_tokens=self._budget_tokens,
             )
         finally:
             latency = time.monotonic() - started
@@ -1091,23 +1180,12 @@ class BenchRunner:
         tests_passed = False
         verify_error = ""
         if result.accepted and diff_text:
-            verify_dir = task_dir / "verify"
-            if verify_dir.exists():
-                _safe_rmtree(verify_dir)
-            # Copy the repo *with* its history, then reset to HEAD.  The pipeline
-            # already applied its diff to the working tree, so re-applying against a
-            # plain copy would fail for the right reason and look like the bench is
-            # broken; resetting gives the diff an untouched checkout to apply to.
-            shutil.copytree(repo, verify_dir, dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns(".gigaforge"))
-            subprocess.run(["git", "checkout", "--", "."], cwd=verify_dir,
-                           capture_output=True, check=False)
-            subprocess.run(["git", "clean", "-qfd"], cwd=verify_dir,
-                           capture_output=True, check=False)
+            # Artifact-only tasks have no fixture test to run; their
+            # independent acceptance checks follow below.
+            applied_ok = False
             try:
-                # Re-apply to the *verify* copy: a fresh firewall rooted there, so
-                # "the diff applies" is proved against an untouched checkout rather
-                # than against the workspace the pipeline already wrote to.
+                if not fixture.test_command:
+                    raise _NoTestCommand
                 verify_firewall = ContextFirewall(
                     None, config=FirewallConfig(repo_root=str(verify_dir))
                 )
@@ -1115,6 +1193,8 @@ class BenchRunner:
                 applied_ok = bool(getattr(applied, "ok", False))
                 if not applied_ok:
                     verify_error = str(getattr(applied, "error", "") or "diff did not apply")
+            except _NoTestCommand:
+                pass
             except Exception as exc:  # noqa: BLE001 - reported as a bench error
                 applied_ok = False
                 verify_error = f"{type(exc).__name__}: {exc}"
@@ -1130,10 +1210,14 @@ class BenchRunner:
                     if sys.platform == "win32" and cmd and cmd[0] == "python3":
                         cmd[0] = sys.executable
                     proc = subprocess.run(cmd, cwd=verify_dir, capture_output=True,
-                                          text=True, timeout=60)
+                                          text=True, timeout=60, env=fixture_env)
                     tests_passed = proc.returncode == 0
                     if not tests_passed:
-                        verify_error = (proc.stdout or proc.stderr or "")[-400:]
+                        output = (proc.stdout or "") + (proc.stderr or "")
+                        verify_error = (
+                            output[-400:].strip()
+                            or f"fixture tests exited with code {proc.returncode}"
+                        )
                 except _NoTestCommand:
                     tests_passed = False
                 except Exception as exc:  # noqa: BLE001 - best effort
@@ -1204,7 +1288,12 @@ class BenchRunner:
         return BenchResult(
             name=fixture.name,
             task=fixture.task,
-            success=bool(result.accepted) and artifact_ok and text_ok,
+            success=(
+                bool(result.accepted)
+                and artifact_ok
+                and text_ok
+                and (not fixture.test_command or tests_passed)
+            ),
             cache_hit=bool(result.cache_hit),
             llm_calls=llm_calls,
             # The adapter accumulates usage across calls; the fake keeps its own

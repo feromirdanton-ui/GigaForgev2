@@ -1,0 +1,26 @@
+{
+  "schema": "gf-equilibrium-tests-v1",
+  "baseline_archive_sha256": "3262e3c1ec7f04fd1fae9ae737ea27cfac84fd7d71c298f74738d17a55166d6d",
+  "offline": {
+    "passed": 689,
+    "seconds": 337.33,
+    "exit": 0
+  },
+  "native_integration": {
+    "passed": 235,
+    "skipped": 1,
+    "seconds": 120.89,
+    "exit": 0
+  },
+  "new_tests": {
+    "offline": 26,
+    "native": 12,
+    "total": 38,
+    "passed": 38
+  },
+  "compileall": "passed",
+  "git_diff_check": "passed",
+  "wave29_benchmark_compatibility": "passed (one iteration per scenario and arm)",
+  "new_mandatory_dependencies": 0,
+  "note": "Both full suites passed on final production code. LangGraph reference parity is unavailable; no live LLM or SWE-bench evaluation."
+}

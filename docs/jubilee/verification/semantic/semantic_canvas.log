@@ -1,0 +1,9 @@
+dialogue Canvas 2D #59cfe5 1.04
+research Canvas 2D #a58cff 1.22
+code Canvas 2D #67cedd 0.86
+creation Canvas 2D #f090d6 1.18
+document Canvas 2D #efbfce 1.08
+orchestration Canvas 2D #f9c376 1.14
+verification Canvas 2D #84e4ff 0.9
+complete Canvas 2D #72e8a5 1
+PASS: semantic classification, distinct rendered fields, phase reversal, route crossfade, pause

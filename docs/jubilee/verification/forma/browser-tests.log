@@ -1,0 +1,5 @@
+aurea None
+observe {'mode': 'observe', 'primary': 'graph', 'activeCount': 1}
+read {'mode': 'read', 'primary': 'chat', 'activeCount': 1}
+compose {'mode': 'compose', 'primary': 'composer', 'activeCount': 1}
+PASS: optical separation, transition without geometry rebuild, continuous transport

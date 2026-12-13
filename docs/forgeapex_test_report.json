@@ -1,0 +1,39 @@
+{
+  "schema": "gf-forgeapex-tests-v1",
+  "offline_regression": {
+    "passed": 369,
+    "skipped": 0,
+    "seconds": 187.73,
+    "log_tail": "369 passed in 187.73s (0:03:07)"
+  },
+  "new_offline_final": {
+    "passed": 43,
+    "skipped": 0,
+    "seconds": 68.84,
+    "log_tail": "43 passed in 68.84s (0:01:08)"
+  },
+  "offline_unique_total": 412,
+  "native_combined": {
+    "passed": 145,
+    "skipped": 1,
+    "seconds": 99.41,
+    "log_tail": "145 passed, 1 skipped in 99.41s (0:01:39)"
+  },
+  "native_new_final_recheck": {
+    "passed": 1,
+    "skipped": 0,
+    "seconds": 3.93,
+    "log_tail": "1 passed in 3.93s"
+  },
+  "new_unique_tests": 44,
+  "dependencies_added": 0,
+  "live_model_calls": 0,
+  "smoke_report": "forgeapex_smoke_report.json",
+  "limitations": [
+    "Offline regression excludes new Apex module tests, which passed in a separate final run.",
+    "Combined native suite passed before the final Apex-only source pinning changes; the affected native scenario was rechecked after them.",
+    "Actual native ReAct tools and HTTP client logic used controlled HTTP responses, not a live model or full production CLI authoring run.",
+    "No provider billing measurement, SWE-bench measurement, or LangGraph parity; reference test skipped."
+  ],
+  "compileall": "passed"
+}

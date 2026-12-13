@@ -1,0 +1,35 @@
+{
+  "base": "GigaForge-Jubilee-Cognitio.zip",
+  "changed": [
+    "TheProject/gigaforge/desktop/qml_bridge.py",
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml/SynapseDock.qml"
+  ],
+  "added": [
+    "TheProject/gigaforge/desktop/opus.py",
+    "TheProject/gigaforge/desktop/qml/OpusDock.qml",
+    "TheProject/tests/test_opus.py",
+    "TheProject/tests/test_opus_qml.py",
+    "TheProject/scripts/verify_opus_preview.py",
+    "TheProject/OPUS_PROJECT_ATELIER_RU.md",
+    "TheProject/docs/jubilee/verification/opus/artifacts.png",
+    "TheProject/docs/jubilee/verification/opus/board.png",
+    "TheProject/docs/jubilee/verification/opus/browser.json",
+    "TheProject/docs/jubilee/verification/opus/compact.png",
+    "TheProject/docs/jubilee/verification/opus/decisions.png",
+    "TheProject/docs/jubilee/verification/opus/fixture.json",
+    "TheProject/docs/jubilee/verification/opus/javascript.log",
+    "TheProject/docs/jubilee/verification/opus/links.png",
+    "TheProject/docs/jubilee/verification/opus/new-tests.log",
+    "TheProject/docs/jubilee/verification/opus/pytest.log"
+  ],
+  "verification": {
+    "isolated_python_passed": 96,
+    "new_python_passed": 40,
+    "qt_skipped": 1,
+    "previous_js_suites_passed": 13,
+    "native_qt_confirmed": false,
+    "full_suite_confirmed": false
+  },
+  "unchanged_files": 1054
+}

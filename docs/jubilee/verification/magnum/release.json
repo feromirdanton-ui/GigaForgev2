@@ -1,0 +1,29 @@
+{
+  "base": "GigaForge-Jubilee-Excellentia.zip",
+  "unchanged": 1136,
+  "modified": [
+    "TheProject/gigaforge/desktop/intellectus.py",
+    "TheProject/gigaforge/desktop/opus.py",
+    "TheProject/gigaforge/desktop/qml/IntellectusPage.qml",
+    "TheProject/gigaforge/desktop/qml/OrchestraGraph.js",
+    "TheProject/gigaforge/desktop/qml/OrchestraGraph.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py",
+    "TheProject/scripts/test_orchestra_graph.js"
+  ],
+  "added": [
+    "TheProject/MAGNUM_OPUS_RU.md",
+    "TheProject/docs/jubilee/verification/magnum/actions.png",
+    "TheProject/docs/jubilee/verification/magnum/browser.json",
+    "TheProject/docs/jubilee/verification/magnum/compact.png",
+    "TheProject/docs/jubilee/verification/magnum/dependencies.png",
+    "TheProject/docs/jubilee/verification/magnum/full-suite-gate.txt",
+    "TheProject/docs/jubilee/verification/magnum/javascript.txt",
+    "TheProject/docs/jubilee/verification/magnum/pytest.txt",
+    "TheProject/docs/jubilee/verification/magnum/release.json",
+    "TheProject/scripts/verify_magnum_opus.py",
+    "TheProject/tests/test_magnum_opus.py"
+  ],
+  "total": 1154,
+  "nativeQtVerified": false,
+  "fullSuiteVerified": false
+}

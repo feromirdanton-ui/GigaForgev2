@@ -1,0 +1,10 @@
+{
+  "scope": "HTML proxy; production graph JS and Python stores; synthetic receipt; static HARMONIA backdrop; not Qt",
+  "cycleBlocked": true,
+  "previewReadOnly": true,
+  "commit": true,
+  "focus": true,
+  "reviewFirst": true,
+  "compactNoOverflow": true,
+  "pageErrors": []
+}

@@ -165,12 +165,13 @@ class WaveScheduler:
         """
         snapshot = dict(artifacts)
         produced: dict[str, Any] = {}
+        from gigaforge.economy import submit_scoped
         with futures.ThreadPoolExecutor(
             max_workers=min(self.max_workers, len(level)),
             thread_name_prefix="wave",
         ) as pool:
             future_map = {
-                pool.submit(self._invoke, run_node, name, snapshot): name for name in level
+                submit_scoped(pool, self._invoke, run_node, name, snapshot): name for name in level
             }
             for future in futures.as_completed(future_map):
                 name = future_map[future]

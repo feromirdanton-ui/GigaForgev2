@@ -1,0 +1,3 @@
+canvas 0.35 Canvas 2D Canvas 2D {'mae_rgb_0_255': 0.0, 'max_abs': 0, 'pixels_different': 0, 'pixels_total': 710400}
+canvas 1.85 Canvas 2D Canvas 2D {'mae_rgb_0_255': 0.0, 'max_abs': 0, 'pixels_different': 0, 'pixels_total': 710400}
+PASS: identical source bytes, matching visual field at requested phases/modes, nonzero motion, relayout

@@ -53,12 +53,21 @@ class GoalWorkspace:
         self.manifest_path = self.state_dir / "manifest.json"
         self._manifest: dict[str, Any] = {}
 
-    def prepare(self, *, resume: bool = False) -> Path:
+    def prepare(self, *, resume: bool = False, strict_resume: bool = False) -> Path:
         """Create the private copy, or reopen it for a resumed goal."""
+        if strict_resume:
+            if not resume or not self.manifest_path.is_file() or not self.root.is_dir():
+                raise WorkspacePublishError("continuity reconciliation: original workspace required")
+            if (self.manifest_path.resolve() != self.manifest_path.absolute()
+                    or self.root.resolve() != self.root.absolute()):
+                raise WorkspacePublishError("continuity reconciliation: noncanonical workspace")
         if resume and self.manifest_path.is_file():
             manifest = self._read_manifest()
             if manifest.get("destination") != str(self.destination):
                 raise WorkspacePublishError("saved goal workspace belongs to another project")
+            if strict_resume and (manifest.get("published_at") or manifest.get("goal_id") != self.state_dir.name
+                                  or manifest.get("workspace") != str(self.root)):
+                raise WorkspacePublishError("continuity reconciliation: invalid or already published workspace")
             if not self.root.is_dir():
                 if not manifest.get("published_at"):
                     raise WorkspacePublishError(

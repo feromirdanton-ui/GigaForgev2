@@ -1,0 +1,73 @@
+{
+  "schema": "gf-homeostasis-bench-v1",
+  "iterations": 2000,
+  "scope": "synthetic request history; excludes frame overhead, cache I/O, model, tools and network",
+  "cases": [
+    {
+      "reads": 3,
+      "repeated": true,
+      "request_chars_before": 10122,
+      "request_chars_after": 3664,
+      "estimated_tokens_before": 3374,
+      "estimated_tokens_after": 1222,
+      "coalesced": 2,
+      "median_us": 17.235,
+      "signal": "seek_new_evidence"
+    },
+    {
+      "reads": 3,
+      "repeated": false,
+      "request_chars_before": 10134,
+      "request_chars_after": 10134,
+      "estimated_tokens_before": 3378,
+      "estimated_tokens_after": 3378,
+      "coalesced": 0,
+      "median_us": 14.842,
+      "signal": "nominal"
+    },
+    {
+      "reads": 10,
+      "repeated": true,
+      "request_chars_before": 33649,
+      "request_chars_after": 4588,
+      "estimated_tokens_before": 11217,
+      "estimated_tokens_after": 1530,
+      "coalesced": 9,
+      "median_us": 66.596,
+      "signal": "seek_new_evidence"
+    },
+    {
+      "reads": 10,
+      "repeated": false,
+      "request_chars_before": 33689,
+      "request_chars_after": 33689,
+      "estimated_tokens_before": 11230,
+      "estimated_tokens_after": 11230,
+      "coalesced": 0,
+      "median_us": 58.825,
+      "signal": "nominal"
+    },
+    {
+      "reads": 30,
+      "repeated": true,
+      "request_chars_before": 100869,
+      "request_chars_after": 7247,
+      "estimated_tokens_before": 33623,
+      "estimated_tokens_after": 2416,
+      "coalesced": 29,
+      "median_us": 207.1605,
+      "signal": "seek_new_evidence"
+    },
+    {
+      "reads": 30,
+      "repeated": false,
+      "request_chars_before": 101029,
+      "request_chars_after": 101029,
+      "estimated_tokens_before": 33677,
+      "estimated_tokens_after": 33677,
+      "coalesced": 0,
+      "median_us": 184.457,
+      "signal": "nominal"
+    }
+  ]
+}

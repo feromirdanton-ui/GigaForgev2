@@ -1,0 +1,95 @@
+...F.................................................................... [ 70%]
+...ssss.......................                                           [100%]
+=================================== FAILURES ===================================
+_______________ test_runtime_prefers_configured_available_model ________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-23/test_runtime_prefers_configure0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f2682d57360>
+
+    def test_runtime_prefers_configured_available_model(tmp_path: Path, monkeypatch) -> None:
+        from dataclasses import replace
+    
+        from gigaforge.config import get_settings
+        from gigaforge.core.config import CoreConfig
+        from gigaforge.runtime import build_runtime
+    
+        for key in (
+            "GF_CORE__CHEAP_MODEL",
+            "GF_CORE__STRONG_MODEL",
+            "GF_CORE__DEFAULT_MODEL",
+        ):
+            monkeypatch.delenv(key, raising=False)
+    
+        class FakeClient(ModelClient):
+            def aclose(self) -> None:
+                pass
+    
+        client = FakeClient([
+            {"id": "GigaChat"},
+            {"id": "GigaChat-2"},
+            {"id": "GigaChat-2-Pro"},
+            {"id": "GigaChat-2-Max"},
+            {"id": "GigaChat-Plus"},
+        ])
+        monkeypatch.setattr(
+            "gigaforge.runtime.build_client",
+            lambda settings, metrics=None: (client, None, None, object()),
+        )
+        settings = replace(
+            get_settings(),
+            auth_key="synthetic-test-credential",
+            models={
+                "plan": "GigaChat-3-Lightning",
+                "code": "GigaChat-2-Pro",
+                "explain": "GigaChat-2",
+            },
+        )
+>       runtime = build_runtime(
+            settings=settings,
+            core_config=CoreConfig.from_env({}),
+            require_provider=True,
+            repo_root=tmp_path,
+            probe_models=True,
+            isolate_storage=True,
+            telemetry_root=tmp_path,
+        )
+
+tests/test_desktop_chat_models.py:127: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def build_runtime(
+        *,
+        settings: Optional[Settings] = None,
+        core_config: Optional[CoreConfig] = None,
+        require_provider: bool = False,
+        plan_strategy: Optional[PlanStrategy] = None,
+        review_strategy: Optional[ReviewStrategy] = None,
+        repo_root: Optional[str | Path] = None,
+        metrics: Optional[MetricsCollector] = None,
+        probe_models: bool = True,
+        isolate_storage: bool = False,
+        telemetry_root: Optional[str | Path] = None,
+    ) -> Runtime:
+        """Assemble the runtime after ensuring the selected agent dependencies.
+    
+        ``require_provider=True`` turns a missing credential into a
+        :class:`RuntimeError` with the setup instruction.  The default is
+        ``False`` so read-only front ends (the desktop window, ``gigaforge report``,
+        ``gigaforge web``) start on a machine with no key. The required LangGraph
+        runtime is installed on first start if possible; failure is fatal.
+        """
+        from gigaforge.runtime_dependencies import ensure_agent_runtime
+    
+        agent_runtime = ensure_agent_runtime()
+        if not agent_runtime.available:
+>           raise RuntimeError(
+                "Configured agent runtime is unavailable; GigaForge cannot start. "
+                "Install the project dependencies with `python -m pip install -e .`. "
+                + agent_runtime.detail
+            )
+E           RuntimeError: Configured agent runtime is unavailable; GigaForge cannot start. Install the project dependencies with `python -m pip install -e .`. automatic dependency setup failed: WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag. WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7fc72a78d2b0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/langgraph/ WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'Ne…
+
+gigaforge/runtime.py:851: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_desktop_chat_models.py::test_runtime_prefers_configured_available_model - RuntimeError: Configured agent runtime is unavailable; GigaForge cannot start. Install the project dependencies with `python -m pip install -e .`. automatic dependency setup failed: WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag. WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7fc72a78d2b0>: Failed to establish a new connection: [Errno -3] Temporary failure in name resolution')': /simple/langgraph/ WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'Ne…
+1 failed, 97 passed, 4 skipped in 20.86s

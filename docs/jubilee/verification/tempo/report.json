@@ -1,0 +1,88 @@
+{
+  "scope": "Chromium HTML representation of QML layout, production evidence model and Canvas painter; fixture events, not Qt or live Harness",
+  "summary": {
+    "counts": {
+      "passed": 2,
+      "failed": 1,
+      "skipped": 1,
+      "unavailable": 1
+    },
+    "total": 5,
+    "verification": "unconfirmed",
+    "publication": "accepted",
+    "files": 2,
+    "requiredFailed": 0,
+    "requiredUnconfirmed": 1
+  },
+  "trace": {
+    "items": [
+      {
+        "key": "ready",
+        "state": "observed"
+      },
+      {
+        "key": "thinking",
+        "state": "observed"
+      },
+      {
+        "key": "research",
+        "state": "pending"
+      },
+      {
+        "key": "execution",
+        "state": "observed"
+      },
+      {
+        "key": "verification",
+        "state": "active"
+      },
+      {
+        "key": "finish",
+        "state": "pending"
+      }
+    ],
+    "task": {
+      "start": 0,
+      "report": -1,
+      "taskKey": "[0,\"t1\",\"Task\"]",
+      "reportKey": ""
+    },
+    "latest": "verification",
+    "terminal": false,
+    "completed": false,
+    "attention": false
+  },
+  "compact": [
+    {
+      "width": 280,
+      "scrollWidth": 280,
+      "rail": 188,
+      "overflows": 0
+    },
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "rail": 228,
+      "overflows": 0
+    },
+    {
+      "width": 380,
+      "scrollWidth": 380,
+      "rail": 288,
+      "overflows": 0
+    },
+    {
+      "width": 480,
+      "scrollWidth": 480,
+      "rail": 388,
+      "overflows": 0
+    },
+    {
+      "width": 640,
+      "scrollWidth": 640,
+      "rail": 548,
+      "overflows": 0
+    }
+  ],
+  "browser_errors": []
+}

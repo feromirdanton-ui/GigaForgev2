@@ -318,7 +318,7 @@ class ModelRouter:
         caller does not have to know the phase's remaining allowance to get an
         honest answer.  The verdict is kept on ``last_decision`` for the trace.
         """
-        budget = self.config.budget_for(phase)
+        budget = self._budget_for(phase)
         with self._lock:
             used = self._usage.get(phase)
             tokens_used = used.total_tokens if used else 0
@@ -407,7 +407,7 @@ class ModelRouter:
         first planning call.
         """
         self.last_fallback = None
-        models = self._s.models
+        models = self.routing_table()
 
         # A level the caller asked for overrides the phase's configured model.
         # L0 is not a model at all: it means "do not call one", and the caller
@@ -434,9 +434,11 @@ class ModelRouter:
                 )
 
         spec: Optional[PhaseRoute] = self.config.routes.get(phase)
+        # A ladder-selected or explicit model must not bypass configured
+        # phase limits. Per-run overrides are authoritative on every path.
+        budget = self._budget_for(phase)
+        self._enforce_budget(phase, budget)
         if spec is not None and model is None:
-            budget: PhaseBudget = self.config.budget_for(phase)
-            self._enforce_budget(phase, budget)
             candidates = [spec.model, *spec.fallbacks]
             allowed = [c for c in candidates if c not in self.exclude_models]
             if not allowed:
@@ -519,6 +521,11 @@ class ModelRouter:
 
     def routing_table(self) -> dict[str, str]:
         """Return a copy of the routing table (task_type -> model)."""
+        if getattr(self.config, "provider_scope", ""):
+            # Legacy, hard-reasoning and unknown phases must also stay on
+            # this provider's explicit model, not Settings' GigaChat table.
+            return dict.fromkeys(self._s.models.keys() | {"plan", "explain", "code", "hard_reasoning"},
+                                 self.config.default_model)
         return dict(self._s.models)
 
 

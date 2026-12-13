@@ -1,0 +1,70 @@
+{
+  "source_sha256": "aaca63293ff5438682ffc380d2c2b5306bce203730d5f44991ff7cf7517fdd67",
+  "viewport": [
+    960,
+    740
+  ],
+  "comparisons": [
+    {
+      "mode": "canvas",
+      "phase": 0.35,
+      "source": {
+        "renderer": "Canvas 2D",
+        "routes": 22,
+        "phase": 0.35,
+        "gpuFailure": "WebGL2 недоступен"
+      },
+      "host": {
+        "ok": true,
+        "frames": 1,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 0.35,
+        "geometryBuilds": 3,
+        "routes": 22,
+        "lod": 1,
+        "composition": null,
+        "semantic": null
+      },
+      "mae_rgb_0_255": 0.0,
+      "max_abs": 0,
+      "pixels_different": 0,
+      "pixels_total": 710400
+    },
+    {
+      "mode": "canvas",
+      "phase": 1.85,
+      "source": {
+        "renderer": "Canvas 2D",
+        "routes": 22,
+        "phase": 1.85,
+        "gpuFailure": "WebGL2 недоступен"
+      },
+      "host": {
+        "ok": true,
+        "frames": 2,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 4,
+        "routes": 22,
+        "lod": 1,
+        "composition": null,
+        "semantic": null
+      },
+      "mae_rgb_0_255": 0.0,
+      "max_abs": 0,
+      "pixels_different": 0,
+      "pixels_total": 710400
+    }
+  ],
+  "errors": [],
+  "canvas_motion": {
+    "mae_rgb_0_255": 5.2561237800300304,
+    "max_abs": 211,
+    "pixels_different": 159782,
+    "pixels_total": 710400
+  }
+}

@@ -1,0 +1,434 @@
+{
+  "schema": "gf-foresight-replay-v1",
+  "scenario": "constructed counterexample with 6 possible worlds and four binary predicates; no representative task sample",
+  "probe_limit": 2,
+  "repetitions": 1,
+  "iterations_per_static_world_and_mode": 200,
+  "live_llm": false,
+  "static": {
+    "summary": {
+      "minimax": {
+        "worst_remaining": 3,
+        "mean_remaining": 2,
+        "resolved_worlds": 3,
+        "total_attempts": 12,
+        "median_us_across_worlds": 116.7915
+      },
+      "lookahead": {
+        "worst_remaining": 2,
+        "mean_remaining": 1.6666666666666667,
+        "resolved_worlds": 2,
+        "total_attempts": 12,
+        "median_us_across_worlds": 177.3275
+      }
+    },
+    "worlds": [
+      {
+        "world": "A",
+        "minimax": {
+          "remaining": [
+            "A"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pA"
+          ],
+          "median_us": 119.0695
+        },
+        "lookahead": {
+          "remaining": [
+            "A"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pA"
+          ],
+          "median_us": 180.8685
+        }
+      },
+      {
+        "world": "B",
+        "lookahead": {
+          "remaining": [
+            "B",
+            "D"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "median_us": 177.3025
+        },
+        "minimax": {
+          "remaining": [
+            "B"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pA"
+          ],
+          "median_us": 117.007
+        }
+      },
+      {
+        "world": "C",
+        "minimax": {
+          "remaining": [
+            "C"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "median_us": 116.851
+        },
+        "lookahead": {
+          "remaining": [
+            "C"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pA"
+          ],
+          "median_us": 176.0905
+        }
+      },
+      {
+        "world": "D",
+        "lookahead": {
+          "remaining": [
+            "B",
+            "D"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "median_us": 183.8525
+        },
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "median_us": 116.732
+        }
+      },
+      {
+        "world": "E",
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "median_us": 116.567
+        },
+        "lookahead": {
+          "remaining": [
+            "E",
+            "F"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "median_us": 177.3525
+        }
+      },
+      {
+        "world": "F",
+        "lookahead": {
+          "remaining": [
+            "E",
+            "F"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "median_us": 174.304
+        },
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 2,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "median_us": 116.2755
+        }
+      }
+    ]
+  },
+  "causal": {
+    "summary": {
+      "minimax": {
+        "worst_remaining": 3,
+        "mean_remaining": 2,
+        "resolved_worlds": 3,
+        "total_attempts": 24,
+        "total_seconds": 25.670082
+      },
+      "lookahead": {
+        "worst_remaining": 2,
+        "mean_remaining": 1.6666666666666667,
+        "resolved_worlds": 2,
+        "total_attempts": 24,
+        "total_seconds": 25.054834
+      }
+    },
+    "worlds": [
+      {
+        "world": "A",
+        "base": "acf4bb26309fcd000a754a74c50e20a6a1788e15",
+        "minimax": {
+          "remaining": [
+            "A"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pA"
+          ],
+          "seconds": 4.535691,
+          "plan_sha256": "565297551630afeb8c378af939ef625664403dde8260ead47f9fc1a81c2f4a8b",
+          "receipts": [
+            "66f8f851af96166c5d25c8aa0b86c311e2d51dc67f44f4196b9a0eddc8b13564",
+            "40d2f98f63f6a568317894682aba1287fdf4eec74b157d8bca42b0c524f2f083"
+          ]
+        },
+        "lookahead": {
+          "remaining": [
+            "A"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pA"
+          ],
+          "seconds": 4.482104,
+          "plan_sha256": "4551b3611c07982b1718dfef3f9eb39d67aff758f785fe51a6dd299847262bf5",
+          "receipts": [
+            "ee8c4227a8715af51b1252bc925774ab713e505c5e075e12f7cbc8263e3e460a",
+            "0470997b9432453c3b6a59dfbb46ddce5c57a5d6c982f7dbe32d6304e755873b"
+          ]
+        }
+      },
+      {
+        "world": "B",
+        "base": "c33b421541a9ab077118739d35a9fb6f8d1c46fa",
+        "lookahead": {
+          "remaining": [
+            "B",
+            "D"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "seconds": 3.6005,
+          "plan_sha256": "810e9b71a4557fe5191c2def0cfad528f13eb4a8d88f6ddb4a7f0ff8c51cd841",
+          "receipts": [
+            "51ffcdb1e7658e2de85d65e954cc423f50ee2967a19f3ca4234eab7244019581",
+            "355d554595f0f3a4e815e7cf27f90f27109afa52f63f2125a89bcf6306af23fb"
+          ]
+        },
+        "minimax": {
+          "remaining": [
+            "B"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pA"
+          ],
+          "seconds": 3.912159,
+          "plan_sha256": "4e1755f42d1edaee7eccd1538fe904970256b3d2aca861092946db0b889e2dd0",
+          "receipts": [
+            "22fa9aee2c7e773312ffa2f282d1768d8e7647e367bcb34520ecc9887d2124dc",
+            "344515048428ead01560c44a7562d08a8df6ad69aa975a31e08e4082e02cb8ba"
+          ]
+        }
+      },
+      {
+        "world": "C",
+        "base": "8aa5f68014963ece727b8ea31d6e0d85aa25f18b",
+        "minimax": {
+          "remaining": [
+            "C"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "seconds": 4.104849,
+          "plan_sha256": "0c2de07ea0a0c20d6c682b0c1495cce9d4ccbed7e614872a60a43a78207e6fc1",
+          "receipts": [
+            "64e3cd8894b94fad5517ddce0813535f82d8791d2521ad6655ebbcc6a247764f",
+            "81a6fa1dd97e26136185a9e641a1f42266af8d665bd17a8e9bb324219274407e"
+          ]
+        },
+        "lookahead": {
+          "remaining": [
+            "C"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pA"
+          ],
+          "seconds": 4.254892,
+          "plan_sha256": "63d552c93dd079a9aef06bdc61e666e4be77bbc1cd1bb669b39608032f6b40fd",
+          "receipts": [
+            "e5de2a3fd7c56652806d3b4453a9167dcce112e8613f0f1fe8f9e3f93a0c47fd",
+            "6280d802e0f1ca5ed4031d08ab07192b9e251c87e018709aeee8611226c6667a"
+          ]
+        }
+      },
+      {
+        "world": "D",
+        "base": "5108e8e4cdad446bf5f62a9950bd99edb03df2d1",
+        "lookahead": {
+          "remaining": [
+            "B",
+            "D"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "seconds": 4.256665,
+          "plan_sha256": "5508bfe52a7048f2df0b14904f4beb04e9afd848ae2348f668b7483da2ffaa3c",
+          "receipts": [
+            "2f5500bd62c8bf8954e30e1d4c2400f37541b17003854befbd9f5f265cb5ef38",
+            "cca4e3dbbf5559b2054f9eeccb56fae34aa739d6c6ed69ed39e3f812ee46227d"
+          ]
+        },
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "seconds": 4.716545,
+          "plan_sha256": "10ee15b8a3f5af9b34491f2e5a1318b7c4ffc4458c1f569211067d8b0e9d737a",
+          "receipts": [
+            "88ad415c9330f4c7f6b57ddae1a24cd7017635703735036d70759c2beb7c39a5",
+            "1d349c3d6735251f36c3109eb944c6575702fcd6d787161499e86c2999e099b1"
+          ]
+        }
+      },
+      {
+        "world": "E",
+        "base": "a1a130ff1daf5781cd213edd50bcdb120096ecad",
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "seconds": 4.287348,
+          "plan_sha256": "fd98d2da4e80120a233df3b344f99fe2a427805a539272b9f6feefd956b7641d",
+          "receipts": [
+            "b5fb1cd3dcd3b94cc3ae6678c3fba29fda6a7a0fd97bff3a9e1f48244312c3ab",
+            "cfc28b56dac2ac67822ae916094e09f5a58886448317a2a953aa4d9312f2f7d7"
+          ]
+        },
+        "lookahead": {
+          "remaining": [
+            "E",
+            "F"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "seconds": 4.153805,
+          "plan_sha256": "ff402e87acb05095ea069dab166265b7c379d2d84b82172c9acb7a1ad8986115",
+          "receipts": [
+            "4478e1aef20cfb14bd78ae1223690ebd444ad2bc4cedc88dc1e79b8d87316075",
+            "116cb560c0839b18aa127a8a72058fedf9cfd01cab73277c2dc530d0ca106f4a"
+          ]
+        }
+      },
+      {
+        "world": "F",
+        "base": "c7443a5cf6a38e78932eb22c85b81e9313f9914b",
+        "lookahead": {
+          "remaining": [
+            "E",
+            "F"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAC",
+            "pBD"
+          ],
+          "seconds": 4.306868,
+          "plan_sha256": "68f628a2bdb23365469659efd226293b6b0031b8a0fa20e21512c7a56d74eba0",
+          "receipts": [
+            "a63bd597a851ca60a40a65a964a07a6ff8d4829a66b56c6adf248d89cd015e59",
+            "fcde2788d1a1052c4b649b2ec06fc4eabd4b52d45c816f814d7b02f3faf75182"
+          ]
+        },
+        "minimax": {
+          "remaining": [
+            "D",
+            "E",
+            "F"
+          ],
+          "attempts": 4,
+          "probes": [
+            "pAB",
+            "pAC"
+          ],
+          "seconds": 4.11349,
+          "plan_sha256": "846ce027de8e02489001a2928074f751f808a25d215bd096bced1d0d43134881",
+          "receipts": [
+            "54b15e8aeb410a51fefdc1ee155eea383e5ae0bcf5638e3a16d9bf8d9c472389",
+            "802065822a09575b4b44effe7b4789e41ca154b49adef1db520ee4b8eeb734de"
+          ]
+        }
+      }
+    ]
+  }
+}

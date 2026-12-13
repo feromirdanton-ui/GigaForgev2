@@ -295,6 +295,15 @@ class AppContext:
         self._approval_mode = normalized
         return normalized
 
+    def configure_provider(self, provider: str, **kwargs: Any) -> None:
+        """Switch the local runtime and drop any previous provider's model pin."""
+        with self._lock:
+            self.runtime.configure_provider(provider, **kwargs)
+            self._model = ""
+            self.offline = bool(getattr(self.runtime, "offline", True))
+            self._snapshot = None
+            self._snapshot_at = 0.0
+
     def set_model(self, name: str) -> str:
         """Force every phase to *name* — what the composer's model picker does."""
         selected = self.runtime.set_model(name)

@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     agent_runtime = ensure_agent_runtime(auto_install=True)
     if not agent_runtime.available:
         print(
-            "GigaForge cannot start without its required LangGraph runtime. "
+            "GigaForge cannot start with the configured agent runtime. "
             "Run `python -m pip install -e .` and restart. "
             + agent_runtime.detail,
             file=sys.stderr,

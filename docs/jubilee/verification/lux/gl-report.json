@@ -1,0 +1,10 @@
+{
+  "scope": "Actual generated GLSL ES blur + composite, Mesa offscreen RGBA16F source, synthetic stripe (not full WebGL2 scene)",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "protected_max": 0,
+  "outer_blue_sum_near": 0,
+  "outer_blue_sum_wide": 2890,
+  "alpha_sum_normal": 320640,
+  "alpha_sum_quiet": 255632,
+  "status": "PASS"
+}

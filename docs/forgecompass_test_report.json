@@ -1,0 +1,57 @@
+{
+  "schema": "gf-wave23-test-report-v1",
+  "offline_previous_full": {
+    "passed": 463,
+    "failed": 0,
+    "seconds": 250.77,
+    "note": "Run started before final mode integration and numerical witnesses."
+  },
+  "offline_final_affected": {
+    "passed": 179,
+    "failed": 1,
+    "seconds": 85.71,
+    "note": "The one failure reconstructed a historical genome with the new compass field. Actual legacy digest verified against Wave 22. Test corrected to reconstruct the historical schema and pin the known digest; no production identity algorithm change after this run."
+  },
+  "offline_final_identity_retest": {
+    "passed": 35,
+    "deselected": 85,
+    "failed": 0,
+    "seconds": 0.35,
+    "note": "Includes the initially failing legacy navigation identity test, all 29 compass unit scenarios and the new Apex pin test."
+  },
+  "offline_unique_verified": 493,
+  "previous_artifact_regression": {
+    "passed": 130,
+    "skipped": 1,
+    "seconds": 0.5,
+    "note": "Intermediate contract compatibility run; subsequent 197-pass combined target included this set."
+  },
+  "combined_contract_target": {
+    "passed": 197,
+    "skipped": 1,
+    "seconds": 3.39,
+    "note": "After numeric witnesses and optional-reservation handling; before location alias and controlled actor tests."
+  },
+  "native_final": {
+    "passed": 171,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 97.14,
+    "note": "All 157 prior native integration scenarios plus 14 new ones; reference LangGraph unavailable. Final production sources."
+  },
+  "new_tests": {
+    "offline": 30,
+    "integration": 14
+  },
+  "controlled_actor": {
+    "off_calls": 4,
+    "active_calls": 3,
+    "same_final_bytes": true,
+    "live_model": false
+  },
+  "compass_sha256": "1f5c5cde54fcfab8c9ac869c6b5f2b8954fd842dbcab7964b504f3461ddb813b",
+  "compileall": "passed",
+  "live_llm": false,
+  "official_swe_bench": false,
+  "dependencies_added": 0
+}

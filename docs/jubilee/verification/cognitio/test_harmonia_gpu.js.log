@@ -1,0 +1,1 @@
+PASS: skip only zero-opacity routes in both generated GPU passes; preserve original row indices and legacy rendering.

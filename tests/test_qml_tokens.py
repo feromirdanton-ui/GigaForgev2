@@ -57,6 +57,22 @@ def test_every_qml_text_token_clears_aa(theme: str) -> None:
 
 
 @pytest.mark.parametrize("theme", THEMES)
+def test_shell_plates_stay_opaque_and_readable_across_all_stops(theme: str) -> None:
+    colours = tokens(theme).colours
+    labels = [name for name, surfaces in TEXT_TOKENS.items() if surfaces == SURFACES]
+    for stops, foregrounds in (
+        (("readingTop", "readingMiddle", "readingBottom"), labels),
+        (("composerStart", "composerMiddle", "composerEnd"), labels),
+        (("newChatStart", "newChatEnd"), ["actionInk"]),
+    ):
+        assert len({colours[name] for name in stops}) == len(stops)
+        for stop in stops:
+            assert len(colours[stop]) == 7, f"{theme} {stop} must shield text from moving light"
+            for name in foregrounds:
+                assert contrast(colours[name], colours[stop]) >= FLOOR, f"{theme}: {name} on {stop}"
+
+
+@pytest.mark.parametrize("theme", THEMES)
 def test_every_qml_badge_clears_aa(theme: str) -> None:
     """A status chip is information, so its pair must be legible."""
     failures = [f for f in audit(theme)["failures"] if f["kind"] == "badge"]

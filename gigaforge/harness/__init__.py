@@ -358,6 +358,28 @@ class Harness:
                 step_idx=step.get("step_idx"),
             )
         calls = int(getattr(result, "llm_calls", 0) or 0)
+        # A graph episode can use more than one model. Prefer its complete
+        # per-call receipts to shared task-wide totals and a guessed code model.
+        receipts = [step for step in (getattr(result, "steps", None) or [])
+                    if isinstance(step, dict) and isinstance(step.get("llm_usage"), dict)]
+        if calls > 0 and len(receipts) == calls and all(
+            step["llm_usage"].get("model") for step in receipts
+        ):
+            from gigaforge.core.cost import PriceTable
+
+            prices = PriceTable.from_env()
+            for index, step in enumerate(receipts):
+                receipt = step["llm_usage"]
+                tokens_in = int(receipt.get("tokens_in", 0))
+                tokens_out = int(receipt.get("tokens_out", 0))
+                model = str(receipt["model"])
+                ledger.llm(name=f"step_{index}", tokens_in=tokens_in,
+                           tokens_out=tokens_out, latency_ms=int(receipt.get("latency_ms", 0)),
+                           model=model, adaptive=step.get("adaptive"),
+                           **({"metacognitive": step["metacognitive"]} if "metacognitive" in step else {}))
+                ledger.note_cost(model=model, phase="react", tokens_in=tokens_in,
+                                 tokens_out=tokens_out, prices=prices)
+            return
         for index in range(calls):
             ledger.llm(name=f"step_{index}")
 

@@ -45,6 +45,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Callable, Mapping, Sequence, TypedDict
 
 from .subagents import SubAgentRunner, SubAgentSpawn
+from .subagent_contract import normalise_spawn, _spec_from, _spawn_from
 
 try:  # pragma: no cover - optional dependency
     from langgraph.types import Send
@@ -90,83 +91,6 @@ class SubAgentGraphState(TypedDict, total=False):
     spec: dict[str, Any]
 
 
-def normalise_spawn(item: Any) -> dict[str, Any]:
-    """Flatten either task type into one JSON-safe dict.
-
-    Accepts a :class:`~gigaforge.core.contracts.SubAgentSpec` (the production
-    type), a :class:`~gigaforge.agents.subagents.SubAgentSpawn` (the A2A type),
-    or an already-flat dict.  Every field the graph needs is present in the
-    result, so a node never has to guess which type it was handed.
-    """
-    if isinstance(item, Mapping):
-        data = dict(item)
-    else:
-        data = {}
-        for field in (
-            "name", "goal", "phase", "focus_paths", "symbols", "budget_tokens",
-            "use_cache", "dry_run", "max_fix_iterations", "payload", "worktree",
-            "resource_files", "metadata",
-        ):
-            if hasattr(item, field):
-                data[field] = getattr(item, field)
-    # ``payload`` is the A2A carrier for the assignment; a spec carries it as
-    # ``goal``.  Normalising here means the child node has one shape to read.
-    payload = data.get("payload")
-    if not isinstance(payload, Mapping):
-        payload = {}
-    payload = dict(payload)
-    if data.get("goal") and "goal" not in payload:
-        payload["goal"] = str(data.get("goal"))
-    if data.get("name") and "name" not in payload:
-        payload["name"] = str(data.get("name"))
-    focus = data.get("focus_paths") or ()
-    if focus and "focus_paths" not in payload:
-        payload["focus_paths"] = list(focus)
-    return {
-        "name": str(data.get("name") or payload.get("name") or "agent"),
-        "goal": str(data.get("goal") or payload.get("goal") or ""),
-        "phase": str(data.get("phase") or "code"),
-        "focus_paths": [str(p) for p in (focus or ())],
-        "symbols": [str(s) for s in (data.get("symbols") or ())],
-        "budget_tokens": int(data.get("budget_tokens") or 0),
-        "use_cache": bool(data.get("use_cache", True)),
-        "dry_run": bool(data.get("dry_run", False)),
-        "max_fix_iterations": data.get("max_fix_iterations"),
-        "payload": payload,
-        "worktree": str(data.get("worktree") or ""),
-        "resource_files": [str(p) for p in (data.get("resource_files") or ())],
-    }
-
-
-def _spec_from(flat: Mapping[str, Any]) -> Any:
-    """Rebuild the production task type from a flattened spawn."""
-    from gigaforge.core.contracts import SubAgentSpec
-
-    return SubAgentSpec(
-        name=str(flat.get("name") or "agent"),
-        goal=str(flat.get("goal") or ""),
-        phase=str(flat.get("phase") or "code"),
-        focus_paths=tuple(flat.get("focus_paths") or ()),
-        symbols=tuple(flat.get("symbols") or ()),
-        budget_tokens=int(flat.get("budget_tokens") or 0),
-        use_cache=bool(flat.get("use_cache", True)),
-        dry_run=bool(flat.get("dry_run", False)),
-        max_fix_iterations=flat.get("max_fix_iterations"),
-    )
-
-
-def _spawn_from(flat: Mapping[str, Any]) -> SubAgentSpawn:
-    """Rebuild the A2A task type from a flattened spawn."""
-    from pathlib import Path
-
-    return SubAgentSpawn(
-        payload=dict(flat.get("payload") or {}),
-        budget_tokens=int(flat.get("budget_tokens") or 0),
-        worktree=Path(str(flat.get("worktree") or ".")),
-        resource_files=list(flat.get("resource_files") or []),
-    )
-
-
 def build_subagent_graph(
     runner: SubAgentRunner,
     agent_factory: Callable[[dict[str, Any], Any, int], Any],
@@ -188,8 +112,12 @@ def build_subagent_graph(
 
     def fan_out(state: SubAgentGraphState) -> list:
         """One branch per spawn, carrying only that spawn's assignment."""
+        from gigaforge.conductor import has_dependencies
+        spawns = state.get("spawns") or []
+        if any(has_dependencies(s) for s in spawns):
+            raise ValueError("completion dependencies require native production fan-out")
         sends: list = []
-        for index, spawn in enumerate(state.get("spawns") or []):
+        for index, spawn in enumerate(spawns):
             sends.append(
                 Send(
                     "child",
@@ -262,6 +190,7 @@ def _carry(result: Any) -> dict[str, Any]:
     for field in (
         "name", "spawn_index", "ok", "diff", "summary", "usage", "worktree",
         "branch", "validate", "error", "metrics",
+        "tokens", "calls", "cost_micros", "phase_usages", "phase_cost_micros", "usage_reported",
     ):
         if hasattr(result, field):
             data[field] = getattr(result, field)
@@ -288,6 +217,7 @@ def _to_result(entry: Mapping[str, Any], *, as_object: bool) -> Any:
     known = {
         "name", "spawn_index", "ok", "diff", "summary", "usage", "worktree",
         "branch", "validate", "error", "metrics",
+        "tokens", "calls", "cost_micros", "phase_usages", "phase_cost_micros", "usage_reported",
     }
     data = {k: v for k, v in dict(entry).items() if k in known}
     data.setdefault("name", "agent")
@@ -321,6 +251,9 @@ def run_subagents_graph(
     """
     from gigaforge.core.langgraph_runtime import thread_config
 
+    from gigaforge.conductor import has_dependencies
+    if any(has_dependencies(s) for s in spawns):
+        raise ValueError("completion dependencies require native production fan-out")
     if not spawns:
         return []
     graph = build_subagent_graph(

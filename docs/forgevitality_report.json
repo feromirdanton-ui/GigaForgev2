@@ -1,0 +1,2456 @@
+{
+  "schema": "gf-vitality-replay-v1",
+  "live_llm": false,
+  "transport": "httpx.MockTransport",
+  "iterations_per_case": 5,
+  "matched_sets": 25,
+  "runs": 125,
+  "allocation_per_attempt": 232,
+  "global_capacity": 1160,
+  "initial_per_agent": 464,
+  "contingency_units": 232,
+  "root_maximum": 696,
+  "successor_maximum": 928,
+  "workloads": {
+    "balanced": [
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        2
+      ]
+    ],
+    "greedy": [
+      [
+        5,
+        2
+      ],
+      [
+        2,
+        2
+      ]
+    ],
+    "successor_heavy": [
+      [
+        1,
+        1
+      ],
+      [
+        4,
+        4
+      ]
+    ],
+    "root_heavy": [
+      [
+        3,
+        3
+      ],
+      [
+        2,
+        2
+      ]
+    ],
+    "contended_pool": [
+      [
+        3,
+        2
+      ],
+      [
+        3,
+        3
+      ]
+    ]
+  },
+  "summary": {
+    "balanced": {
+      "shared": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.11106584200024372
+      },
+      "fixed": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.09952982499999052
+      },
+      "completion": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07534392900015519
+      },
+      "live_both": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07131841299997177
+      },
+      "live_successor": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.08328160500013837
+      }
+    },
+    "greedy": {
+      "shared": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07377277399973536
+      },
+      "fixed": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07457955400013816
+      },
+      "completion": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07914049299961334
+      },
+      "live_both": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 0,
+        "median_seconds": 0.09022545300013007
+      },
+      "live_successor": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.08086606300003041
+      }
+    },
+    "successor_heavy": {
+      "shared": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.0758813630000077
+      },
+      "fixed": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 15,
+        "charged": 3480,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.09545957099999214
+      },
+      "completion": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 1160,
+        "median_seconds": 0.08769968400019934
+      },
+      "live_both": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 1160,
+        "median_seconds": 0.08454038900026717
+      },
+      "live_successor": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 1160,
+        "median_seconds": 0.09055912700023327
+      }
+    },
+    "root_heavy": {
+      "shared": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.06898741599979985
+      },
+      "fixed": {
+        "completed_batches": 0,
+        "completed_agents": 0,
+        "attempts": 10,
+        "charged": 2320,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.047632878000058554
+      },
+      "completion": {
+        "completed_batches": 0,
+        "completed_agents": 0,
+        "attempts": 10,
+        "charged": 2320,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.04921236599966505
+      },
+      "live_both": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 0,
+        "median_seconds": 0.08670905000008133
+      },
+      "live_successor": {
+        "completed_batches": 0,
+        "completed_agents": 0,
+        "attempts": 10,
+        "charged": 2320,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.050952804000189644
+      }
+    },
+    "contended_pool": {
+      "shared": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07506540899976244
+      },
+      "fixed": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07445807300018714
+      },
+      "completion": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 20,
+        "charged": 4640,
+        "drawn_units": 0,
+        "transferred_units": 0,
+        "median_seconds": 0.07954038799971386
+      },
+      "live_both": {
+        "completed_batches": 0,
+        "completed_agents": 5,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 0,
+        "median_seconds": 0.08642139500034318
+      },
+      "live_successor": {
+        "completed_batches": 5,
+        "completed_agents": 10,
+        "attempts": 25,
+        "charged": 5800,
+        "drawn_units": 1160,
+        "transferred_units": 0,
+        "median_seconds": 0.11680074700007026
+      }
+    }
+  },
+  "trials": [
+    {
+      "matched_set": 0,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "fixed",
+        "completion",
+        "live_both",
+        "live_successor"
+      ],
+      "shared": {
+        "seconds": 0.12131703600016408,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.10398350700006631,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.08345831199994791,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.08393485699980374,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.08406643599982999,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 0,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed"
+      ],
+      "shared": {
+        "seconds": 0.07094890899998063,
+        "attempts": {
+          "first": 5,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.08086606300003041,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.08837328099980368,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07914049299961334,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.07457955400013816,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 0,
+      "scenario": "successor_heavy",
+      "order": [
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared",
+        "fixed"
+      ],
+      "completion": {
+        "seconds": 0.06989463399986562,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 232
+      },
+      "live_both": {
+        "seconds": 0.08371537600032752,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "live_successor": {
+        "seconds": 0.09055912700023327,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "shared": {
+        "seconds": 0.0758813630000077,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.10805995900000198,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 464,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 0,
+      "scenario": "root_heavy",
+      "order": [
+        "completion",
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both"
+      ],
+      "completion": {
+        "seconds": 0.0504355090001809,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.047632878000058554,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.07907435200013424,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.06370779500002755,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.10689222900009554,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 0,
+      "scenario": "contended_pool",
+      "order": [
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion",
+        "live_both"
+      ],
+      "live_successor": {
+        "seconds": 0.09072183499984021,
+        "attempts": {
+          "first": 2,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.07506540899976244,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.08357591000003595,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07954038799971386,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.1128375739999683,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 1,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed"
+      ],
+      "shared": {
+        "seconds": 0.11106584200024372,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.13504078000005393,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.06711056200038001,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.08688109800004895,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.09952982499999052,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 1,
+      "scenario": "greedy",
+      "order": [
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared",
+        "fixed"
+      ],
+      "completion": {
+        "seconds": 0.09339960899978905,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.0898740419997921,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.07704395300015676,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.07717724399981307,
+        "attempts": {
+          "first": 5,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.13386951399979807,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 1,
+      "scenario": "successor_heavy",
+      "order": [
+        "completion",
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both"
+      ],
+      "completion": {
+        "seconds": 0.09682506499984811,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 232
+      },
+      "fixed": {
+        "seconds": 0.06992248200003814,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 464,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06773582499999975,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.07693253900015407,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "live_both": {
+        "seconds": 0.08904586799962999,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      }
+    },
+    {
+      "matched_set": 1,
+      "scenario": "root_heavy",
+      "order": [
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion",
+        "live_both"
+      ],
+      "live_successor": {
+        "seconds": 0.050952804000189644,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06703117699998984,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.046658873000069434,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.04082625199998802,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.08670905000008133,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 1,
+      "scenario": "contended_pool",
+      "order": [
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed",
+        "shared"
+      ],
+      "live_successor": {
+        "seconds": 0.1389910080001755,
+        "attempts": {
+          "first": 2,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.08642139500034318,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.08244100800038723,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.10667850599975282,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.09591939499978253,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 2,
+      "scenario": "balanced",
+      "order": [
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared",
+        "fixed"
+      ],
+      "completion": {
+        "seconds": 0.06796836000012263,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.07555335500001092,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.08055565899985595,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06972138999981325,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.10560306399975161,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 2,
+      "scenario": "greedy",
+      "order": [
+        "completion",
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both"
+      ],
+      "completion": {
+        "seconds": 0.06742819100009001,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.06740127100010795,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.08170827699996153,
+        "attempts": {
+          "first": 5,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.1037210149997918,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.100014826000006,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 2,
+      "scenario": "successor_heavy",
+      "order": [
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion",
+        "live_both"
+      ],
+      "live_successor": {
+        "seconds": 0.08355127699996956,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "shared": {
+        "seconds": 0.07933266000009098,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.09545957099999214,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 464,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.08769968400019934,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 232
+      },
+      "live_both": {
+        "seconds": 0.08454038900026717,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      }
+    },
+    {
+      "matched_set": 2,
+      "scenario": "root_heavy",
+      "order": [
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed",
+        "shared"
+      ],
+      "live_successor": {
+        "seconds": 0.05480378099991867,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.09302521500012517,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.08492562000037651,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.047984358000121574,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.08291907200009518,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 2,
+      "scenario": "contended_pool",
+      "order": [
+        "fixed",
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared"
+      ],
+      "fixed": {
+        "seconds": 0.06016687900000761,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.06098317099986161,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.07533945199975278,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.11680074700007026,
+        "attempts": {
+          "first": 2,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06102206900004603,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 3,
+      "scenario": "balanced",
+      "order": [
+        "completion",
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both"
+      ],
+      "completion": {
+        "seconds": 0.06578986000022269,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.062640981000186,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.13093985499972405,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.08328160500013837,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.06801046900000074,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 3,
+      "scenario": "greedy",
+      "order": [
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion",
+        "live_both"
+      ],
+      "live_successor": {
+        "seconds": 0.0772176440000294,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06834512899968104,
+        "attempts": {
+          "first": 5,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.07604363900009048,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07042057400030899,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.09022545300013007,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 3,
+      "scenario": "successor_heavy",
+      "order": [
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed",
+        "shared"
+      ],
+      "live_successor": {
+        "seconds": 0.14892111299968747,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "live_both": {
+        "seconds": 0.07098911200000657,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "completion": {
+        "seconds": 0.09088441599988073,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 232
+      },
+      "fixed": {
+        "seconds": 0.10017548799987708,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 464,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06233313700022336,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 3,
+      "scenario": "root_heavy",
+      "order": [
+        "fixed",
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared"
+      ],
+      "fixed": {
+        "seconds": 0.04837900299980902,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.04349334800008364,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.07805845799975941,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.04501750200006427,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06676670200022272,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 3,
+      "scenario": "contended_pool",
+      "order": [
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both",
+        "completion"
+      ],
+      "fixed": {
+        "seconds": 0.061677433000113524,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.05748954699993192,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.1279504160002034,
+        "attempts": {
+          "first": 2,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.10545990800028449,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.10022322999975586,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 4,
+      "scenario": "balanced",
+      "order": [
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion",
+        "live_both"
+      ],
+      "live_successor": {
+        "seconds": 0.06815889800009245,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.059559173000252486,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.08173032000013336,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07534392900015519,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.07131841299997177,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 4,
+      "scenario": "greedy",
+      "order": [
+        "live_successor",
+        "live_both",
+        "completion",
+        "fixed",
+        "shared"
+      ],
+      "live_successor": {
+        "seconds": 0.08475597900041976,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.10050120299956689,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.10081186099978368,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.07275138799968772,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.07377277399973536,
+        "attempts": {
+          "first": 5,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 4,
+      "scenario": "successor_heavy",
+      "order": [
+        "fixed",
+        "completion",
+        "live_both",
+        "live_successor",
+        "shared"
+      ],
+      "fixed": {
+        "seconds": 0.06329229999982999,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 464,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07130187699976887,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 232
+      },
+      "live_both": {
+        "seconds": 0.1144316129998515,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "live_successor": {
+        "seconds": 0.10153933299989149,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 232
+      },
+      "shared": {
+        "seconds": 0.07993888400005744,
+        "attempts": {
+          "first": 1,
+          "next": 4
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 4,
+      "scenario": "root_heavy",
+      "order": [
+        "fixed",
+        "shared",
+        "live_successor",
+        "live_both",
+        "completion"
+      ],
+      "fixed": {
+        "seconds": 0.04533621900009166,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.06898741599979985,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.043954315000064526,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "live_both": {
+        "seconds": 0.07543076000001747,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.04921236599966505,
+        "attempts": {
+          "first": 2,
+          "next": 0
+        },
+        "completed": {
+          "first": false,
+          "next": false
+        },
+        "charged": 464,
+        "remaining": 696,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    },
+    {
+      "matched_set": 4,
+      "scenario": "contended_pool",
+      "order": [
+        "live_both",
+        "live_successor",
+        "shared",
+        "fixed",
+        "completion"
+      ],
+      "live_both": {
+        "seconds": 0.0839108700001816,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "live_successor": {
+        "seconds": 0.08136227600016355,
+        "attempts": {
+          "first": 2,
+          "next": 3
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 232,
+        "transferred_units": 0
+      },
+      "shared": {
+        "seconds": 0.11848164699995323,
+        "attempts": {
+          "first": 3,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 1160,
+        "remaining": 0,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "fixed": {
+        "seconds": 0.07445807300018714,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      },
+      "completion": {
+        "seconds": 0.07352824100007638,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 232,
+        "drawn_units": 0,
+        "transferred_units": 0
+      }
+    }
+  ],
+  "scope": "constructed workloads, same completion DAG, actual worktrees and SQLite; controls are current policies, not separate binaries; no live billing or quality estimate"
+}

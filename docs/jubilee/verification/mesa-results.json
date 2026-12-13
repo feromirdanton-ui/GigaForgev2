@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "4.5 (Core Profile) Mesa 25.0.7-2",
+  "uniqueVertices": 43450,
+  "indices": 129030,
+  "indexBits": 16,
+  "compactBytes": 2169860,
+  "sameRasterAsExpanded": true,
+  "phaseChangesPixels": true,
+  "paletteChangesPixels": true,
+  "nearFarChangesPixels": true,
+  "maskInteriorExact": true,
+  "glassChangesPixels": true,
+  "exposureChangesPixels": true,
+  "parallelPulseChangesPixels": true,
+  "linearScenePeak": 2.623046875,
+  "passes": {
+    "full": 6,
+    "nearOnly": 4,
+    "noBloom": 2
+  },
+  "independentPulses": true,
+  "protectedRegions": 4,
+  "scope": "Mesa software OpenGL, RGBA16F linear light, SDR output; no Qt or hardware GPU"
+}

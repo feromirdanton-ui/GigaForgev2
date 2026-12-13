@@ -1,0 +1,9 @@
+{
+  "scope": "HTML proxy, production JS, real filenames, demo events and attachments; no Qt calls",
+  "indexedFiles": 328,
+  "stageTwo": true,
+  "composeAppend": true,
+  "knowledgeLinks": true,
+  "compactNoOverflow": true,
+  "errors": []
+}

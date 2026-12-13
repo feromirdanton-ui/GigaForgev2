@@ -245,6 +245,9 @@ class CoreConfig:
     # ── per-phase routing + budgets ──────────────────────────────────────────
     routes: Mapping[str, PhaseRoute] = field(default_factory=dict)
     budgets: Mapping[str, PhaseBudget] = field(default_factory=dict)
+    # Runtime-only partition for a single external origin and model. This
+    # fingerprint contains no key, is not persisted and is not user-settable.
+    provider_scope: str = field(default="", repr=False)
 
     def __post_init__(self) -> None:
         if not self.routes:

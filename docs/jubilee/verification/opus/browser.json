@@ -1,0 +1,15 @@
+{
+  "scope": "HTML proxy, real Python records and fingerprints, demo project; no native Qt calls",
+  "tasks": 7,
+  "blocked": 3,
+  "filters": true,
+  "blockedDraftDisabled": true,
+  "linksNavigable": true,
+  "decisionRecords": 2,
+  "artifactComparisons": [
+    "changed",
+    "same"
+  ],
+  "compactNoPageOverflow": true,
+  "errors": []
+}

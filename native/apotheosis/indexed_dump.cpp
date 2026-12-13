@@ -1,0 +1,3 @@
+#include "IndexedFiberMesh.h"
+#include <fstream>
+int main(int argc,char**argv){if(argc!=2)return 1;auto mesh=gf::indexedMesh(gf::fixture(),gf::Config{});std::ofstream f(argv[1],std::ios::binary);uint32_t counts[]={uint32_t(mesh.vertices.size()),uint32_t(mesh.indices.size())};f.write(reinterpret_cast<const char*>(counts),sizeof(counts));f.write(reinterpret_cast<const char*>(mesh.vertices.data()),mesh.vertices.size()*sizeof(gf::StaticVertex));f.write(reinterpret_cast<const char*>(mesh.indices.data()),mesh.indices.size()*sizeof(uint32_t));return f?0:1;}

@@ -1,0 +1,16 @@
+PASS 422400 projected segments, 640 closed geometry samples, phase delta and 14 catalog roles, independent status and profile tests
+PASS 653 adaptive layout cases; bounded, non-overlapping nodes/core; hierarchy and frame-rate independence
+PASS profile opt-in, validation, legacy return and preserved motion/panel settings
+COGNITIO graph: 441 node-count combinations; 3969 layout variants; duplicate and self-link guards passed
+PASS 2744 combinations of user focus, task phase, page, agent count and visibility; transition and profile tests
+{"scopedExactSearchCases":1200,"cap":60,"total":1200,"ranking":true,"bilingual":true,"disabledActions":true,"history":true,"keyboard":true,"metadataOnly":true}
+{"cases":1715,"steps":200,"profileCompatibility":true,"geometryKey":true}
+PASS: skip only zero-opacity routes in both generated GPU passes; preserve original row indices and legacy rendering.
+{"exactFileSearches":1200,"pinCap":8,"duplicates":true,"staleReferences":true,"summaryUnknown":true,"metadataReasons":true,"relatedArtifacts":true,"bilingual":true}
+{"cases":2700,"tones":864,"transitionSteps":200,"presetCompatibility":true}
+{"roles":13,"surfaceContrastChecks":31512,"minimumSurfaceContrast":4.966780971824571,"controlContrastChecks":1664,"minimumControlContrast":6.873430660105464,"controlStates":416,"presetCompatibility":true}
+PASS: full allocation, spline-only update, mask-only update, route retirement
+{"configurations":175,"samples":698012,"rapidRetargets":500,"retiredAgentRemoved":true,"reducedMotion":true,"presetCompatibility":true}
+ORCHESTRA graph: 5050 layered layouts, non-overlap and edge direction passed
+{"exactFileSearches":1200,"selectionCases":16,"profiles":5,"structuredDrafts":10,"longEvents":1200,"knowledgeDedup":true,"oldReportExcluded":true,"missingBoundarySafe":true}
+PASS 5000 evidence-rail layouts; task boundaries, phase attribution, evidence and preset tests

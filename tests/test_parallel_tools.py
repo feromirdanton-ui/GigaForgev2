@@ -35,9 +35,9 @@ from pathlib import Path
 from gigaforge.agents.react import (
     MAX_PARALLEL_CALLS,
     PARALLEL_ACTION,
-    ReadFileTool,
     ReActContext,
     ReActRunner,
+    ReadFileTool,
     WriteFileTool,
 )
 
@@ -379,7 +379,8 @@ def test_one_failing_call_does_not_sink_the_batch(tmp_path: Path) -> None:
 
     result = asyncio.run(runner.run("explore", _State(), ctx=_Ctx(tmp_path)))
     step = [s for s in result.steps if s.get("action") == PARALLEL_ACTION][0]
-    assert step["ok"] is True, "one failing call sank the whole batch"
+    assert step["ok"] is False, "partial failure must not be reported as total success"
+    assert step["parallel_outcomes"] == ["failed", "observed"]
     assert "tool exploded" in step["observation"]
     assert "Observation (grep) [grep]" in step["observation"]
 
@@ -520,3 +521,45 @@ def test_compressed_read_does_not_authorize_a_full_file_replacement(
     )
     assert "refusing to overwrite an existing file" in result
     assert target.read_text(encoding="utf-8") == original
+
+
+def test_duplicate_parallel_reads_use_one_execution_per_revision(tmp_path: Path) -> None:
+    """Exercise the product backend dispatch, not just the cache or the legacy loop."""
+    from gigaforge.agents.engine import run_react
+    from gigaforge.core.task_state import TaskState
+
+    class CountedRead(ReadFileTool):
+        calls = 0
+
+        async def run(self, action_input, *, ctx):
+            self.calls += 1
+            return await super().run(action_input, ctx=ctx)
+
+    target = tmp_path / "notes.txt"
+    target.write_text("first draft", encoding="utf-8")
+
+    def change_file(call):
+        if call == 2:
+            target.write_text("final draft", encoding="utf-8")
+
+    batch = {
+        "thought": "read notes",
+        "action": PARALLEL_ACTION,
+        "action_input": json.dumps([{"tool": "read_file", "args": target.name}] * 4),
+    }
+    tracer = _Tracer()
+    runner = _runner(_client_scripted([batch, batch], before_call=change_file), tracer)
+    tool = CountedRead()
+    runner.registry.register(tool)
+    ctx = ReActContext(tmp_path, tmp_path, None, None, allow_file_writes=False)
+    state = TaskState(run_id="local", task_id="parallel-reads", goal="inspect notes")
+    result = run_react(runner, "inspect notes", state, ctx=ctx)
+
+    assert result.finished and tool.calls == 2
+    steps = [s for s in result.steps if s.get("parallel_calls")]
+    assert len(steps) == 2
+    for step, text in zip(steps, ["first draft", "final draft"], strict=True):
+        assert step["parallel_outcomes"] == ["observed"] * 4
+        assert text in step["observation"]
+    assert "first draft" not in steps[1]["observation"]
+    assert [s["detail"]["cached"].count(True) for s in tracer.steps_named("_parallel")] == [3, 3]

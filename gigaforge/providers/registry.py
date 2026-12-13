@@ -1,20 +1,8 @@
-"""Provider registry — register, look up, and select providers by name.
+"""Provider registration, explicit selection and per-runtime transport factories.
 
-Built-in registration:
-- ``"giga"``  -> :class:`GigaChatProvider` (DEFAULT).
-- ``"openai"`` -> :class:`OpenAICompatProvider` (registered LAZILY when
-  ``GIGAFORGE_PROVIDER=openai`` is set AND the OpenAI env vars are present).
-
-Selection:
-- ``ProviderRegistry.default()`` returns the provider selected via
-  ``GIGAFORGE_PROVIDER`` (default ``"giga"``). Falls back to the first
-  registered provider if the env-selected name is not registered.
-- ``ProviderRegistry.get(name)`` returns a specific provider; raises
-  :class:`KeyError` (typed) if unknown.
-
-The default registry is a module-level singleton (``default_registry()``);
-the runtime wires the live GigaClient into it. Tests construct a fresh
-registry to avoid global state leakage.
+User-registered factories cache their instances by default. Built-in remote
+profiles bind to a fresh client per lookup: they must never resurrect another
+runtime's closed HTTP client or a previously configured credential.
 """
 from __future__ import annotations
 
@@ -26,6 +14,7 @@ from typing import Any
 
 from gigaforge.providers.base import Provider, ProviderError, ProviderNotConfigured
 from gigaforge.providers.gigachat import GigaChatProvider
+from gigaforge.providers.profiles import PROVIDER_PRESETS, ProviderProfile, resolve_profile
 
 __all__ = ["ProviderRegistry", "default_registry", "DEFAULT_PROVIDER_NAME"]
 
@@ -53,10 +42,11 @@ class ProviderRegistry:
         self._factories: dict[str, ProviderFactory] = {}
         self._instances: dict[str, Provider] = {}
         self._default_name: str = DEFAULT_PROVIDER_NAME
+        self._transient: set[str] = set()
 
     # --- registration ------------------------------------------------------
 
-    def register(self, name: str, factory: ProviderFactory) -> None:
+    def register(self, name: str, factory: ProviderFactory, *, cache: bool = True) -> None:
         """Register a provider factory under *name*.
 
         If *name* is already registered, the new factory replaces the old
@@ -64,6 +54,10 @@ class ProviderRegistry:
         """
         if not name:
             raise ValueError("provider name must be non-empty")
+        if cache:
+            self._transient.discard(name)
+        else:
+            self._transient.add(name)
         self._factories[name] = factory
         self._instances.pop(name, None)
 
@@ -71,6 +65,7 @@ class ProviderRegistry:
         """Register an already-constructed provider instance under *name*."""
         if not name:
             raise ValueError("provider name must be non-empty")
+        self._transient.discard(name)
         self._factories[name] = lambda: provider  # factory returns cached instance
         self._instances[name] = provider
 
@@ -87,39 +82,23 @@ class ProviderRegistry:
     def get(self, name: str) -> Provider:
         if name not in self._factories:
             raise KeyError(f"unknown provider: {name!r} (registered: {self.names()})")
+        if name in self._transient:
+            return self._factories[name]()
         if name not in self._instances:
-            factory = self._factories[name]
-            try:
-                self._instances[name] = factory()
-            except ProviderNotConfigured:
-                raise
+            self._instances[name] = self._factories[name]()
         return self._instances[name]
 
     def default(self) -> Provider:
-        """Return the env-selected (or built-in) default provider.
-
-        Reads ``GIGAFORGE_PROVIDER`` lazily so test env mutations take effect
-        on first call. If the env-selected provider isn't registered (or its
-        factory raises ProviderNotConfigured), falls back to the built-in
-        ``"giga"`` provider with a logged warning.
-        """
-        env_name = os.environ.get("GIGAFORGE_PROVIDER", "").strip() or self._default_name
-        if env_name in self._factories:
-            try:
-                return self.get(env_name)
-            except ProviderNotConfigured as exc:
-                log.warning(
-                    "provider %r not configured (%s); falling back to %r",
-                    env_name, exc, self._default_name,
-                )
-        return self.get(self._default_name)
+        """A missing or invalid explicit selection does not authorize a fallback."""
+        return self.get(self.default_name())
 
     def default_name(self) -> str:
-        """The name the default selection currently resolves to (env-aware)."""
-        env_name = os.environ.get("GIGAFORGE_PROVIDER", "").strip() or self._default_name
-        if env_name in self._factories:
-            return env_name
-        return self._default_name
+        selected = os.environ.get("GIGAFORGE_PROVIDER", "").strip().lower() or self._default_name
+        if selected in {"auto", "gigachat", "gigachat-sdk", "gigachat_sdk", "sdk"}:
+            selected = "giga"
+        if selected not in self._factories:
+            raise ProviderNotConfigured("Unknown GIGAFORGE_PROVIDER")
+        return selected
 
     # --- introspection -----------------------------------------------------
 
@@ -164,10 +143,13 @@ def _build_default_registry() -> ProviderRegistry:
 
     # The giga factory delegates to a holder that the runtime populates.
     reg.register("giga", _giga_factory)
-    # The openai factory is opt-in; only raises if env missing AND someone
-    # asks for it.
-    reg.register("openai", _openai_factory)
-
+    for preset in PROVIDER_PRESETS:
+        if preset.provider != "giga":
+            reg.register(
+                preset.provider,
+                lambda name=preset.provider: build_external_provider(resolve_profile(name)),
+                cache=False,
+            )
     return reg
 
 
@@ -201,16 +183,23 @@ def _giga_factory() -> Provider:
     return GigaChatProvider(_giga_client_holder[0])
 
 
-def _openai_factory() -> Provider:
-    """Default ``"openai"`` factory: read env vars, construct the provider.
+def build_external_provider(
+    profile: ProviderProfile, *, timeout: float = 300.0, max_context: int | None = None,
+) -> Provider:
+    """Bind the selected endpoint explicitly, without consulting other profiles."""
+    options = dict(
+        base_url=profile.base_url, api_key=profile.api_key, model=profile.model,
+        timeout=timeout, max_context=max_context,
+    )
+    if profile.protocol == "anthropic":
+        from gigaforge.providers.anthropic import AnthropicProvider
 
-    Raises :class:`ProviderNotConfigured` if base_url or api_key is missing.
-    """
-    # Lazy import so this module doesn't drag httpx into test collection when
-    # the test only uses GigaChat.
-    from gigaforge.providers.openai_compat import OpenAICompatProvider
+        return AnthropicProvider(**options)
+    if profile.protocol == "openai":
+        from gigaforge.providers.openai_compat import OpenAICompatProvider
 
-    return OpenAICompatProvider()  # raises ProviderNotConfigured if env missing
+        return OpenAICompatProvider(provider=profile.provider, **options)
+    raise ProviderNotConfigured("Unsupported external provider protocol")
 
 
 _singleton: ProviderRegistry | None = None
@@ -232,6 +221,7 @@ def reset_default_registry() -> None:
     """For tests: clear the singleton so the next call rebuilds it."""
     global _singleton
     _singleton = None
+    _giga_client_holder.clear()
 
 
 def load_extra_providers(registry: ProviderRegistry, env: str | None = None) -> list[str]:

@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "OpenGL ES 3.2 Mesa 25.0.7-2",
+  "programs": {
+    "ribbon": {
+      "compiled": true,
+      "linked": true,
+      "pulseTimeUniform": true
+    },
+    "photons": {
+      "compiled": true,
+      "linked": true,
+      "pulseTimeUniform": true,
+      "transportUniform": true
+    },
+    "blur": {
+      "compiled": true,
+      "linked": true
+    },
+    "composite": {
+      "compiled": true,
+      "linked": true
+    }
+  },
+  "scope": "GLSL ES compile/link only, not WebGL2 or Qt rendering"
+}

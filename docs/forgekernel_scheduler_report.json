@@ -1,0 +1,44 @@
+{
+  "episodes_per_batch": 20,
+  "transitions_per_episode": 20,
+  "repeats": 5,
+  "results": {
+    "native_memory": {
+      "batch_ms": [
+        0.879969,
+        0.55197,
+        0.577198,
+        0.561955,
+        0.582887
+      ],
+      "median_batch_ms": 0.577198,
+      "median_us_per_transition": 1.442995
+    },
+    "native_sqlite_intents": {
+      "batch_ms": [
+        259.375755,
+        240.764476,
+        248.583204,
+        239.62473,
+        249.114339
+      ],
+      "median_batch_ms": 248.583204,
+      "median_us_per_transition": 621.45801
+    },
+    "native_sqlite_checkpoints": {
+      "batch_ms": [
+        256.7897,
+        258.553194,
+        242.347795,
+        228.071111,
+        338.097109
+      ],
+      "median_batch_ms": 256.7897,
+      "median_us_per_transition": 641.97425
+    },
+    "langgraph_memory": {
+      "status": "not measured: LangGraph absent"
+    }
+  },
+  "caveat": "Synthetic counter only. Compilation/DB creation excluded. Native memory has no checkpoints; SQLite intent journal stores hashes; checkpoint mode also saves the latest state. LangGraph memory has different checkpoint semantics. No LLM/tools/production-quality conclusion."
+}

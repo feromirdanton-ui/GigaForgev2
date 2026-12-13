@@ -31,10 +31,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from datetime import datetime
+from typing import Any, Mapping, Optional, Sequence
 
 from .config import L0Config
 from .store import L0Store
@@ -92,36 +91,6 @@ class RankedSymbol:
             "score": round(self.score, 6),
             "signals": {k: round(v, 6) for k, v in self.signals.items()},
         }
-
-
-def _ranked_from_payload(payload: Any) -> list[RankedSymbol]:
-    """Rebuild ranked symbols from a cached payload; tolerate older cache rows."""
-    if not isinstance(payload, list):
-        return []
-    out: list[RankedSymbol] = []
-    for row in payload:
-        if not isinstance(row, dict):
-            continue
-        try:
-            out.append(
-                RankedSymbol(
-                    symbol_id=str(row.get("symbol_id", "")),
-                    name=str(row.get("name", "")),
-                    qualified_name=str(row.get("qualified_name", "")),
-                    kind=str(row.get("kind", "")),
-                    path=str(row.get("path", "")),
-                    signature=str(row.get("signature", "")),
-                    docstring=str(row.get("docstring", "")),
-                    start_line=int(row.get("start_line", 0) or 0),
-                    end_line=int(row.get("end_line", 0) or 0),
-                    is_public=bool(row.get("is_public", False)),
-                    score=float(row.get("score", 0.0) or 0.0),
-                    signals={str(k): float(v) for k, v in (row.get("signals") or {}).items()},
-                )
-            )
-        except (TypeError, ValueError):  # pragma: no cover - corrupt cache row
-            continue
-    return out
 
 
 @dataclass
@@ -184,19 +153,27 @@ def pagerank(
         out_weight[i] += w
         incoming[j].append((i, w))
 
+    # Normalize each edge once, not once per iteration. Keep the original
+    # per-destination edge order so equal or near-equal rankings do not drift.
+    dangling_nodes = [i for i, weight in enumerate(out_weight) if weight == 0.0]
+    transitions = [
+        (j, [(i, w / out_weight[i]) for i, w in links if out_weight[i] > 0.0])
+        for j, links in enumerate(incoming)
+        if links
+    ]
+    del incoming
     rank = [1.0 / n] * n
     base = (1.0 - damping) / n
 
     for _ in range(iters):
-        dangling = sum(rank[i] for i in range(n) if out_weight[i] == 0.0)
+        dangling = sum(rank[i] for i in dangling_nodes)
         dangling_share = damping * dangling / n
         new_rank = [base + dangling_share] * n
 
-        for j in range(n):
+        for j, links in transitions:
             acc = 0.0
-            for i, w in incoming[j]:
-                if out_weight[i] > 0.0:
-                    acc += rank[i] * (w / out_weight[i])
+            for i, probability in links:
+                acc += rank[i] * probability
             new_rank[j] += damping * acc
 
         delta = sum(abs(new_rank[i] - rank[i]) for i in range(n))
@@ -241,31 +218,35 @@ class RepoMapBuilder:
         budget = int(budget_tokens or self.config.repo_map_budget_tokens)
         focus = tuple(focus or ())
 
-        cache_key = self._cache_key(budget, focus, path_prefix, rev)
         if use_cache:
+            generation = self.store.repo_map_generation()
+            cache_key = self._cache_key(budget, focus, path_prefix, rev, generation)
             cached = self.store.get_repo_map(cache_key)
             if cached is not None:
-                payload = json.loads(cached["payload"])
-                return RepoMap(
-                    text=payload["text"],
-                    tokens=int(cached["tokens"]),
-                    symbols=int(cached["symbols"]),
-                    files=int(payload.get("files", 0)),
-                    budget=budget,
-                    truncated=bool(payload.get("truncated", False)),
-                    rev=rev,
-                    # The ranked list is part of the map's value, not just its
-                    # rendering: consumers pick files/symbols out of it (the
-                    # pipeline's vague-goal slice seeding does exactly that).
-                    # Dropping it on a cache hit made the second caller of an
-                    # unchanged repository see an empty ranking — a cache that
-                    # silently changes the answer is worse than no cache.
-                    ranked=_ranked_from_payload(payload.get("ranked")),
-                )
+                try:
+                    payload = json.loads(cached["payload"])
+                    ranked = [RankedSymbol(**row) for row in payload["ranked"]]
+                    if (len(ranked) != cached["symbols"]
+                            or not isinstance(payload["text"], str)
+                            or type(payload["files"]) is not int
+                            or type(payload["truncated"]) is not bool):
+                        raise ValueError("invalid repo map metadata")
+                    return RepoMap(
+                        text=payload["text"],
+                        tokens=int(cached["tokens"]),
+                        symbols=len(ranked),
+                        files=payload["files"],
+                        budget=budget,
+                        truncated=payload["truncated"],
+                        rev=rev,
+                        ranked=ranked,
+                    )
+                except (KeyError, TypeError, ValueError):
+                    pass  # Disposable cache; rebuild from the index below.
 
         ranked = self.rank(focus=focus, path_prefix=path_prefix)
         text, used, truncated = self._render(ranked, budget)
-        files = len({r.path for r in ranked[: max(1, len(ranked))]})
+        files = len({r.path for r in ranked})
 
         result = RepoMap(
             text=text,
@@ -284,11 +265,12 @@ class RepoMapBuilder:
                     "text": text,
                     "files": files,
                     "truncated": truncated,
-                    "ranked": [r.to_dict() for r in ranked],
+                    "ranked": [vars(r) for r in ranked],
                 }),
                 tokens=used,
                 symbols=len(ranked),
                 rev=rev,
+                generation=generation,
             )
         return result
 
@@ -454,10 +436,16 @@ class RepoMapBuilder:
         focus: Sequence[str],
         path_prefix: Optional[str],
         rev: str,
+        generation: str,
     ) -> str:
-        weights = ",".join(f"{k}={v}" for k, v in sorted(self.config.rank_weights.items()))
-        raw = f"{self.config.root}|{rev}|{budget}|{weights}|{','.join(focus)}|{path_prefix or ''}"
-        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:24]
+        cfg = self.config
+        raw = json.dumps([
+            "repo-map-v2", str(cfg.root), rev, generation, budget, tuple(focus),
+            path_prefix or "", cfg.chars_per_token, cfg.repo_map_max_symbols,
+            cfg.pagerank_damping, cfg.pagerank_iters, cfg.pagerank_tol,
+            sorted(cfg.rank_weights.items()),
+        ], separators=(",", ":"))
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def _parse_ts(ts: str) -> float:

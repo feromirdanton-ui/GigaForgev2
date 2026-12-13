@@ -1,0 +1,43 @@
+{
+  "wave": 16,
+  "name": "ForgeContinuity",
+  "base": "Wave15",
+  "python": "3.13.5",
+  "offline_regression": {
+    "passed": 316,
+    "failed": 0,
+    "duration_s": 187.98,
+    "note": "started before final Goal-only changes; CheckpointJournal changes included"
+  },
+  "final_native_integration": {
+    "passed": 91,
+    "skipped": 1,
+    "failed": 0,
+    "duration_s": 19.18,
+    "new_continuity_tests": 24,
+    "note": "new tests included, not additive"
+  },
+  "langgraph_available": false,
+  "tree_sitter_python_available": false,
+  "live_model_calls": 0,
+  "verified_scenarios": {
+    "real_process_crash_after_author": "resumed at verify; no repeated author; tokens 7, immutable cap 20",
+    "real_process_crash_after_publish": "terminal projection restored; later user edit preserved",
+    "concurrent_recovery": "verification performed once",
+    "pending_intent": "rejected",
+    "previous_verification_or_approval": "rejected",
+    "changed_workspace_destination_manifest_or_environment_id": "rejected",
+    "missing_or_degraded_usage_report": "rejected",
+    "missing_or_corrupt_projection": "recovered from valid cursor"
+  },
+  "limitations": [
+    "opt-in external environment identity is caller attested, not automatically verified",
+    "only successful author-to-verify boundary supports new work",
+    "terminal projection reports historical result, not present destination correctness",
+    "bounded non-atomic local tree scan; requires quiescence; no hostile-code sandbox",
+    "no global provider billing ledger",
+    "Goal still uses GoalWorkspace publication",
+    "legacy journals and GUI resume not migrated",
+    "full product suite, remote CI, live GigaChat and SWE-bench not executed"
+  ]
+}

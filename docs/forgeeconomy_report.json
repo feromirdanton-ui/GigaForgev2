@@ -1,0 +1,1354 @@
+{
+  "schema": "gf-economy-replay-v1",
+  "live_llm": false,
+  "transport": "httpx.MockTransport",
+  "iterations_per_case": 10,
+  "allocation_per_attempt": 232,
+  "global_capacity": 928,
+  "delegated_per_agent": 464,
+  "workloads": {
+    "balanced": [
+      [
+        2,
+        2
+      ],
+      [
+        2,
+        2
+      ]
+    ],
+    "greedy": [
+      [
+        4,
+        2
+      ],
+      [
+        2,
+        2
+      ]
+    ],
+    "asymmetric": [
+      [
+        1,
+        1
+      ],
+      [
+        3,
+        3
+      ]
+    ]
+  },
+  "summary": {
+    "balanced": {
+      "shared": {
+        "attempts": 40,
+        "completed_batches": 10,
+        "completed_agents": 20,
+        "charged": 9280,
+        "median_seconds": 0.061723133499981486
+      },
+      "delegated": {
+        "attempts": 40,
+        "completed_batches": 10,
+        "completed_agents": 20,
+        "charged": 9280,
+        "median_seconds": 0.07169774799967854
+      }
+    },
+    "greedy": {
+      "shared": {
+        "attempts": 40,
+        "completed_batches": 0,
+        "completed_agents": 10,
+        "charged": 9280,
+        "median_seconds": 0.0631489914994745
+      },
+      "delegated": {
+        "attempts": 40,
+        "completed_batches": 10,
+        "completed_agents": 20,
+        "charged": 9280,
+        "median_seconds": 0.06925738950030791
+      }
+    },
+    "asymmetric": {
+      "shared": {
+        "attempts": 40,
+        "completed_batches": 10,
+        "completed_agents": 20,
+        "charged": 9280,
+        "median_seconds": 0.050928403999932925
+      },
+      "delegated": {
+        "attempts": 30,
+        "completed_batches": 0,
+        "completed_agents": 10,
+        "charged": 6960,
+        "median_seconds": 0.0689666499993109
+      }
+    }
+  },
+  "trials": [
+    {
+      "pair": 0,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.0635244290006085,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.193605700000262,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 0,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.104580306000571,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.08623984299993026,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 0,
+      "scenario": "asymmetric",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.058838286000536755,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.07254748700142954,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "balanced",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.07007135999992897,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.09287059600137582,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "greedy",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.05708206599956611,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.04896717500014347,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 1,
+      "scenario": "asymmetric",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.062305482000738266,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      },
+      "shared": {
+        "seconds": 0.04939497699888307,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.05234405000010156,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.05701169500025571,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.05747690300086106,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.061720596999293775,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 2,
+      "scenario": "asymmetric",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.050788528000339284,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.06757329899846809,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "balanced",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.14299592200040934,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.05102024400002847,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "greedy",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.059386898999946425,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.059630497999023646,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 3,
+      "scenario": "asymmetric",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.07091048300026159,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      },
+      "shared": {
+        "seconds": 0.04788141500102938,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.05708959299954586,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.06262972600052308,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.04802426099922741,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.07525590099976398,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 4,
+      "scenario": "asymmetric",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.06398697800068476,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.07036000100015372,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      }
+    },
+    {
+      "pair": 5,
+      "scenario": "balanced",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.061178693000329076,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.11343280200162553,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 5,
+      "scenario": "greedy",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.09330150699861406,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.07941889399990032,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 5,
+      "scenario": "asymmetric",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.05430166799851577,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      },
+      "shared": {
+        "seconds": 0.048677307000616565,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 6,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.059921837999354466,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.07033758199941076,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 6,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.06666748499992536,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.06235860199922172,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 6,
+      "scenario": "asymmetric",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.04936032899968268,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.057784593000178575,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      }
+    },
+    {
+      "pair": 7,
+      "scenario": "balanced",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.07305791399994632,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.14885641600085364,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 7,
+      "scenario": "greedy",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.08850704100041185,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.0669503019998956,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 7,
+      "scenario": "asymmetric",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.08580430600159161,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      },
+      "shared": {
+        "seconds": 0.05106827999952657,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 8,
+      "scenario": "balanced",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.07926244100053736,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.1333397469988995,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 8,
+      "scenario": "greedy",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.09488960099952237,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.08163511800012202,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 8,
+      "scenario": "asymmetric",
+      "order": [
+        "shared",
+        "delegated"
+      ],
+      "shared": {
+        "seconds": 0.08569588000136719,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "delegated": {
+        "seconds": 0.07240316899878962,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      }
+    },
+    {
+      "pair": 9,
+      "scenario": "balanced",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.07831889100089029,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.057903083001292543,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 9,
+      "scenario": "greedy",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.06325887800085184,
+        "attempts": {
+          "first": 2,
+          "next": 2
+        },
+        "denials": {
+          "first": 1,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      },
+      "shared": {
+        "seconds": 0.0482362570000987,
+        "attempts": {
+          "first": 4,
+          "next": 0
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    },
+    {
+      "pair": 9,
+      "scenario": "asymmetric",
+      "order": [
+        "delegated",
+        "shared"
+      ],
+      "delegated": {
+        "seconds": 0.051140507001036895,
+        "attempts": {
+          "first": 1,
+          "next": 2
+        },
+        "denials": {
+          "first": 0,
+          "next": 1
+        },
+        "completed": {
+          "first": true,
+          "next": false
+        },
+        "charged": 696,
+        "remaining": 232
+      },
+      "shared": {
+        "seconds": 0.08907439199902001,
+        "attempts": {
+          "first": 1,
+          "next": 3
+        },
+        "denials": {
+          "first": 0,
+          "next": 0
+        },
+        "completed": {
+          "first": true,
+          "next": true
+        },
+        "charged": 928,
+        "remaining": 0
+      }
+    }
+  ],
+  "scope": "constructed workloads, same completion DAG, actual worktrees and SQLite; no live billing or quality estimate"
+}

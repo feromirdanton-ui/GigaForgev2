@@ -404,7 +404,7 @@ def _grounding(
         if len(text) > max_chars:
             text = text[:max_chars] + "\n# … (truncated)"
         try:
-            rel = str(path.relative_to(root))
+            rel = path.relative_to(root).as_posix()
         except ValueError:
             rel = str(path)
         quoted.append((rel, text))

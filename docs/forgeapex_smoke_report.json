@@ -1,0 +1,67 @@
+{
+  "schema": "gf-apex-smoke-v1",
+  "source": "controlled author and synthetic usage; real Git clones and pytest processes",
+  "live_model_calls": 0,
+  "baseline_preflight": "complete",
+  "scenarios": [
+    {
+      "scenario": "correct",
+      "status": "verified",
+      "success": true,
+      "grade_complete": true,
+      "usage_complete": true,
+      "scripted_reported_tokens": 20,
+      "cost_micros": null,
+      "evm_receipt": true,
+      "seconds": 4.626012
+    },
+    {
+      "scenario": "incorrect",
+      "status": "test_failed",
+      "success": false,
+      "grade_complete": true,
+      "usage_complete": true,
+      "scripted_reported_tokens": 20,
+      "cost_micros": null,
+      "evm_receipt": false,
+      "seconds": 4.541967
+    },
+    {
+      "scenario": "rejected",
+      "status": "author_rejected",
+      "success": false,
+      "grade_complete": true,
+      "usage_complete": true,
+      "scripted_reported_tokens": 20,
+      "cost_micros": null,
+      "evm_receipt": false,
+      "seconds": 2.257395
+    },
+    {
+      "scenario": "unknown_usage",
+      "status": "incomplete",
+      "success": null,
+      "grade_complete": false,
+      "usage_complete": false,
+      "scripted_reported_tokens": null,
+      "cost_micros": null,
+      "evm_receipt": false,
+      "seconds": 2.19117
+    },
+    {
+      "scenario": "budget_overrun",
+      "status": "incomplete",
+      "success": null,
+      "grade_complete": false,
+      "usage_complete": true,
+      "scripted_reported_tokens": 120,
+      "cost_micros": null,
+      "evm_receipt": false,
+      "seconds": 2.356709
+    }
+  ],
+  "assertions_passed": 5,
+  "source_unchanged": true,
+  "quality_comparison": false,
+  "billing_measured": false
+}

@@ -1,0 +1,74 @@
+$ python -m compileall -q gigaforge/desktop
+
+Exit: 0
+
+$ python -m pytest --noconftest -q tests/test_jubilee_integration.py tests/test_qml_tokens.py tests/test_desktop_palette_contrast.py tests/test_desktop_tone_ink.py tests/test_qml_jubilee_r10.py
+........................................................................ [ 91%]
+....sss                                                                  [100%]
+76 passed, 3 skipped in 0.73s
+
+Exit: 0
+
+$ ctest --test-dir /tmp/gf-native-build --output-on-failure
+Internal ctest changing into directory: /tmp/gf-native-build
+Test project /tmp/gf-native-build
+    Start 1: compact_mesh_test
+1/4 Test #1: compact_mesh_test ................   Passed    0.04 sec
+    Start 2: indexed_mesh_test
+2/4 Test #2: indexed_mesh_test ................   Passed    0.06 sec
+    Start 3: static_mesh_test
+3/4 Test #3: static_mesh_test .................   Passed    0.04 sec
+    Start 4: mesh_test
+4/4 Test #4: mesh_test ........................   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   0.15 sec
+
+Exit: 0
+
+$ node native/apotheosis/tests/geometry-test.cjs
+{
+  "status": "PASS",
+  "shortSegments": 24,
+  "longSegments": 108,
+  "sharedForceSamples": 109,
+  "previousThreeStrandEquivalent": 327,
+  "coldSplineCalls": 376,
+  "warmSplineCalls": 0,
+  "cacheBound": 32,
+  "paths": 33,
+  "strokes": 33,
+  "fills": 12,
+  "paletteColors": 7,
+  "checks": [
+    "spline endpoints",
+    "adaptive sampling",
+    "shared vs direct sample equality",
+    "finite geometry",
+    "membrane draw path",
+    "zero intensity early exit",
+    "native presets and full Prism palette",
+    "static geometry cache hit and invalidation",
+    "cache bounded to 32 entries",
+    "dynamic field re-evaluated on cache hit",
+    "vertical route retains seven spectral colours"
+  ]
+}
+
+Exit: 0
+
+$ node native/apotheosis/tests/runtime-energy-test.cjs
+{"status":"PASS","checks":["directed route","duplicate rejection","invalid progress","stale event","expiry","topology revision","explicit clear"]}
+
+Exit: 0
+
+$ node native/apotheosis/tests/neural-energy-test.cjs
+{"status":"PASS","checks":["simultaneous edges","duplicate","stale","reverse","out of order","independent expiry","atomic rejection","revision reset"]}
+
+Exit: 0
+
+$ node native/apotheosis/tests/app-integration-test.cjs
+{"status":"PASS","routes":8,"protectedGroups":6,"checks":["deterministic preset","preserved preferences","invalid values sanitized","profile schema roundtrip","Canvas/native route parity","normalized finite route geometry","all reading regions covered"]}
+
+Exit: 0

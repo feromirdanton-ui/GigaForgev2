@@ -91,3 +91,24 @@ def test_smoke_command_uses_valid_async_boundaries_without_exposing_token(
     assert runtime.client.chat_called
     assert runtime.client.chat_model == "test-model"
     assert runtime.closed
+
+
+def test_smoke_sanitizes_provider_failures(monkeypatch, capsys) -> None:
+    from gigaforge import runtime as runtime_module
+    from gigaforge.client.errors import UpstreamError
+
+    runtime = _FakeRuntime()
+
+    def fail():
+        raise UpstreamError(503, "authorization=synthetic-secret")
+
+    monkeypatch.setattr(runtime_module, "build_runtime", lambda **kw: runtime)
+    monkeypatch.setattr(runtime.client, "list_models", fail)
+    with pytest.raises(typer.Exit) as error:
+        smoke()
+
+    captured = capsys.readouterr()
+    assert error.value.exit_code == 1
+    assert "models upstream error (HTTP 503)" in captured.err
+    assert "synthetic-secret" not in captured.err + captured.out
+    assert not runtime.client.chat_called and runtime.closed

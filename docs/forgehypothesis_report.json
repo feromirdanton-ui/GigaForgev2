@@ -1,0 +1,180 @@
+{
+  "schema": "gf-hypothesis-replay-v1",
+  "scenario": "six synthetic alternative literal assignments; mutually exclusive by construction",
+  "plan_sha256": "52f96473d4c1ea5494a602e42ecd91c57c7445cf30ed84ae4a2d77343aec2ba6",
+  "probe_limit": 3,
+  "iterations_per_world_and_mode": 100,
+  "modes": {
+    "declared_order": {
+      "resolved_worlds": 3,
+      "total_probe_attempts_per_six_worlds": 15,
+      "mean_remaining": 2,
+      "median_us": 180.648,
+      "p95_us": 275.036,
+      "measurements": 600
+    },
+    "minimax_greedy": {
+      "resolved_worlds": 6,
+      "total_probe_attempts_per_six_worlds": 16,
+      "mean_remaining": 1,
+      "median_us": 177.56799999999998,
+      "p95_us": 297.94,
+      "measurements": 600
+    }
+  },
+  "worlds": [
+    {
+      "world": "A",
+      "declared_order": {
+        "remaining": [
+          "A"
+        ],
+        "attempted": 1,
+        "selected": [
+          "pA"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "A"
+        ],
+        "attempted": 2,
+        "selected": [
+          "pbalanced",
+          "pA"
+        ]
+      }
+    },
+    {
+      "world": "B",
+      "declared_order": {
+        "remaining": [
+          "B"
+        ],
+        "attempted": 2,
+        "selected": [
+          "pA",
+          "pB"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "B"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pbalanced",
+          "pA",
+          "pB"
+        ]
+      }
+    },
+    {
+      "world": "C",
+      "declared_order": {
+        "remaining": [
+          "C"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pA",
+          "pB",
+          "pC"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "C"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pbalanced",
+          "pA",
+          "pB"
+        ]
+      }
+    },
+    {
+      "world": "D",
+      "declared_order": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pA",
+          "pB",
+          "pC"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "D"
+        ],
+        "attempted": 2,
+        "selected": [
+          "pbalanced",
+          "pD"
+        ]
+      }
+    },
+    {
+      "world": "E",
+      "declared_order": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pA",
+          "pB",
+          "pC"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "E"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pbalanced",
+          "pD",
+          "pE"
+        ]
+      }
+    },
+    {
+      "world": "F",
+      "declared_order": {
+        "remaining": [
+          "D",
+          "E",
+          "F"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pA",
+          "pB",
+          "pC"
+        ]
+      },
+      "minimax_greedy": {
+        "remaining": [
+          "F"
+        ],
+        "attempted": 3,
+        "selected": [
+          "pbalanced",
+          "pD",
+          "pE"
+        ]
+      }
+    }
+  ],
+  "live_llm": false,
+  "causal_validation": false
+}

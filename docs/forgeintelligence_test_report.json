@@ -1,0 +1,28 @@
+{
+  "schema": "gf-forgeintelligence-tests-v1",
+  "offline": {
+    "passed": 369,
+    "skipped": 0,
+    "seconds": 196.17,
+    "log_tail": "369 passed in 196.17s (0:03:16)"
+  },
+  "native": {
+    "passed": 144,
+    "skipped": 1,
+    "seconds": 100.17,
+    "log_tail": "144 passed, 1 skipped in 100.17s (0:01:40)"
+  },
+  "prior_wave_offline": 336,
+  "prior_wave_native": 135,
+  "new_offline_tests": 33,
+  "new_native_tests": 9,
+  "dependencies_added": 0,
+  "live_model_calls": 0,
+  "limitations": [
+    "Scripted model only; LangGraph parity skipped.",
+    "No live GigaChat or SWE-bench measurement.",
+    "Managed evaluator tests use synthetic reports, not real model quality."
+  ],
+  "replay_report": "forgeintelligence_replay_report.json",
+  "compileall": "passed"
+}

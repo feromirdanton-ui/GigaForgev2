@@ -49,8 +49,8 @@ __all__ = [
 QML_DIR = Path(__file__).resolve().parent / "qml"
 THEME_FILE = QML_DIR / "ThemeTokens.qml"
 
-#: The three palettes ``ThemeTokens.qml`` carries.
-THEMES = ("pearl", "graphite", "verdant", "symbiotic")
+#: The palettes ``ThemeTokens.qml`` carries.
+THEMES = ("pearl", "graphite", "verdant", "jubilee")
 
 #: Surfaces text is painted on, in the order a page stacks them.  Each is
 #: composited over ``field`` before use, because they carry alpha.
@@ -83,17 +83,16 @@ TEXT_TOKENS: dict[str, tuple[str, ...]] = {
     # The console is its own dark surface.
     "consoleInk": ("consoleBg", "console2", "console3"),
     "consoleDim": ("consoleBg", "console2", "console3"),
-    # The demo transcript's two inks: the glyph inside the user's avatar and
-    # the monospace event log.  Both sit on the nested-block fill, which is the
-    # same rung as ``surface2``/``surface3``.
-    "avatarInk": ("surface2", "surface3"),
-    "traceInk": ("surface2", "surface3"),
 }
 
-#: Foregrounds drawn on a *fill* rather than on a surface: the label on a
-#: primary button.  ``actionInk`` is white in pearl (4.74 on ``primary``) and
-#: near-black in the dark themes, because the fill is light there.
-ON_FILL = (("actionInk", "primary"),)
+#: Foregrounds drawn on a *fill* rather than on a surface: button labels on
+#: the primary and kinetic-send gradient fills.
+ON_FILL = (
+    ("actionInk", "primary"),
+    ("kineticSendInk", "kineticSendStart"),
+    ("kineticSendInk", "kineticSendMiddle"),
+    ("kineticSendInk", "kineticSendEnd"),
+)
 
 #: Badge pairs: a foreground token on the tint it is drawn on.  These are the
 #: status chips -- the colour is information, not decoration.
@@ -169,8 +168,7 @@ def _split_ternary(text: str) -> tuple[str, str, str] | None:
 def _evaluate(expression: str, theme: str, colours: dict[str, str]) -> str | None:
     """Evaluate a QML colour expression for one theme.
 
-    Only the two flags the file actually uses are known (``light`` and
-    ``graphiteTheme``); an expression that needs anything else returns ``None``
+    Only the palette flags the file uses are known; an expression that needs anything else returns ``None``
     so the caller reports it instead of measuring the wrong branch.
     """
     text = " ".join(expression.split())
@@ -185,9 +183,9 @@ def _evaluate(expression: str, theme: str, colours: dict[str, str]) -> str | Non
     if condition == "light":
         chosen = when_true if theme == "pearl" else when_false
     elif condition == "graphiteTheme":
-        chosen = when_true if theme == "graphite" else when_false
-    elif condition == "symbioticTheme":
-        chosen = when_true if theme == "symbiotic" else when_false
+        chosen = when_true if theme in {"graphite", "jubilee"} else when_false
+    elif condition == "jubileeTheme":
+        chosen = when_true if theme == "jubilee" else when_false
     else:
         return None
     return _evaluate(chosen, theme, colours)

@@ -52,8 +52,8 @@ _MEMORY_PREFIX_BUDGET = 64
 # Default K for top-K retrieval.
 DEFAULT_MEMORY_TOP_K = 3
 
-# Regex to extract word tokens (lowercase, alnum+underscore).
-_WORD_RE = re.compile(r"[A-Za-z0-9_]+")
+# Python's Unicode-aware ``\w`` keeps Russian and other non-Latin tasks searchable.
+_WORD_RE = re.compile(r"\w+", re.UNICODE)
 
 
 # --- n-gram hashing (dependency-free similarity) ---------------------------
@@ -71,7 +71,7 @@ def word_bigrams(text: str) -> set[str]:
     """
     if not text:
         return set()
-    words = _WORD_RE.findall(text.lower())
+    words = _WORD_RE.findall(text.casefold())
     if len(words) < 2:
         # Single-word task: fall back to unigrams.
         return set(words)
@@ -290,6 +290,7 @@ class EpisodicMemory:
             )
             rows = cur.fetchall()
         hits: list[MemoryHit] = []
+        legacy_ngram_updates: list[tuple[str, str]] = []
         for row in rows:
             (
                 task_hash,
@@ -305,6 +306,15 @@ class EpisodicMemory:
                 ts,
             ) = row
             stored_hashes = _deserialize_ngram_set(ngram_hashes_str)
+            # Earlier releases ignored Cyrillic while indexing. Rebuild a row's
+            # index once on first retrieval so existing SQLite history becomes
+            # searchable without deleting or resetting the user's memory.
+            if not stored_hashes and task_text:
+                stored_hashes = {hash_ngram(g) for g in word_bigrams(task_text)}
+                if stored_hashes:
+                    legacy_ngram_updates.append((
+                        _serialize_ngram_set(stored_hashes), task_hash,
+                    ))
             score = _jaccard(query_hashes, stored_hashes)
             if score <= 0.0:
                 continue
@@ -322,6 +332,12 @@ class EpisodicMemory:
                 ts=ts or "",
             )
             hits.append(MemoryHit(outcome=outcome, score=score))
+        if legacy_ngram_updates:
+            with self._lock:
+                self._conn.executemany(
+                    "UPDATE task_outcomes SET ngram_hashes = ? WHERE task_hash = ?",
+                    legacy_ngram_updates,
+                )
         # Sort by score DESC; on ties, most-recent (ts DESC) first.
         # ISO-8601 ts sorts lexicographically; to get DESCENDING ts in an
         # ASCENDING sort key, we invert each character's ordinal so a LARGER

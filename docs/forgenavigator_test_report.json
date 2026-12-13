@@ -1,0 +1,37 @@
+{
+  "schema": "gf-wave22-test-report-v1",
+  "offline_full": {
+    "passed": 463,
+    "failed": 0,
+    "seconds": 260.06,
+    "note": "Process started before final stale cursor invalidation and offline test import adjustment; final affected tests repeated separately."
+  },
+  "offline_final_affected": {
+    "passed": 94,
+    "failed": 0,
+    "seconds": 0.51,
+    "files": [
+      "test_import_navigation.py",
+      "test_navigation.py",
+      "test_context_compiler.py",
+      "test_evidence_vm.py"
+    ]
+  },
+  "native_integration": {
+    "passed": 157,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 101.12,
+    "profile": "native",
+    "note": "Control LangGraph not installed; final production code."
+  },
+  "new_tests": {
+    "offline": 28,
+    "integration": 3
+  },
+  "compiler_sha256": "05a7cc52b744667b92d3a4467535b9bbb278f90469779956fb17afd268b19495",
+  "compileall": "passed",
+  "live_llm": false,
+  "official_swe_bench": false,
+  "dependencies_added": 0
+}

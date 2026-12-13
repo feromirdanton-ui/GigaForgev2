@@ -8,51 +8,20 @@ QtObject {
     property bool compact: false
     property bool motion: true
 
-    // ── breakpoints ─────────────────────────────────────────────────────────
-    // Four named thresholds instead of the thirteen ad-hoc literals that were
-    // scattered through the QML (1320, 1200, 1420, 980, 900, 760, 700, 660,
-    // 620, 560, 480...).  Every layout decision now reads one of these, so a
-    // width that reflows one panel reflows the others with it.
-    //
-    //   wide    -- full three-column workspace, rail labels visible
-    //   medium  -- rail collapses to icons, side panels narrow
-    //   narrow  -- side panels fold away, single content column
-    //   compact -- phone-width: everything stacks, toolbars wrap
-    readonly property int bpWide: 1370
-    readonly property int bpMedium: 1120
-    readonly property int bpNarrow: 900
-    readonly property int bpCompact: 660
-    // Content thresholds, not shell breakpoints: the task panel switches to a
-    // stacked layout below 980px of *pane* width, and the context panel drops
-    // to its dense spacing below 820px of *window* height.  They were bare
-    // literals in Main.qml; naming them keeps the two kinds of threshold from
-    // being confused with the four shell breakpoints above.
-    readonly property int bpTaskCompact: 980
-    readonly property int bpHCompact: 820
-
-    function atLeast(width, breakpoint) { return width >= breakpoint }
-    function below(width, breakpoint) { return width < breakpoint }
-
-    readonly property bool graphiteTheme: themeName === "graphite"
+    readonly property bool jubileeTheme: themeName === "jubilee"
+    readonly property bool graphiteTheme: themeName === "graphite" || jubileeTheme
     readonly property bool verdantTheme: themeName === "verdant"
-    // The fourth palette, ported from the Jubilee reference: a deep navy field
-    // with translucent glass panels and a cyan/indigo spectrum.  It is a dark
-    // theme, so ``light`` stays false for it and every dark branch applies.
-    // Each token below carries its symbiotic value as a leading branch, so the
-    // three original palettes are untouched byte for byte.
-    readonly property bool symbioticTheme: themeName === "symbiotic"
 
-    // Three distinct materials from the styleesh2 reference: pearl glass,
-    // precise graphite, and bioluminescent verdant.
-    readonly property color field: symbioticTheme ? "#030B14" : light ? "#E7EFF3" : graphiteTheme ? "#11171C" : "#08201D"
-    readonly property color field2: symbioticTheme ? "#02080F" : light ? "#DCE7EC" : graphiteTheme ? "#0B1116" : "#041815"
-    readonly property color surface: symbioticTheme ? "#AD091A27" : light ? "#D7F3F8F7" : graphiteTheme ? "#18A7C6D8" : "#1896D4B5"
-    readonly property color surface2: symbioticTheme ? "#D2102536" : light ? "#EAF9FCFB" : graphiteTheme ? "#D21B242B" : "#CA103027"
-    readonly property color surface3: symbioticTheme ? "#E0163648" : light ? "#F7FCFEFF" : graphiteTheme ? "#E51E2B33" : "#E50C3429"
-    readonly property color line: symbioticTheme ? "#FF28556A" : light ? "#FFD0DEE2" : graphiteTheme ? "#319CBBD1" : "#3189D4BD"
-    readonly property color lineSoft: symbioticTheme ? "#FF1E4054" : light ? "#FFE3EDF0" : graphiteTheme ? "#1F9CBBD1" : "#1D89D4BD"
-    readonly property color lineStrong: symbioticTheme ? "#FF3A6E85" : light ? "#FFAAC1C9" : graphiteTheme ? "#609CBBD1" : "#5D89D4BD"
-    readonly property color controlLine: symbioticTheme ? "#FF4A7E96" : light ? "#FF9EB8C1" : graphiteTheme ? "#718EB0C4" : "#6386EFC3"
+    // Four palettes for one shell, independent of the current light renderer.
+    readonly property color field: light ? "#E7EFF3" : jubileeTheme ? "#030B14" : graphiteTheme ? "#070B12" : "#08201D"
+    readonly property color field2: light ? "#DCE7EC" : jubileeTheme ? "#06111B" : graphiteTheme ? "#0E1520" : "#041815"
+    readonly property color surface: light ? "#D7F3F8F7" : jubileeTheme ? "#AD091A27" : graphiteTheme ? "#66151E2B" : "#1896D4B5"
+    readonly property color surface2: light ? "#EAF9FCFB" : jubileeTheme ? "#B8102536" : graphiteTheme ? "#99151E2B" : "#99103027"
+    readonly property color surface3: light ? "#F7FCFEFF" : jubileeTheme ? "#D3122D40" : graphiteTheme ? "#D01B2836" : "#D30C3429"
+    readonly property color line: light ? "#FFD0DEE2" : jubileeTheme ? "#FF28556A" : graphiteTheme ? "#59253344" : "#3189D4BD"
+    readonly property color lineSoft: light ? "#FFE3EDF0" : jubileeTheme ? "#7028556A" : graphiteTheme ? "#30253344" : "#1D89D4BD"
+    readonly property color lineStrong: light ? "#FFAAC1C9" : jubileeTheme ? "#FF397890" : graphiteTheme ? "#8C253344" : "#5D89D4BD"
+    readonly property color controlLine: light ? "#FF9EB8C1" : jubileeTheme ? "#A375A5FF" : graphiteTheme ? "#A34D9FFF" : "#6386EFC3"
 
     // The ink ladder is TEXT, all of it, and it is ordered by brightness:
     // ink (body) > ink2 > ink3 > ink4 (the quietest rung).  Every rung clears
@@ -65,22 +34,22 @@ QtObject {
     // 5.02).  The dark themes had the same defect in the other direction:
     // #65727D was 3.01 on graphite's surface3 and #648B79 was 3.66 on
     // verdant's, so both were lifted until the quietest rung still clears AA.
-    readonly property color ink: symbioticTheme ? "#E8F4FA" : light ? "#0B1B24" : graphiteTheme ? "#E7ECEF" : "#E3F5EC"
-    readonly property color ink2: symbioticTheme ? "#C3D8E4" : light ? "#3C5563" : graphiteTheme ? "#DFE5E9" : "#D7EFE3"
-    readonly property color ink3: symbioticTheme ? "#92ADBC" : light ? "#4E6973" : graphiteTheme ? "#8D98A3" : "#83B3A0"
-    readonly property color ink4: symbioticTheme ? "#7C99AB" : light ? "#5A6E75" : graphiteTheme ? "#8996A1" : "#789F8D"
-    readonly property color graphite: symbioticTheme ? "#A8C0CE" : light ? "#435C67" : graphiteTheme ? "#C7D2D9" : "#C7E4D6"
-    readonly property color mist: symbioticTheme ? "#8FA9B8" : light ? "#596F77" : graphiteTheme ? "#91A0AA" : "#91B5A2"
+    readonly property color ink: light ? "#0B1B24" : jubileeTheme ? "#E8F4FA" : graphiteTheme ? "#EAF1F8" : "#E3F5EC"
+    readonly property color ink2: light ? "#3C5563" : jubileeTheme ? "#B6CBD5" : graphiteTheme ? "#C1D0DF" : "#D7EFE3"
+    readonly property color ink3: light ? "#4E6973" : jubileeTheme ? "#A1BDC9" : graphiteTheme ? "#A2B4C5" : "#83B3A0"
+    readonly property color ink4: light ? "#5A6E75" : jubileeTheme ? "#91AAB8" : graphiteTheme ? "#91A4B8" : "#789F8D"
+    readonly property color graphite: light ? "#435C67" : jubileeTheme ? "#B7CCD6" : graphiteTheme ? "#C1D0DF" : "#C7E4D6"
+    readonly property color mist: light ? "#596F77" : jubileeTheme ? "#92ADBC" : graphiteTheme ? "#91A4B8" : "#91B5A2"
 
-    readonly property color rail: symbioticTheme ? "#FF061019" : light ? "#0D282B" : graphiteTheme ? "#E7171B20" : "#E6081F18"
-    readonly property color rail2: symbioticTheme ? "#FF08161F" : light ? "#12393A" : graphiteTheme ? "#F01A1F24" : "#F00B2B22"
-    readonly property color railInk: light ? "#EAF3F6" : ink
-    readonly property color railInk2: light ? "#9DB3BE" : ink3
-    readonly property color railLine: symbioticTheme ? "#FF1E4054" : light ? "#2DFFFFFF" : graphiteTheme ? "#2496B0C4" : "#2186EFC3"
-    readonly property color railHover: symbioticTheme ? "#1C33F2D2" : light ? "#18FFFFFF" : graphiteTheme ? "#1C96B0C4" : "#1C86EFC3"
-    readonly property color railActive: symbioticTheme ? "#2E33F2D2" : light ? "#213CE0C2" : graphiteTheme ? "#262DD4BF" : "#2634D399"
+    readonly property color rail: light ? "#EDF4F4FC" : jubileeTheme ? "#F0131633" : graphiteTheme ? "#F21C1928" : "#F0232A20"
+    readonly property color rail2: light ? "#EEE8F4F7" : jubileeTheme ? "#F0082B38" : graphiteTheme ? "#F1283040" : "#F111352D"
+    readonly property color railInk: light ? "#31566A" : ink
+    readonly property color railInk2: light ? "#546F7E" : ink3
+    readonly property color railLine: light ? "#9CAAC3D0" : jubileeTheme ? "#4654B8CB" : graphiteTheme ? "#4D819FCB" : "#4380E8BE"
+    readonly property color railHover: light ? "#55C9E7EF" : jubileeTheme ? "#2033F2D2" : graphiteTheme ? "#204D9FFF" : "#1C86EFC3"
+    readonly property color railActive: light ? "#A6C8E7F5" : jubileeTheme ? "#3533F2D2" : graphiteTheme ? "#399EBBFF" : "#3F56DEAB"
     readonly property color navActive: railActive
-    readonly property color navGlow: symbioticTheme ? "#33F2D2" : light ? "#60E0BE" : graphiteTheme ? "#2DD4BF" : "#6EE7B7"
+    readonly property color navGlow: light ? "#267F87" : jubileeTheme ? "#33F2D2" : graphiteTheme ? "#A9C3FF" : "#84FFD5"
     readonly property color navRule: railLine
 
     // ── accents: fill vs text ────────────────────────────────────────────────
@@ -96,37 +65,37 @@ QtObject {
     // Measured before the split, in pearl: primary #177F88 was 4.07 on the
     // field, aqua #368F9C 3.24, cobalt #5577C7 3.72, lilac #9A87DD 2.62 -- and
     // aqua is the colour of the terminal and chat button glyphs.
-    readonly property color primary: symbioticTheme ? "#33F2D2" : light ? "#177F88" : graphiteTheme ? "#46CFC8" : "#44C6A0"
-    readonly property color primaryInk: symbioticTheme ? "#5CF6DC" : light ? "#146E76" : graphiteTheme ? "#46CFC8" : "#44C6A0"
-    readonly property color primaryDeep: symbioticTheme ? "#23D9C0" : light ? "#105F69" : graphiteTheme ? "#28B8B4" : "#23A879"
-    readonly property color primaryTint: symbioticTheme ? "#1F33F2D2" : light ? "#DDEEF0" : graphiteTheme ? "#302DD4BF" : "#2934D399"
-    readonly property color aqua: symbioticTheme ? "#75A5FF" : light ? "#368F9C" : graphiteTheme ? "#3FC7C0" : "#54C8B2"
-    readonly property color aquaInk: symbioticTheme ? "#9CC0FF" : light ? "#256F7B" : graphiteTheme ? "#91F2E6" : "#A1EBDD"
-    readonly property color cobalt: symbioticTheme ? "#75A5FF" : light ? "#5577C7" : graphiteTheme ? "#78A1FF" : "#9ABAF5"
-    readonly property color cobaltInk: symbioticTheme ? "#9CC0FF" : light ? "#3F5DA8" : graphiteTheme ? "#78A1FF" : "#9ABAF5"
-    readonly property color lilac: symbioticTheme ? "#A68BFF" : light ? "#9A87DD" : graphiteTheme ? "#B7A6FF" : "#C3B4FF"
-    readonly property color lilacInk: symbioticTheme ? "#C0ACFF" : light ? "#6D5AB4" : graphiteTheme ? "#B7A6FF" : "#C3B4FF"
-    readonly property color aquaTint: symbioticTheme ? "#1F75A5FF" : light ? "#DDECF3" : graphiteTheme ? "#336D8DFF" : "#315F9ED4"
-    readonly property color mint: symbioticTheme ? "#2BE5B9" : light ? "#238F76" : graphiteTheme ? "#48D4A0" : "#6ED5AD"
-    readonly property color mintDeep: symbioticTheme ? "#1FC9A2" : light ? "#0F6E5B" : graphiteTheme ? "#28BD83" : "#23A879"
-    readonly property color mintGlow: symbioticTheme ? "#5CF0CE" : light ? "#4ABF9C" : graphiteTheme ? "#63D9AE" : "#64D5A8"
-    readonly property color mintGlass: symbioticTheme ? "#3D2BE5B9" : light ? "#6699E5D2" : graphiteTheme ? "#3D2DD4BF" : "#6034D399"
+    readonly property color primary: light ? "#177F88" : jubileeTheme ? "#33F2D2" : graphiteTheme ? "#28E8C5" : "#44C6A0"
+    readonly property color primaryInk: light ? "#146E76" : jubileeTheme ? "#33F2D2" : graphiteTheme ? "#28E8C5" : "#44C6A0"
+    readonly property color primaryDeep: light ? "#105F69" : jubileeTheme ? "#13A993" : graphiteTheme ? "#18B89D" : "#23A879"
+    readonly property color primaryTint: light ? "#DDEEF0" : jubileeTheme ? "#2933F2D2" : graphiteTheme ? "#2928E8C5" : "#2934D399"
+    readonly property color aqua: light ? "#368F9C" : jubileeTheme ? "#33F2D2" : graphiteTheme ? "#28E8C5" : "#54C8B2"
+    readonly property color aquaInk: light ? "#256F7B" : jubileeTheme ? "#97F8E8" : graphiteTheme ? "#9AF7E8" : "#A1EBDD"
+    readonly property color cobalt: light ? "#5577C7" : jubileeTheme ? "#75A5FF" : graphiteTheme ? "#4D9FFF" : "#9ABAF5"
+    readonly property color cobaltInk: light ? "#3F5DA8" : jubileeTheme ? "#A2C0FF" : graphiteTheme ? "#8EC2FF" : "#9ABAF5"
+    readonly property color lilac: light ? "#9A87DD" : jubileeTheme ? "#A68BFF" : graphiteTheme ? "#A58BFA" : "#C3B4FF"
+    readonly property color lilacInk: light ? "#6D5AB4" : jubileeTheme ? "#C5B5FF" : graphiteTheme ? "#C9BBFF" : "#C3B4FF"
+    readonly property color aquaTint: light ? "#DDECF3" : jubileeTheme ? "#2933F2D2" : graphiteTheme ? "#2928E8C5" : "#315F9ED4"
+    readonly property color mint: light ? "#238F76" : jubileeTheme ? "#72E8A5" : graphiteTheme ? "#6EE7A0" : "#6ED5AD"
+    readonly property color mintDeep: light ? "#0F6E5B" : jubileeTheme ? "#35A878" : graphiteTheme ? "#24A56D" : "#23A879"
+    readonly property color mintGlow: light ? "#4ABF9C" : jubileeTheme ? "#72E8A5" : graphiteTheme ? "#6EE7A0" : "#64D5A8"
+    readonly property color mintGlass: light ? "#6699E5D2" : jubileeTheme ? "#2A72E8A5" : graphiteTheme ? "#2A6EE7A0" : "#6034D399"
     // mintInk is a badge foreground, so it is measured against mintTint, not
     // against the field: #0B7F62 was 4.27 on the field and 4.39 on its own
     // tint.  #096B52 is 5.57 / 5.73.
-    readonly property color mintInk: symbioticTheme ? "#7FF0D6" : light ? "#096B52" : graphiteTheme ? "#A7F3D0" : "#A7F3D0"
-    readonly property color mintTint: symbioticTheme ? "#1F2BE5B9" : light ? "#FFE2F5EF" : graphiteTheme ? "#224ADE80" : "#2634D399"
-    readonly property color amber: symbioticTheme ? "#FBBF24" : light ? "#D69318" : graphiteTheme ? "#FBBF24" : "#E8C268"
-    readonly property color amberInk: symbioticTheme ? "#FCD77A" : light ? "#8A5A05" : graphiteTheme ? "#FCD77A" : "#F3D58B"
-    readonly property color amberTint: symbioticTheme ? "#1FFBBF24" : light ? "#FFFDF3DC" : graphiteTheme ? "#22FBBF24" : "#22E8C268"
-    readonly property color red: symbioticTheme ? "#FB7185" : light ? "#C8443F" : graphiteTheme ? "#FB7185" : "#F38FB1"
-    readonly property color redInk: symbioticTheme ? "#FDA4AF" : light ? "#A5322D" : graphiteTheme ? "#FDA4AF" : "#FDA4AF"
-    readonly property color redTint: symbioticTheme ? "#1FFB7185" : light ? "#FFFBE9E8" : graphiteTheme ? "#22FB7185" : "#22F38FB1"
+    readonly property color mintInk: light ? "#096B52" : jubileeTheme ? "#B5F5CC" : graphiteTheme ? "#A8F3C1" : "#A7F3D0"
+    readonly property color mintTint: light ? "#FFE2F5EF" : jubileeTheme ? "#2672E8A5" : graphiteTheme ? "#266EE7A0" : "#2634D399"
+    readonly property color amber: light ? "#D69318" : jubileeTheme ? "#F1BD67" : graphiteTheme ? "#F1BA65" : "#E8C268"
+    readonly property color amberInk: light ? "#8A5A05" : jubileeTheme ? "#FFD993" : graphiteTheme ? "#F4D18C" : "#F3D58B"
+    readonly property color amberTint: light ? "#FFFDF3DC" : jubileeTheme ? "#2CF1BD67" : graphiteTheme ? "#2CF1BA65" : "#22E8C268"
+    readonly property color red: light ? "#C8443F" : jubileeTheme ? "#F18A9E" : graphiteTheme ? "#ED7185" : "#F38FB1"
+    readonly property color redInk: light ? "#A5322D" : jubileeTheme ? "#FFB0BD" : graphiteTheme ? "#FFA5B4" : "#FDA4AF"
+    readonly property color redTint: light ? "#FFFBE9E8" : jubileeTheme ? "#2AF18A9E" : graphiteTheme ? "#2BED7185" : "#22F38FB1"
     // lime is a badge foreground too.  #91B84C on its own tint was 1.84 -- the
     // worst pair in the file -- because the tint was a 10% wash of the same hue.
     // The tint is now a real pale lime and the foreground is the readable value.
-    readonly property color lime: symbioticTheme ? "#B7D76A" : light ? "#4A6218" : graphiteTheme ? "#B7D76A" : "#B2D875"
-    readonly property color limeTint: symbioticTheme ? "#1FA3E635" : light ? "#FFE8F2D8" : graphiteTheme ? "#22A3E635" : "#22A7E163"
+    readonly property color lime: light ? "#4A6218" : jubileeTheme ? "#B2D875" : graphiteTheme ? "#B7D76A" : "#B2D875"
+    readonly property color limeTint: light ? "#FFE8F2D8" : jubileeTheme ? "#22B2D875" : graphiteTheme ? "#22A3E635" : "#22A7E163"
     readonly property color fail: red
     readonly property color failTint: redTint
     readonly property color warn: amberInk
@@ -134,28 +103,45 @@ QtObject {
     readonly property color verified: mint
     readonly property color verifiedTint: mintTint
 
-    readonly property color consoleBg: symbioticTheme ? "#02080F" : light ? "#08141D" : "#071A14"
-    readonly property color console2: symbioticTheme ? "#061019" : light ? "#10232D" : "#0B211A"
-    readonly property color console3: symbioticTheme ? "#0B1B26" : light ? "#1B3540" : "#142D24"
-    readonly property color consoleInk: symbioticTheme ? "#D7E6EC" : light ? "#D7E6EC" : "#E4F2EC"
-    readonly property color consoleDim: symbioticTheme ? "#8FA9B8" : light ? "#94ADB7" : "#91B5A2"
+    readonly property color consoleBg: light ? "#08141D" : jubileeTheme ? "#030B14" : graphiteTheme ? "#070B12" : "#071A14"
+    readonly property color console2: light ? "#10232D" : jubileeTheme ? "#0A1B27" : graphiteTheme ? "#0E1520" : "#0B211A"
+    readonly property color console3: light ? "#1B3540" : jubileeTheme ? "#102536" : graphiteTheme ? "#151E2B" : "#142D24"
+    readonly property color consoleInk: light ? "#D7E6EC" : jubileeTheme ? "#E8F4FA" : graphiteTheme ? "#EAF1F8" : "#E4F2EC"
+    readonly property color consoleDim: light ? "#94ADB7" : jubileeTheme ? "#92ADBC" : graphiteTheme ? "#91A4B8" : "#91B5A2"
 
-    // The reference's demo transcript uses two inks that are not part of the
-    // panel palette: the glyph inside the user's avatar (``#a4d8ec``) and the
-    // monospace event log (``#a9c2ce``).  They are tokens rather than literals
-    // so the palette audit can measure them and they follow the theme.
-    readonly property color avatarInk: symbioticTheme ? "#A4D8EC" : light ? "#256F7B" : graphiteTheme ? "#A4D8EC" : "#A1EBDD"
-    readonly property color traceInk: symbioticTheme ? "#A9C2CE" : light ? "#3C5563" : graphiteTheme ? "#A9C2CE" : "#A9C2CE"
-
-    readonly property color topbarTop: symbioticTheme ? "#D80A1B28" : light ? "#F0FFFFFF" : graphiteTheme ? "#CC1A1F24" : "#CC0B2B22"
-    readonly property color topbarBottom: symbioticTheme ? "#CC061019" : light ? "#DDEAF2F4" : graphiteTheme ? "#C214171B" : "#C207211A"
-    readonly property color glassHighlight: symbioticTheme ? "#29DCFFF0" : light ? "#EDFFFFFF" : graphiteTheme ? "#14D2EBF0" : "#18DCFFF0"
+    readonly property color topbarTop: light ? "#FBF7FEFF" : jubileeTheme ? "#F2103643" : graphiteTheme ? "#F52E3749" : "#F020453B"
+    readonly property color topbarBottom: light ? "#F5EFEFFF" : jubileeTheme ? "#F41E1B3F" : graphiteTheme ? "#F5262036" : "#F32C3120"
+    readonly property color glassHighlight: light ? "#F8FFFFFF" : jubileeTheme ? "#294FECD7" : graphiteTheme ? "#29BFD6FF" : "#2DAFFCDC"
     // Stronger surfaces stand in for backdrop blur on Qt Quick platforms where
     // native background blur is unavailable, keeping floating tools legible.
-    readonly property color glassTop: symbioticTheme ? "#F0122A3C" : light ? "#F3FFFFFF" : graphiteTheme ? "#F51A1F24" : "#F00B2B22"
-    readonly property color glassBottom: symbioticTheme ? "#F0081622" : light ? "#E8F4F9FA" : graphiteTheme ? "#F012171C" : "#EC0A241C"
+    readonly property color glassTop: light ? "#F4FFFFFF" : jubileeTheme ? "#D1133447" : graphiteTheme ? "#D8283246" : "#D714382F"
+    readonly property color glassBottom: light ? "#EAE8F1FB" : jubileeTheme ? "#D6111B34" : graphiteTheme ? "#E1191A2C" : "#DE0F261E"
 
-    readonly property color actionInk: symbioticTheme ? "#042523" : light ? "#FFFFFF" : graphiteTheme ? "#11211F" : "#06251B"
+    // The central text stack stays opaque. No backdrop peak or animated beam
+    // can wash out chat or composer labels. Only the framing glass catches it.
+    readonly property color readingTop: light ? "#E9F7FA" : jubileeTheme ? "#0D2B3D" : graphiteTheme ? "#222838" : "#0D3029"
+    readonly property color readingMiddle: light ? "#FBFDFF" : jubileeTheme ? "#071525" : graphiteTheme ? "#0E1420" : "#061C18"
+    readonly property color readingBottom: light ? "#F0F0FC" : jubileeTheme ? "#171930" : graphiteTheme ? "#1D1A2D" : "#19291F"
+    readonly property color composerStart: light ? "#E7F5F7" : jubileeTheme ? "#0D3040" : graphiteTheme ? "#202A3A" : "#0B312C"
+    readonly property color composerMiddle: light ? "#F6FAFF" : jubileeTheme ? "#112238" : graphiteTheme ? "#171F2E" : "#0C241B"
+    readonly property color composerEnd: light ? "#F2EFFF" : jubileeTheme ? "#241F42" : graphiteTheme ? "#261E36" : "#2A2A1D"
+    readonly property color rimStart: light ? "#4DC3CD" : jubileeTheme ? "#76FFF0" : graphiteTheme ? "#9FD6FF" : "#84FFD5"
+    readonly property color rimEnd: light ? "#7784DF" : jubileeTheme ? "#9E9BFF" : graphiteTheme ? "#CFABFF" : "#FFCB6D"
+    readonly property color newChatStart: light ? "#0F6E76" : jubileeTheme ? "#5FF3D1" : graphiteTheme ? "#BDDCFF" : "#6BE4B4"
+    readonly property color newChatEnd: light ? "#304F97" : jubileeTheme ? "#74B6F9" : graphiteTheme ? "#B9AAFA" : "#E6CF80"
+
+    // A single, serializable colour ramp for the native ribbons, optional
+    // background renderer and swatches. Keep the two ends on the glass rim.
+    readonly property var beamPalette: (light ? [rimStart, primary, aqua, cobalt, rimEnd]
+        : jubileeTheme ? [rimStart, primary, mint, cobalt, rimEnd]
+        : graphiteTheme ? [rimStart, cobalt, cobaltInk, lilac, rimEnd]
+        : [rimStart, primary, mint, amber, rimEnd]).map(function(c) { return c.toString() })
+
+    readonly property color kineticSendStart: light ? "#2853A8" : "#75E7FF"
+    readonly property color kineticSendMiddle: light ? "#414BA9" : "#849BFF"
+    readonly property color kineticSendEnd: light ? "#6942A8" : "#BC8AFF"
+    readonly property color kineticSendInk: light ? "#FFFFFF" : "#101B38"
+    readonly property color actionInk: light ? "#FFFFFF" : jubileeTheme ? "#030B14" : graphiteTheme ? "#07121B" : "#06251B"
 
     readonly property string display: "Segoe UI"
     readonly property string text: "Segoe UI"
@@ -163,11 +149,11 @@ QtObject {
     readonly property string mono: "Consolas"
     readonly property string code: "Consolas"
 
-    readonly property int pageMargin: compact ? 18 : 24
-    readonly property int gap: compact ? 12 : 16
-    readonly property int radius: compact ? 14 : (light ? 17 : graphiteTheme ? 11 : 20)
-    readonly property int radiusInner: compact ? 10 : (graphiteTheme ? 8 : 13)
-    readonly property int radiusControl: compact ? 8 : (graphiteTheme ? 7 : 10)
+    readonly property int pageMargin: compact ? 18 : jubileeTheme ? 12 : 24
+    readonly property int gap: compact ? 12 : jubileeTheme ? 10 : 16
+    readonly property int radius: compact ? 14 : (light ? 17 : jubileeTheme ? 20 : graphiteTheme ? 17 : 20)
+    readonly property int radiusInner: compact ? 10 : (graphiteTheme ? 12 : 13)
+    readonly property int radiusControl: compact ? 8 : (graphiteTheme ? 10 : 10)
     readonly property int radiusPill: 999
 
     readonly property color paper: field

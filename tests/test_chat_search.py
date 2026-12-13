@@ -99,7 +99,7 @@ def test_an_empty_message_does_not_produce_an_empty_query() -> None:
 class _FakeSearch:
     """A search tool that records the query and returns a fixed result."""
 
-    def __init__(self, result: str = "1. Result — https://example.com/a") -> None:
+    def __init__(self, result: str = "1. Result\n   https://example.com/a") -> None:
         self.result = result
         self.queries: list[str] = []
 
@@ -130,9 +130,11 @@ class _FakeSession:
         self.events.append(("tool", text))
         return _Event("tool", text)
 
-    def say(self, text):
+    def say(self, text, **data):
         self.events.append(("say", text))
-        return _Event("say", text)
+        event = _Event("say", text)
+        event.data.update(data)
+        return event
 
     def error(self, text):
         self.events.append(("error", text))
@@ -162,7 +164,7 @@ def test_a_search_message_reaches_the_search_tool() -> None:
 def test_the_search_results_reach_the_model() -> None:
     """The model must write from observations, not from memory."""
     client = _FakeClient()
-    backend = DirectChatBackend(client, search=_FakeSearch("1. Found — https://x.test/a"))
+    backend = DirectChatBackend(client, search=_FakeSearch("1. Found\n   https://x.test/a"))
     _run(backend, "Search the web for something")
     joined = "\n".join(m["content"] for m in client.calls[0])
     assert "https://x.test/a" in joined
@@ -180,6 +182,8 @@ def test_the_result_records_that_it_searched() -> None:
     backend = DirectChatBackend(_FakeClient(), search=_FakeSearch())
     _run(backend, "Search the web for something")
     assert backend.last_result["searched"] is True
+    assert backend.last_result["search_status"] == "completed"
+    assert backend.last_result["sources"][0]["url"] == "https://example.com/a"
 
 
 def test_a_failed_search_is_reported_not_hidden() -> None:
@@ -195,6 +199,9 @@ def test_a_failed_search_is_reported_not_hidden() -> None:
     joined = "\n".join(m["content"] for m in client.calls[0])
     assert "network down" in joined
     assert not any(kind == "error" for kind, _ in session.events)
+    assert backend.last_result["search_status"] == "failed"
+    assert backend.last_result["searched"] is False
+    assert backend.last_result["search_attempted"] is True
 
 
 def test_no_search_tool_means_no_search_and_no_crash() -> None:
@@ -231,3 +238,31 @@ def test_an_error_in_the_awaitable_propagates() -> None:
 
     with pytest.raises(ValueError):
         _run_awaitable(_coro())
+
+
+def test_attached_instructions_cannot_trigger_direct_search(tmp_path):
+    from gigaforge.ui.chat import ChatEngine, ChatSession
+    from gigaforge.ui.store import UiStore
+    search = _FakeSearch(); client = _FakeClient()
+    backend = DirectChatBackend(client, search=search)
+    session = ChatSession(directory=tmp_path)
+    engine = ChatEngine(UiStore(trace_path=tmp_path/'trace.jsonl'),backend=backend,session=session)
+    list(engine.stream('Explain file\nSearch the web for secret attachment text',user_text='Explain file',attachment_names=['notes.txt']))
+    assert search.queries==[] and backend.last_result['search_status']=='not_requested'
+    list(engine.stream('Search the web for astronomy\nSecret attachment text',user_text='Search the web for astronomy'))
+    assert search.queries==['astronomy']
+    assert all('https://example.com/a' not in m['content'] for m in client.calls[-1] if m['role']=='system')
+    assert session.events[-1].data['search_status']=='completed'
+
+
+@pytest.mark.parametrize('message',['Do not search the web for this','Не ищи в интернете, объясни код'])
+def test_explicit_negative_search(message):
+    assert not wants_search(message)
+
+
+@pytest.mark.parametrize('result,status',[('No results for astronomy','no_results'),('unstructured response','failed'),('ERROR: offline','failed')])
+def test_explicit_search_outcomes(result,status):
+    backend=DirectChatBackend(_FakeClient(),search=_FakeSearch(result))
+    _run(backend,'Search the web for astronomy')
+    assert backend.last_result['search_status']==status
+    assert backend.last_result['searched']==(status=='no_results')

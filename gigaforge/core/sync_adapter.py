@@ -131,7 +131,14 @@ def _run_on_private_loop(coro: Awaitable[T], *, timeout: float = _SENTINEL_TIMEO
         except BaseException as exc:  # noqa: BLE001 - re-raised in the caller
             box["error"] = exc
 
-    thread = threading.Thread(target=_target, name="gigaforge-nested-async", daemon=True)
+    from gigaforge.economy import current_scope, scoped
+    scope = current_scope.get()
+
+    def target():
+        with scoped(scope):
+            _target()
+
+    thread = threading.Thread(target=target, name="gigaforge-nested-async", daemon=True)
     thread.start()
     thread.join(timeout=timeout)
     if thread.is_alive():

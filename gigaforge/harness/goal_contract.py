@@ -491,6 +491,8 @@ class ContractVerdict:
     #: rewrote again to add the colours and dropped `hero`, for the whole step
     #: budget.  Telling the model only what is missing invites exactly that.
     met: list[str] = field(default_factory=list)
+    # Internal numerical witnesses for early navigation; not raw artifact text.
+    measurements: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
     @property
     def ok(self) -> bool:
@@ -941,14 +943,22 @@ def check_artifacts(
             if p.is_file():
                 targets.append(p)
 
-    verdict = ContractVerdict(files=[str(p.relative_to(root)) for p in targets])
+    names = [str(p.relative_to(root)) for p in targets]
+    if not requirements:
+        return ContractVerdict(files=names)
+    texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in targets}
+    return check_artifact_texts(requirements, texts, files=names)
+
+
+def check_artifact_texts(requirements: list[Requirement], texts: dict[Path, str], *,
+                         files: list[str]) -> ContractVerdict:
+    """The same artifact predicates, evaluated over a caller-owned snapshot."""
+    verdict = ContractVerdict(files=list(files))
     if not requirements:
         return verdict
-    if not targets:
+    if not texts:
         verdict.unmet.append("no artifact was produced")
         return verdict
-
-    texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in targets}
     size_constrained = any(req.kind in {"word_count", "char_count"} for req in requirements)
     if size_constrained and not any(req.kind == "substance" for req in requirements):
         placeholders = list(dict.fromkeys(
@@ -972,21 +982,23 @@ def check_artifacts(
                 )
                 for path, text in texts.items()
             ]
-            if any(
-                (req.minimum is None or count >= req.minimum)
-                and (req.maximum is None or count <= req.maximum)
-                for _path, count in counts
-            ):
+            matched = next((item for item in counts
+                            if (req.minimum is None or item[1] >= req.minimum)
+                            and (req.maximum is None or item[1] <= req.maximum)), None)
+            path, count = matched if matched is not None else min(
+                counts,
+                key=lambda item: (
+                    max(0, (req.minimum if req.minimum is not None else 0) - item[1])
+                    + max(0, item[1] - (req.maximum if req.maximum is not None else item[1])),
+                    -len(texts[item[0]]),
+                ),
+            )
+            verdict.measurements.append({"label": req.label, "file": path.as_posix(),
+                                         "unit": unit, "actual": count,
+                                         "minimum": req.minimum, "maximum": req.maximum})
+            if matched is not None:
                 verdict.met.append(req.label)
             else:
-                path, count = min(
-                    counts,
-                    key=lambda item: (
-                        max(0, (req.minimum or 0) - item[1])
-                        + max(0, item[1] - (req.maximum or item[1])),
-                        -len(texts[item[0]]),
-                    ),
-                )
                 if (
                     req.minimum is not None
                     and req.maximum == req.minimum

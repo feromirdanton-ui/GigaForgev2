@@ -1,0 +1,3 @@
+module GigaForge.Apotheosis
+plugin gigaforge_apotheosis
+ApotheosisOptics 1.0 ApotheosisOptics.qml

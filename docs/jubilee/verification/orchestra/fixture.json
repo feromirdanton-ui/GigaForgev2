@@ -1,0 +1,270 @@
+{
+  "view": {
+    "tasks": [
+      {
+        "id": "461a6941cdcc419bb3982e87af0f2574",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Исследование",
+        "brief": "Сопоставить эталон и рабочую архитектуру.",
+        "state": "done",
+        "deps": [],
+        "blocked": [],
+        "layer": 1,
+        "dependents": [
+          "821b64cc78804ae78700011edbe5a75b"
+        ]
+      },
+      {
+        "id": "821b64cc78804ae78700011edbe5a75b",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Архитектура",
+        "brief": "Зафиксировать ограничения интерфейса.",
+        "state": "done",
+        "deps": [
+          "461a6941cdcc419bb3982e87af0f2574"
+        ],
+        "blocked": [],
+        "layer": 2,
+        "dependents": [
+          "5c4fcc0459c644819a5e56f66b779979"
+        ]
+      },
+      {
+        "id": "5c4fcc0459c644819a5e56f66b779979",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Интеграция навигатора",
+        "brief": "Цель: создать согласованное рабочее пространство.\n\nРезультат: подключение навигатора к Harness и контексту задачи.\n\nПриёмка: проверить переходы, сохранение черновика и клавиатурное управление.",
+        "state": "doing",
+        "deps": [
+          "821b64cc78804ae78700011edbe5a75b"
+        ],
+        "blocked": [],
+        "layer": 3,
+        "dependents": [
+          "e214f4b93e5c443a86373c5985c20a9c",
+          "4e2b2823bd7a491bba3cecacacbcd4fd"
+        ]
+      },
+      {
+        "id": "e214f4b93e5c443a86373c5985c20a9c",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Проверка",
+        "brief": "Проверить интеграцию и отчёты.",
+        "state": "todo",
+        "deps": [
+          "5c4fcc0459c644819a5e56f66b779979"
+        ],
+        "blocked": [
+          "5c4fcc0459c644819a5e56f66b779979"
+        ],
+        "layer": 4,
+        "dependents": [
+          "33569f839170423cbc7a052be42bc63a"
+        ]
+      },
+      {
+        "id": "4e2b2823bd7a491bba3cecacacbcd4fd",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Документация",
+        "brief": "Описать результат и ограничения.",
+        "state": "todo",
+        "deps": [
+          "5c4fcc0459c644819a5e56f66b779979"
+        ],
+        "blocked": [
+          "5c4fcc0459c644819a5e56f66b779979"
+        ],
+        "layer": 4,
+        "dependents": [
+          "33569f839170423cbc7a052be42bc63a"
+        ]
+      },
+      {
+        "id": "6fa1421452d64001a2f0268b83cce832",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Визуальный атлас",
+        "brief": "Подготовить контрольную композицию.",
+        "state": "todo",
+        "deps": [],
+        "blocked": [],
+        "layer": 1,
+        "dependents": []
+      },
+      {
+        "id": "33569f839170423cbc7a052be42bc63a",
+        "created": "2026-12-12T10:45:40+00:00",
+        "title": "Приёмка",
+        "brief": "Проверить результаты.",
+        "state": "todo",
+        "deps": [
+          "e214f4b93e5c443a86373c5985c20a9c",
+          "4e2b2823bd7a491bba3cecacacbcd4fd"
+        ],
+        "blocked": [
+          "e214f4b93e5c443a86373c5985c20a9c",
+          "4e2b2823bd7a491bba3cecacacbcd4fd"
+        ],
+        "layer": 5,
+        "dependents": []
+      }
+    ],
+    "revision": 7,
+    "runs": [
+      {
+        "id": "e40d4311d8c1462684227acc90be19af",
+        "task": "5c4fcc0459c644819a5e56f66b779979",
+        "title": "Интеграция навигатора",
+        "boardRevision": 7,
+        "promptHash": "fcfedbda4b16886329d1336949987aa01ef76a27f06b338b68b17cdc921dd78e",
+        "created": "2026-12-12T10:45:40+00:00",
+        "finished": "2026-12-12T10:45:40+00:00",
+        "profile": "Engineering Review",
+        "subagents": true,
+        "session": "demo-chat",
+        "state": "ended",
+        "review": "changes_requested",
+        "trace": {
+          "counts": {
+            "step": 6,
+            "tool": 12,
+            "error": 1
+          },
+          "events": [
+            {
+              "kind": "step",
+              "event": "subagent.start"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "step",
+              "event": "subagent.finish"
+            },
+            {
+              "kind": "step",
+              "event": "subagent.start"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "step",
+              "event": "subagent.finish"
+            },
+            {
+              "kind": "step",
+              "event": "subagent.start"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "tool",
+              "event": "read_file"
+            },
+            {
+              "kind": "step",
+              "event": "subagent.finish"
+            },
+            {
+              "kind": "error",
+              "event": "review.failed"
+            }
+          ],
+          "agents": [
+            {
+              "name": "Architect",
+              "started": 1,
+              "finished": 1,
+              "failed": 0,
+              "unknown": 0
+            },
+            {
+              "name": "Creator",
+              "started": 1,
+              "finished": 1,
+              "failed": 0,
+              "unknown": 0
+            },
+            {
+              "name": "Guardian",
+              "started": 1,
+              "finished": 1,
+              "failed": 1,
+              "unknown": 0
+            }
+          ],
+          "report": {
+            "verification": "failed",
+            "accepted": false,
+            "checks": {
+              "passed": 2,
+              "failed": 1
+            },
+            "checkCount": 3
+          },
+          "reportCount": 1
+        },
+        "reviewed": "2026-12-12T10:45:40+00:00",
+        "displayState": "ended"
+      }
+    ],
+    "baselines": [
+      {
+        "id": "21b742ed80454bcca2aded96fa2bc2a1",
+        "path": "workspace.qml",
+        "sha256": "e8d76bd59f83c920e2ce9f21bcde26fffa0e00a813617b6ae37caf8f33378680",
+        "created": "2026-12-12T10:45:40+00:00"
+      }
+    ],
+    "recommendations": [
+      "6fa1421452d64001a2f0268b83cce832",
+      "5c4fcc0459c644819a5e56f66b779979"
+    ]
+  },
+  "selected": "5c4fcc0459c644819a5e56f66b779979",
+  "diff": {
+    "same": false,
+    "diff": "--- baseline/workspace.qml\n+++ current/workspace.qml\n@@ -1,6 +1,7 @@\n import QtQuick\n Item {\n-    width: 1440\n-    property real focusGain: 0.6\n+    width: 1600\n+    property real focusGain: 0.8\n     property bool motion: true\n+    property bool reducedMotion: false\n }\n",
+    "truncated": false,
+    "baseline": "e8d76bd59f83c920e2ce9f21bcde26fffa0e00a813617b6ae37caf8f33378680",
+    "current": "c63d6ee136bceaa853d57463ad6e6845799331f7e1223548fe6edcc33405ab47"
+  },
+  "run": "e40d4311d8c1462684227acc90be19af"
+}

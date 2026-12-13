@@ -1,0 +1,5 @@
+PASS 422400 projected segments, 640 closed geometry samples, phase delta and 14 catalog roles, independent status and profile tests
+PASS 653 adaptive layout cases; bounded, non-overlapping nodes/core; hierarchy and frame-rate independence
+PASS profile opt-in, validation, legacy return and preserved motion/panel settings
+PASS 2744 combinations of user focus, task phase, page, agent count and visibility; transition and profile tests
+PASS 5000 evidence-rail layouts; task boundaries, phase attribution, evidence and preset tests

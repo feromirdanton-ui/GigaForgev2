@@ -1,0 +1,17 @@
+{
+  "schema": "gf-cognitive-body-benchmark-v1",
+  "samples_per_case": 5000,
+  "scope": "Representative in-process frames; no provider calls; token estimates are chars/3, not provider tokenizer.",
+  "cases": {
+    "react": {
+      "median_us": 20.692,
+      "chars": 1103,
+      "estimated_tokens": 368
+    },
+    "workflow": {
+      "median_us": 5.969,
+      "chars": 516,
+      "estimated_tokens": 172
+    }
+  }
+}

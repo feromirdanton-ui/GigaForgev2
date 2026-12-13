@@ -13,16 +13,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-import tree_sitter_python as tspython
-from tree_sitter import Language, Parser
+from gigaforge.l0.python_parser import parse_python
 
 from .config import L0Config
 from .errors import L0Error, ParseError, SymbolNotFoundError
 from .lint import Linter
 from .store import L0Store
 
-PY_LANG = Language(tspython.language())
-_PARSER = Parser(PY_LANG)
 
 
 @dataclass
@@ -38,7 +35,7 @@ class EditResult:
 
 
 def _parse(source: str):
-    return _PARSER.parse(bytes(source, "utf-8")).root_node
+    return parse_python(bytes(source, "utf-8")).root_node
 
 
 def _reparse_ok(source: str) -> bool:

@@ -1,0 +1,771 @@
+{
+  "renderer": "canvas",
+  "viewport": [
+    960,
+    740
+  ],
+  "cases": {
+    "dialogue": {
+      "classification": {
+        "phase": "thinking",
+        "family": "dialogue",
+        "activity": "dialogue",
+        "mode": "chat",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 1,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 3,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "dialogue",
+          "tint": "#59cfe5",
+          "choreo": {
+            "name": "Think / концентрация · dialogue",
+            "warp": 0.7040000000000001,
+            "flow": 0.646,
+            "beat": 0.8960000000000001,
+            "energy": 0.882,
+            "dir": -1,
+            "hero": 1.4336000000000002,
+            "chat": 1.288324,
+            "graph": 0.64672,
+            "context": 0.648,
+            "composer": 0.918,
+            "sidebar": 0.8
+          },
+          "width": 1.04,
+          "transport": -1.1223764327621994,
+          "pulse": 1.7374248185173367,
+          "phaseWeights": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "research": {
+      "classification": {
+        "phase": "exploring",
+        "family": "research",
+        "activity": "research",
+        "mode": "agent",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 2,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 4,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "research",
+          "tint": "#a58cff",
+          "choreo": {
+            "name": "Explore / расширение · research",
+            "warp": 1.62,
+            "flow": 0.987,
+            "beat": 0.7221,
+            "energy": 1.1872000000000003,
+            "dir": 1,
+            "hero": 1.13,
+            "chat": 0.8184,
+            "graph": 1.375,
+            "context": 1.593,
+            "composer": 0.7656,
+            "sidebar": 1.06
+          },
+          "width": 1.22,
+          "transport": 1.8734460560186275,
+          "pulse": 1.8981216373035739,
+          "phaseWeights": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "code": {
+      "classification": {
+        "phase": "executing",
+        "family": "code",
+        "activity": "code",
+        "mode": "agent",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 3,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 5,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "code",
+          "tint": "#67cedd",
+          "choreo": {
+            "name": "Execute / направленный поток · code",
+            "warp": 0.8692,
+            "flow": 2.006,
+            "beat": 1.4580000000000002,
+            "energy": 1.2376,
+            "dir": 1,
+            "hero": 1.056,
+            "chat": 0.9119999999999999,
+            "graph": 1.4630000000000003,
+            "context": 0.9984,
+            "composer": 1.593,
+            "sidebar": 0.8265
+          },
+          "width": 0.86,
+          "transport": 4.782293431464833,
+          "pulse": 2.383994731537803,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "creation": {
+      "classification": {
+        "phase": "executing",
+        "family": "creation",
+        "activity": "creation",
+        "mode": "goal",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 4,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 6,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "creation",
+          "tint": "#f090d6",
+          "choreo": {
+            "name": "Execute / направленный поток · creation",
+            "warp": 1.2296,
+            "flow": 1.632,
+            "beat": 1.5120000000000002,
+            "energy": 1.2376,
+            "dir": 1,
+            "hero": 1.2100000000000002,
+            "chat": 1.045,
+            "graph": 1.3645800000000001,
+            "context": 0.9984,
+            "composer": 1.5120000000000002,
+            "sidebar": 0.8178
+          },
+          "width": 1.18,
+          "transport": 3.962073969749641,
+          "pulse": 2.4277414030328686,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "document": {
+      "classification": {
+        "phase": "executing",
+        "family": "document",
+        "activity": "document",
+        "mode": "agent",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 5,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 7,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "document",
+          "tint": "#efbfce",
+          "choreo": {
+            "name": "Execute / направленный поток · document",
+            "warp": 0.9752000000000001,
+            "flow": 1.428,
+            "beat": 1.1745,
+            "energy": 1.1067,
+            "dir": 1,
+            "hero": 1.1550000000000002,
+            "chat": 1.083,
+            "graph": 1.197,
+            "context": 1.056,
+            "composer": 1.35,
+            "sidebar": 0.8178
+          },
+          "width": 1.08,
+          "transport": 3.055492677823804,
+          "pulse": 2.1397007547785742,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "orchestration": {
+      "classification": {
+        "phase": "executing",
+        "family": "code",
+        "activity": "orchestration",
+        "mode": "goal",
+        "activeNames": [
+          "researcher",
+          "reviewer"
+        ],
+        "parallel": true
+      },
+      "render": {
+        "ok": true,
+        "frames": 6,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 8,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "orchestration",
+          "tint": "#f9c376",
+          "choreo": {
+            "name": "Execute / направленный поток · orchestration",
+            "warp": 1.1978,
+            "flow": 1.87,
+            "beat": 1.4310000000000003,
+            "energy": 1.2852000000000001,
+            "dir": 1,
+            "hero": 1.1880000000000002,
+            "chat": 0.874,
+            "graph": 1.72368,
+            "context": 0.9984,
+            "composer": 1.3905,
+            "sidebar": 0.8351999999999999
+          },
+          "width": 1.14,
+          "transport": 4.416598826620322,
+          "pulse": 2.361817554342418,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1.8,
+            1,
+            1.8,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "verification": {
+      "classification": {
+        "phase": "verifying",
+        "family": "code",
+        "activity": "verification",
+        "mode": "goal",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 7,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 9,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "verification",
+          "tint": "#84e4ff",
+          "choreo": {
+            "name": "Verify / резонанс · verification",
+            "warp": 0.6624,
+            "flow": 0.6335999999999999,
+            "beat": 1.6187999999999998,
+            "energy": 1.02,
+            "dir": -1,
+            "hero": 0.9211999999999999,
+            "chat": 0.8742,
+            "graph": 1.653696,
+            "context": 1.316224,
+            "composer": 0.7200000000000001,
+            "sidebar": 0.7707999999999999
+          },
+          "width": 0.9,
+          "transport": -1.151402452038894,
+          "pulse": 1.8172387184957293,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "complete": {
+      "classification": {
+        "phase": "completed",
+        "family": "code",
+        "activity": "neutral",
+        "mode": "agent",
+        "activeNames": [],
+        "parallel": false
+      },
+      "render": {
+        "ok": true,
+        "frames": 8,
+        "error": "",
+        "renderer": "Canvas 2D",
+        "gpuFailure": "",
+        "phase": 1.85,
+        "geometryBuilds": 10,
+        "routes": 26,
+        "lod": 1,
+        "composition": null,
+        "semantic": {
+          "activity": "neutral",
+          "tint": "#72e8a5",
+          "choreo": {
+            "name": "Complete / затухание · neutral",
+            "warp": 0.6,
+            "flow": 0.5,
+            "beat": 0.55,
+            "energy": 0.77,
+            "dir": 1,
+            "hero": 1.1,
+            "chat": 0.95,
+            "graph": 0.85,
+            "context": 1.15,
+            "composer": 0.88,
+            "sidebar": 0.84
+          },
+          "width": 1,
+          "transport": 0.5735,
+          "pulse": 1.147,
+          "phaseWeights": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "agentGains": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    }
+  },
+  "errors": [],
+  "differences": {
+    "code-creation": {
+      "mae_rgb_0_255": 8.742712556306307,
+      "max_abs": 211,
+      "pixels_different": 162989,
+      "pixels_total": 710400
+    },
+    "code-document": {
+      "mae_rgb_0_255": 6.407183277027027,
+      "max_abs": 219,
+      "pixels_different": 165800,
+      "pixels_total": 710400
+    },
+    "code-orchestration": {
+      "mae_rgb_0_255": 8.17823338963964,
+      "max_abs": 229,
+      "pixels_different": 162561,
+      "pixels_total": 710400
+    },
+    "research-verification": {
+      "mae_rgb_0_255": 9.511812593843844,
+      "max_abs": 220,
+      "pixels_different": 179029,
+      "pixels_total": 710400
+    }
+  },
+  "transition": {
+    "initial": {
+      "ok": true,
+      "frames": 9,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 120,
+      "geometryBuilds": 11,
+      "routes": 26,
+      "lod": 1,
+      "composition": null,
+      "semantic": {
+        "activity": "code",
+        "tint": "#67cedd",
+        "choreo": {
+          "name": "Execute / направленный поток · code",
+          "warp": 0.8692,
+          "flow": 2.006,
+          "beat": 1.4580000000000002,
+          "energy": 1.2376,
+          "dir": 1,
+          "hero": 1.056,
+          "chat": 0.9119999999999999,
+          "graph": 1.4630000000000003,
+          "context": 0.9984,
+          "composer": 1.593,
+          "sidebar": 0.8265
+        },
+        "width": 0.86,
+        "transport": 310.20281717609726,
+        "pulse": 154.6374960997494,
+        "phaseWeights": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "early": {
+      "ok": true,
+      "frames": 10,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 120.02772466921239,
+      "geometryBuilds": 11,
+      "routes": 26,
+      "lod": 1,
+      "composition": null,
+      "semantic": {
+        "activity": "verification",
+        "tint": "#6ad0e0",
+        "choreo": {
+          "name": "Verify / резонанс · verification",
+          "warp": 0.8495203780498364,
+          "flow": 1.8753988725125506,
+          "beat": 1.473302143179818,
+          "energy": 1.2168926221646248,
+          "dir": 0.809674836071919,
+          "hero": 1.0431720839512473,
+          "chat": 0.9084028544017592,
+          "graph": 1.481147123730215,
+          "context": 1.028644952450139,
+          "composer": 1.5099230659453926,
+          "sidebar": 0.821199444184603
+        },
+        "width": 0.8638065032785616,
+        "transport": 310.2558404066617,
+        "pulse": 154.6724151073072,
+        "phaseWeights": [
+          0,
+          0,
+          0,
+          0.9048374180359595,
+          0.09516258196404048,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "mid": {
+      "ok": true,
+      "frames": 11,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 120.3448328534398,
+      "geometryBuilds": 11,
+      "routes": 26,
+      "lod": 1,
+      "composition": null,
+      "semantic": {
+        "activity": "verification",
+        "tint": "#7cdef6",
+        "choreo": {
+          "name": "Verify / резонанс · verification",
+          "warp": 0.7187595747994336,
+          "flow": 1.0076226327598785,
+          "beat": 1.5749768876801309,
+          "energy": 1.0793029181642013,
+          "dir": -0.45493641393197526,
+          "hero": 0.9579372857009848,
+          "chat": 0.8845017017766855,
+          "graph": 1.6017252771955863,
+          "context": 1.2296068554107582,
+          "composer": 0.9579202553186928,
+          "sidebar": 0.7859800208719944
+        },
+        "width": 0.8890987282786393,
+        "transport": 310.29743909281393,
+        "pulse": 155.0329251786122,
+        "phaseWeights": [
+          0,
+          0,
+          0,
+          0.27253179303401237,
+          0.7274682069659876,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "end": {
+      "ok": true,
+      "frames": 12,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 121.84199121544364,
+      "geometryBuilds": 11,
+      "routes": 26,
+      "lod": 1,
+      "composition": null,
+      "semantic": {
+        "activity": "verification",
+        "tint": "#84e4ff",
+        "choreo": {
+          "name": "Verify / резонанс · verification",
+          "warp": 0.6625397014187101,
+          "flow": 0.634527109415076,
+          "beat": 1.6186913733649488,
+          "energy": 1.0201469972374821,
+          "dir": -0.9986489224496121,
+          "hero": 0.9212910626268961,
+          "chat": 0.8742255353657022,
+          "graph": 1.6535671774577256,
+          "context": 1.3160092975643127,
+          "composer": 0.7205897453507443,
+          "sidebar": 0.7708376275097782
+        },
+        "width": 0.8999729784489922,
+        "transport": 309.3701475209505,
+        "pulse": 156.5235513985993,
+        "phaseWeights": [
+          0,
+          0,
+          0,
+          0.0006755387751938416,
+          0.9993244612248061,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "paused": {
+      "ok": true,
+      "frames": 13,
+      "error": "",
+      "renderer": "Canvas 2D",
+      "gpuFailure": "",
+      "phase": 121.84199121544364,
+      "geometryBuilds": 12,
+      "routes": 26,
+      "lod": 1,
+      "composition": null,
+      "semantic": {
+        "activity": "verification",
+        "tint": "#84e4ff",
+        "choreo": {
+          "name": "Verify / резонанс · verification",
+          "warp": 0.6624,
+          "flow": 0.6335999999999999,
+          "beat": 1.6187999999999998,
+          "energy": 1.02,
+          "dir": -1,
+          "hero": 0.9211999999999999,
+          "chat": 0.8742,
+          "graph": 1.653696,
+          "context": 1.316224,
+          "composer": 0.7200000000000001,
+          "sidebar": 0.7707999999999999
+        },
+        "width": 0.9,
+        "transport": 309.3701475209505,
+        "pulse": 156.5235513985993,
+        "phaseWeights": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "agentGains": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  }
+}

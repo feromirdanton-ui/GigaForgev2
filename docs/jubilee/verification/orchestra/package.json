@@ -1,0 +1,13 @@
+{
+  "base": "GigaForge-Jubilee-Opus.zip",
+  "unchanged": 1072,
+  "changed": [
+    "TheProject/gigaforge/desktop/qml/Main.qml",
+    "TheProject/gigaforge/desktop/qml_bridge.py"
+  ],
+  "new": 18,
+  "python": "119 passed, 4 skipped",
+  "javascript_suites": 14,
+  "native_qt": "not available",
+  "runtime_provider": "not executed"
+}

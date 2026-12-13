@@ -13,7 +13,7 @@ a few backwards-compatible aliases accepted.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Any, Dict, Mapping, Optional
 
 from .errors import ConfigurationError
@@ -39,6 +39,7 @@ _ENV_ALIASES: Dict[str, tuple] = {
     "scope": ("GF_CLIENT__SCOPE", "GIGACHAT_SCOPE"),
     "default_model": ("GF_CLIENT__DEFAULT_MODEL", "GIGACHAT_MODEL"),
     "tls_verify": ("GF_CLIENT__TLS_VERIFY", "GF_CLIENT__VERIFY_SSL"),
+    "ca_bundle": ("GIGAFORGE_CA_CERT", "GF_CLIENT__CA_BUNDLE", "GF_CLIENT__CA_CERT"),
     "max_context": (
         "GF_CLIENT__MAX_CONTEXT",
         "GIGAFORGE_GIGA_MAX_CONTEXT",
@@ -106,14 +107,12 @@ class ClientConfig:
     oauth_url: str = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
     api_base: str = "https://api.giga.chat/v1"
     scope: str = "GIGACHAT_API_PERS"
-    auth_key: str = ""  # SECRET: base64(client_id:client_secret)
+    auth_key: str = field(default="", repr=False)  # SECRET: base64(client_id:client_secret)
     token_ttl: float = 1500.0  # fallback TTL when the provider omits expires_at
     token_skew: float = 60.0  # proactive refresh window: refresh at exp - 60 s
 
     # -- transport -------------------------------------------------------------
-    # Current GigaChat deployments use the unverified chain by default; callers
-    # can opt in with GF_CLIENT__TLS_VERIFY=true or the Settings toggle.
-    tls_verify: bool = False
+    tls_verify: bool = True
     trust_env: bool = True
     connect_timeout: float = 10.0
     read_timeout: float = 60.0
@@ -146,6 +145,8 @@ class ClientConfig:
     # for every model; env: GF_CLIENT__MAX_CONTEXT / GIGAFORGE_GIGA_MAX_CONTEXT /
     # GIGACHAT_CONTEXT_WINDOW.
     max_context: int = 0
+    # Explicit CA verification takes precedence over the development TLS switch.
+    ca_bundle: str = ""
 
     # -- construction ----------------------------------------------------------
     @classmethod

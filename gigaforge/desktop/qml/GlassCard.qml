@@ -1,5 +1,6 @@
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Window
+import "photonic/materia.js" as Materia
 
 Rectangle {
     id: root
@@ -8,67 +9,118 @@ Rectangle {
     property int inset: 16
     property bool flat: false
     property bool dark: false
-    // The reference gives every panel a real drop shadow --
-    // ``0 18px 38px rgba(0,0,0,.28)`` plus a faint teal bloom
-    // ``0 0 26px rgba(45,229,209,.06)`` -- and the QML had none, which is why
-    // the panels read as flat rectangles pasted on the field.  ``shadow`` is
-    // opt-in because the shadow is drawn by a MultiEffect on the card itself,
-    // and a card nested inside another card would double it.
-    property bool shadow: false
-    property real shadowBlur: 38
-    property color shadowColor: "#47000000"
-    // ``dark`` used to force a square, borderless card, which is why setting a
-    // radius on the sidebar had no effect at all: GlassCard overwrote it.  The
-    // reference draws the rail as a rounded floating card, so the square look
-    // is now its own opt-in flag rather than a side effect of being dark.
-    property bool square: root.dark
     property bool glass: false
-    property color glassTint: themeTokens.light ? "#B8DFF0E5" : "#CC0B251B"
+    property string compositionRole: "neutral"
+    property string materialRole: compositionRole
+    property color glassTint: themeTokens.glassBottom
     property color surface: "transparent"
     property color accent: "transparent"
 
-    readonly property color face: root.surface.a > 0
-                                  ? root.surface
-                                  : (root.dark ? themeTokens.rail : themeTokens.surface)
+    // The host opts into the denser reading surface. Never repaint a
+    // caller-supplied surface or another theme using Jubilee's dark palette.
+    readonly property bool materia: themeTokens.jubileeTheme && surface.a === 0
+        && materialRole !== "neutral" && !!Window.window && Window.window.materialDesign === true
+    readonly property var material: materia ? Materia.surface(materialRole, activeFocus ? 1 : 0) : null
+    function tone(c) { return Qt.rgba(c[0], c[1], c[2], c[3]) }
 
-    radius: root.square ? 0 : themeTokens.radius
-    color: root.face
+    // A solid three-stop plate protects reading and editing from moving light
+    // behind it. Other panels retain real translucency. Explicit caller colours
+    // win even on glass panels (e.g. terminals and embedded file previews).
+    readonly property bool readingPlate: materialRole === "reading" || materialRole === "settings"
+    readonly property bool writingPlate: materialRole === "composer"
+    readonly property color topTone: surface.a > 0 ? surface
+        : readingPlate ? themeTokens.readingTop : writingPlate ? themeTokens.composerStart
+        : dark ? themeTokens.rail2 : material ? tone(material.top)
+        : glass ? themeTokens.glassTop : themeTokens.surface2
+    readonly property color midTone: surface.a > 0 ? surface
+        : writingPlate ? themeTokens.composerMiddle
+        : readingPlate || dark ? themeTokens.readingMiddle
+        : material ? tone(material.middle) : themeTokens.surface2
+    readonly property color baseTone: surface.a > 0 ? surface
+        : readingPlate ? themeTokens.readingBottom : writingPlate ? themeTokens.composerEnd
+        : dark ? themeTokens.rail : material ? tone(material.bottom)
+        : glass ? glassTint : themeTokens.glassBottom
+
+    radius: root.dark ? 0 : themeTokens.radius
+    color: baseTone
     gradient: Gradient {
-        GradientStop {
-            position: 0.0
-            color: root.surface.a > 0 ? root.surface
-                  : root.dark ? themeTokens.rail2 : root.glass ? themeTokens.glassTop : themeTokens.surface2
-        }
-        GradientStop {
-            position: 1.0
-            color: root.surface.a > 0 ? root.surface
-                  : root.dark ? themeTokens.rail : root.glass ? root.glassTint : themeTokens.glassBottom
-        }
+        orientation: root.writingPlate ? Gradient.Horizontal : Gradient.Vertical
+        GradientStop { position: 0; color: root.topTone }
+        GradientStop { position: 0.48; color: root.midTone }
+        GradientStop { position: 1; color: root.baseTone }
     }
-    border.color: root.dark ? "#00000000" : root.glass ? themeTokens.lineStrong : themeTokens.line
-    border.width: root.flat || root.square ? 0 : 1
+    // Keep a palette-coloured silhouette on the reading plate even when
+    // Safe removes the inset highlights. Explicit colours still win.
+    border.color: root.readingPlate && root.glass && !root.surface.a ? themeTokens.lineStrong
+        : root.material ? root.tone(root.material.edge)
+        : root.glass ? themeTokens.lineStrong : themeTokens.line
+    border.width: root.flat || root.dark ? 0 : 1
+
+    // Native, non-interactive reflections below the controls. No blur pass,
+    // layer capture, per-frame callbacks, or extra surface in safe graphics.
+    readonly property bool faceted: (glass || dark || materia) && !flat && !surface.a
+        && width > 64 && height > 32 && (!Window.window || Window.window.safeGraphics !== true)
+    readonly property var optics: faceted && Window.window ? Window.window.jubileeVisualSettings : null
+    readonly property real polish: !faceted ? 0 : Math.min(1, (optics?.reflection ?? 85) / 115)
+    readonly property real depth: !faceted ? 0 : Math.min(1, (optics?.glassDepth ?? 90) / 130)
 
     Rectangle {
-        visible: root.glass && !root.dark
+        visible: root.depth > 0 && !root.dark
         anchors.fill: parent
-        anchors.margins: 1
-        radius: Math.max(0, root.radius - 1)
+        anchors.margins: 2
+        radius: Math.max(0, root.radius - 2)
         color: "transparent"
+        opacity: root.depth
         border.color: themeTokens.glassHighlight
-        border.width: 1
     }
-
     Rectangle {
-        visible: root.glass && !root.dark
-        anchors.left: parent.left
-        anchors.right: parent.right
+        visible: root.polish > 0 && !root.dark
         anchors.top: parent.top
-        anchors.margins: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: 1
+        width: Math.max(0, parent.width - 2 * root.radius)
         height: 1
-        color: themeTokens.glassHighlight
-        radius: 1
+        opacity: root.polish
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.16; color: themeTokens.rimStart }
+            GradientStop { position: 0.26; color: themeTokens.light ? themeTokens.rimStart : "#DBFFFF" }
+            GradientStop { position: 0.56; color: "transparent" }
+            GradientStop { position: 0.86; color: themeTokens.rimEnd }
+            GradientStop { position: 1; color: "transparent" }
+        }
     }
-
+    Rectangle {
+        visible: root.depth > 0 && !root.dark
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 1
+        width: Math.max(0, parent.width - 2 * root.radius)
+        height: 1
+        opacity: root.depth * 0.65
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.72; color: themeTokens.rimEnd }
+            GradientStop { position: 1; color: "transparent" }
+        }
+    }
+    Rectangle {
+        visible: root.polish > 0
+        x: root.dark ? parent.width - 1 : 1
+        anchors.verticalCenter: parent.verticalCenter
+        height: Math.max(0, parent.height - 2 * root.radius)
+        width: 1
+        opacity: root.polish * 0.62
+        gradient: Gradient {
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.18; color: themeTokens.rimStart }
+            GradientStop { position: 0.68; color: "transparent" }
+            GradientStop { position: 0.9; color: themeTokens.rimEnd }
+            GradientStop { position: 1; color: "transparent" }
+        }
+    }
     Rectangle {
         visible: root.accent.a > 0
         anchors.left: parent.left
@@ -83,39 +135,5 @@ Rectangle {
         id: body
         anchors.fill: parent
         anchors.margins: root.inset
-    }
-
-    // The reference's panel shadow.  A MultiEffect on the card would shadow the
-    // card's own children too, so the shadow is a separate rounded rectangle
-    // placed *behind* the face and blurred: same geometry, same radius, no
-    // content.  ``layer.enabled`` is what makes the blur cheap -- the source is
-    // rasterised once instead of every frame.
-    //
-    // ``z: -1`` is not enough on its own: a child declared after the card's own
-    // background still paints over it, and the card's background is the card
-    // itself (a Rectangle), not a child.  So the shadow is only drawn when the
-    // card is *not* the thing being shadowed -- i.e. the caller uses
-    // ``PanelShadow`` as a sibling instead.  Kept here for the flat case.
-    Rectangle {
-        id: shadowSource
-        visible: false
-        anchors.fill: parent
-        radius: root.radius
-        color: root.shadowColor
-        layer.enabled: root.shadow
-    }
-    MultiEffect {
-        anchors.fill: shadowSource
-        source: shadowSource
-        visible: root.shadow
-        shadowEnabled: true
-        shadowBlur: root.shadowBlur / 100
-        shadowColor: root.shadowColor
-        shadowVerticalOffset: 18
-        shadowOpacity: 0.9
-        blurEnabled: true
-        blur: 0.6
-        blurMax: 48
-        z: -1
     }
 }

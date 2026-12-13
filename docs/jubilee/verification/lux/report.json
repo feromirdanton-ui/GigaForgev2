@@ -1,0 +1,61 @@
+{
+  "scope": "Production Canvas, original HTML shell with MATERIA and ANIMA, demo data; not Qt or HDR.",
+  "frames": [
+    {
+      "name": "morphos",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": null,
+      "routes": 28
+    },
+    {
+      "name": "lux",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": {
+        "exposure": 0.958648056570043,
+        "near": 0.2444,
+        "far": 0.1504,
+        "quiet": false,
+        "canvasScattering": true,
+        "mode": "SDR"
+      },
+      "routes": 28
+    },
+    {
+      "name": "read",
+      "phase": 1.85,
+      "renderer": "Canvas 2D",
+      "lux": {
+        "exposure": 0.8436102897816379,
+        "near": 0.1504,
+        "far": 0.0705,
+        "quiet": true,
+        "canvasScattering": true,
+        "mode": "SDR"
+      },
+      "routes": 28
+    }
+  ],
+  "liveExposureTransition": [
+    0.958648056570043,
+    0.9451307626526545,
+    0.9051855691664342,
+    0.8612519026933884,
+    0.8450584015532224,
+    0.8436443461062532
+  ],
+  "reducedMotion": true,
+  "maskTest": {
+    "maxProtected": 0,
+    "halo": 11620
+  },
+  "zeroBloom": true,
+  "errors": [],
+  "samePhaseDelta": {
+    "mae_rgb_0_255": 1.380020061728395,
+    "max_abs": 28,
+    "pixels_different": 348523,
+    "pixels_total": 1296000
+  }
+}

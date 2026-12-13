@@ -99,3 +99,16 @@ def test_budget_pressure_comes_from_the_router_counters() -> None:
     decision = router.decide_level("code", contract_rejected=True)
     assert decision.level is Level.L2_STRONG
     assert "nearly out of budget" in decision.reason
+
+
+def test_explicit_and_ladder_models_cannot_bypass_phase_budget():
+    from dataclasses import replace
+    from gigaforge.core.config import CoreConfig, PhaseBudget
+    from gigaforge.core.errors import PhaseBudgetExceeded
+
+    config = CoreConfig()
+    config = replace(config, budgets={**config.budgets, 'react': PhaseBudget(max_calls=-1)})
+    router = ModelRouter(config=config)
+    for kwargs in ({}, {'model': 'GigaChat'}, {'level': Level.L1_CHEAP}):
+        with pytest.raises(PhaseBudgetExceeded):
+            router.route('react', **kwargs)

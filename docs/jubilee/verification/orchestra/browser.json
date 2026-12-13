@@ -1,0 +1,10 @@
+{
+  "scope": "HTML proxy; actual OPUS/ORCHESTRA records and graph JS; simulated Harness events; no real provider or Qt",
+  "blockedLaunchDisabled": true,
+  "observedAgents": 3,
+  "diff": true,
+  "graphNodes": 7,
+  "graphNavigation": true,
+  "compactNoPageOverflow": true,
+  "errors": []
+}

@@ -1,0 +1,1079 @@
+{
+  "cases": 8,
+  "targets": 9,
+  "summary": {
+    "lexical": {
+      "file_recall": 1.0,
+      "line_recall": 0.6666666666666666,
+      "mean_chars": 4748.2,
+      "median_seconds": 0.5748,
+      "partial_cases": 8
+    },
+    "hybrid": {
+      "file_recall": 1.0,
+      "line_recall": 0.4444444444444444,
+      "mean_chars": 4740.8,
+      "median_seconds": 1.2134,
+      "partial_cases": 8
+    },
+    "auto": {
+      "file_recall": 1.0,
+      "line_recall": 0.6666666666666666,
+      "mean_chars": 4748.2,
+      "median_seconds": 0.5666,
+      "partial_cases": 8
+    }
+  },
+  "results": [
+    {
+      "query": "observation cache workspace stamp file mutation invalidation",
+      "targets": [
+        {
+          "path": "gigaforge/agents/observation_cache.py",
+          "line": 36
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4789,
+        "seconds": 0.7167,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 145,
+            "end": 162,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 481,
+            "end": 495,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/cache.py",
+            "start": 481,
+            "end": 502,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/web_search_tool.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 97,
+            "end": 117,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4729,
+        "seconds": 1.208,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 145,
+            "end": 162,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 481,
+            "end": 495,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 97,
+            "end": 117,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/guards.py",
+            "start": 121,
+            "end": 139,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/react_tools.py",
+            "start": 697,
+            "end": 709,
+            "reason": "lexical+import"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4789,
+        "seconds": 0.553,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 145,
+            "end": 162,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 481,
+            "end": 495,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/cache.py",
+            "start": 481,
+            "end": 502,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/web_search_tool.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 97,
+            "end": 117,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "decide_probe escalation cooldown repeated observations",
+      "targets": [
+        {
+          "path": "gigaforge/agents/adaptive_policy.py",
+          "line": 54
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4797,
+        "seconds": 0.6179,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/adaptive_policy.py",
+            "start": 49,
+            "end": 63,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 27,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/planner.py",
+            "start": 169,
+            "end": 192,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/live_probe.py",
+            "start": 577,
+            "end": 594,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/metrics_compat.py",
+            "start": 49,
+            "end": 68,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4754,
+        "seconds": 1.1513,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/adaptive_policy.py",
+            "start": 49,
+            "end": 63,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 27,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/strategies.py",
+            "start": 961,
+            "end": 976,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 1105,
+            "end": 1121,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/planner.py",
+            "start": 289,
+            "end": 307,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4797,
+        "seconds": 0.5474,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/adaptive_policy.py",
+            "start": 49,
+            "end": 63,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 27,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/planner.py",
+            "start": 169,
+            "end": 192,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/live_probe.py",
+            "start": 577,
+            "end": 594,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/metrics_compat.py",
+            "start": 49,
+            "end": 68,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "portfolio reverify winner patch pinned base commit digest",
+      "targets": [
+        {
+          "path": "gigaforge/portfolio.py",
+          "line": 345
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4738,
+        "seconds": 0.5963,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/portfolio.py",
+            "start": 369,
+            "end": 384,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/portfolio.py",
+            "start": 338,
+            "end": 354,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/bench/swebench.py",
+            "start": 986,
+            "end": 1008,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/tot.py",
+            "start": 577,
+            "end": 600,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/attachments.py",
+            "start": 73,
+            "end": 96,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4798,
+        "seconds": 1.1562,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/portfolio.py",
+            "start": 369,
+            "end": 384,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/cli/app.py",
+            "start": 1107,
+            "end": 1124,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/core/strategies.py",
+            "start": 241,
+            "end": 263,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/core/budgets.py",
+            "start": 313,
+            "end": 329,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/client/giga_client.py",
+            "start": 265,
+            "end": 288,
+            "reason": "lexical+import"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4738,
+        "seconds": 0.5548,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/portfolio.py",
+            "start": 369,
+            "end": 384,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/portfolio.py",
+            "start": 338,
+            "end": 354,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/bench/swebench.py",
+            "start": 986,
+            "end": 1008,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/tot.py",
+            "start": 577,
+            "end": 600,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/attachments.py",
+            "start": 73,
+            "end": 96,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "repo map pagerank ranked symbols",
+      "targets": [
+        {
+          "path": "gigaforge/l0/repo_map.py",
+          "line": 152
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4614,
+        "seconds": 0.5449,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 289,
+            "end": 312,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/l0/__init__.py",
+            "start": 97,
+            "end": 110,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/slicer.py",
+            "start": 649,
+            "end": 669,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/exploration.py",
+            "start": 385,
+            "end": 408,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/localizer.py",
+            "start": 2,
+            "end": 17,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 505,
+            "end": 526,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4635,
+        "seconds": 1.241,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 289,
+            "end": 312,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/exploration.py",
+            "start": 385,
+            "end": 408,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/localizer.py",
+            "start": 2,
+            "end": 17,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/l0/__init__.py",
+            "start": 97,
+            "end": 110,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/l0/config.py",
+            "start": 121,
+            "end": 140,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 505,
+            "end": 526,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4614,
+        "seconds": 0.5792,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 289,
+            "end": 312,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/l0/__init__.py",
+            "start": 97,
+            "end": 110,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/slicer.py",
+            "start": 649,
+            "end": 669,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/exploration.py",
+            "start": 385,
+            "end": 408,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/localizer.py",
+            "start": 2,
+            "end": 17,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/l0/repo_map.py",
+            "start": 505,
+            "end": 526,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "LangGraph ReAct merge steps reducer duplicate trajectory",
+      "targets": [
+        {
+          "path": "gigaforge/agents/langgraph_react.py",
+          "line": 96
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4758,
+        "seconds": 0.5787,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/core/strategies.py",
+            "start": 1105,
+            "end": 1121,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/engine.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/langgraph_runtime.py",
+            "start": 1,
+            "end": 16,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/__init__.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4771,
+        "seconds": 1.2257,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/harness/__init__.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/core/strategies.py",
+            "start": 1105,
+            "end": 1121,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/engine.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/langgraph_runtime.py",
+            "start": 1,
+            "end": 16,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4758,
+        "seconds": 0.5785,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/core/strategies.py",
+            "start": 1105,
+            "end": 1121,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/engine.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/langgraph_runtime.py",
+            "start": 1,
+            "end": 16,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/langgraph_react.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/__init__.py",
+            "start": 1,
+            "end": 14,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "episodic memory word_bigrams jaccard retrieval",
+      "targets": [
+        {
+          "path": "gigaforge/core/memory.py",
+          "line": 62
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4739,
+        "seconds": 0.5418,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/runtime.py",
+            "start": 985,
+            "end": 1005,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/__init__.py",
+            "start": 9,
+            "end": 23,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/slicer_keywords.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4780,
+        "seconds": 1.189,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/config.py",
+            "start": 505,
+            "end": 523,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/core/langgraph_goal.py",
+            "start": 697,
+            "end": 720,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/core/metrics.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical+import"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4739,
+        "seconds": 0.5349,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/core/memory.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/runtime.py",
+            "start": 985,
+            "end": 1005,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/__init__.py",
+            "start": 9,
+            "end": 23,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/slicer_keywords.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "ReadRangeTool search_context register tool registry",
+      "targets": [
+        {
+          "path": "gigaforge/agents/react_tools.py",
+          "line": 690
+        },
+        {
+          "path": "gigaforge/agents/context_compiler.py",
+          "line": 472
+        }
+      ],
+      "lexical": {
+        "file_hits": 2,
+        "line_hits": 2,
+        "chars": 4768,
+        "seconds": 0.571,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/react_tools.py",
+            "start": 678,
+            "end": 695,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 1310,
+            "end": 1320,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/context_compiler.py",
+            "start": 462,
+            "end": 480,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 1,
+            "end": 24,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/repl_tool.py",
+            "start": 145,
+            "end": 168,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 2,
+        "line_hits": 2,
+        "chars": 4781,
+        "seconds": 1.2717,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/react_tools.py",
+            "start": 678,
+            "end": 695,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 1,
+            "end": 24,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 1310,
+            "end": 1320,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/context_compiler.py",
+            "start": 462,
+            "end": 480,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/repl_tool.py",
+            "start": 145,
+            "end": 168,
+            "reason": "lexical+import"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 2,
+        "line_hits": 2,
+        "chars": 4768,
+        "seconds": 0.6332,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/agents/react_tools.py",
+            "start": 678,
+            "end": 695,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 1310,
+            "end": 1320,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/context_compiler.py",
+            "start": 462,
+            "end": 480,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/observation_cache.py",
+            "start": 1,
+            "end": 24,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/repl_tool.py",
+            "start": 145,
+            "end": 168,
+            "reason": "lexical"
+          }
+        ]
+      }
+    },
+    {
+      "query": "TextCompressor head tail omitted characters",
+      "targets": [
+        {
+          "path": "gigaforge/firewall/compress/text_out.py",
+          "line": 26
+        }
+      ],
+      "lexical": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4783,
+        "seconds": 0.5702,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/firewall/compress/text_out.py",
+            "start": 49,
+            "end": 69,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/__init__.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/compress/text_out.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/compress/__init__.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/compaction.py",
+            "start": 121,
+            "end": 144,
+            "reason": "lexical"
+          }
+        ]
+      },
+      "hybrid": {
+        "file_hits": 1,
+        "line_hits": 0,
+        "chars": 4678,
+        "seconds": 1.2189,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/firewall/compress/text_out.py",
+            "start": 49,
+            "end": 69,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/__init__.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/agents/react.py",
+            "start": 1732,
+            "end": 1744,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/firewall/slicer_keywords.py",
+            "start": 193,
+            "end": 211,
+            "reason": "lexical+import"
+          },
+          {
+            "path": "gigaforge/firewall/compress/base.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical+import"
+          }
+        ]
+      },
+      "auto": {
+        "file_hits": 1,
+        "line_hits": 1,
+        "chars": 4783,
+        "seconds": 0.6059,
+        "partial": true,
+        "hits": [
+          {
+            "path": "gigaforge/firewall/compress/text_out.py",
+            "start": 49,
+            "end": 69,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/__init__.py",
+            "start": 49,
+            "end": 72,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/compress/text_out.py",
+            "start": 25,
+            "end": 48,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/firewall/compress/__init__.py",
+            "start": 97,
+            "end": 120,
+            "reason": "lexical"
+          },
+          {
+            "path": "gigaforge/harness/compaction.py",
+            "start": 121,
+            "end": 144,
+            "reason": "lexical"
+          }
+        ]
+      }
+    }
+  ],
+  "scope": "retrieval-only paired ablation; not a model benchmark",
+  "source_dir": "gigaforge"
+}

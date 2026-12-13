@@ -1,0 +1,10 @@
+[
+  {"query":"observation cache workspace stamp file mutation invalidation", "targets":[{"path":"gigaforge/agents/observation_cache.py","needle":"def _workspace_stamp("}]},
+  {"query":"decide_probe escalation cooldown repeated observations", "targets":[{"path":"gigaforge/agents/adaptive_policy.py","needle":"def decide_probe("}]},
+  {"query":"portfolio reverify winner patch pinned base commit digest", "targets":[{"path":"gigaforge/portfolio.py","needle":"def reverify("}]},
+  {"query":"repo map pagerank ranked symbols", "targets":[{"path":"gigaforge/l0/repo_map.py","needle":"def pagerank("}]},
+  {"query":"LangGraph ReAct merge steps reducer duplicate trajectory", "targets":[{"path":"gigaforge/agents/langgraph_react.py","needle":"def _merge_steps("}]},
+  {"query":"episodic memory word_bigrams jaccard retrieval", "targets":[{"path":"gigaforge/core/memory.py","needle":"def word_bigrams("}]},
+  {"query":"ReadRangeTool search_context register tool registry", "targets":[{"path":"gigaforge/agents/react_tools.py","needle":"self.register(ReadRangeTool())"},{"path":"gigaforge/agents/context_compiler.py","needle":"class ReadRangeTool:"}]},
+  {"query":"TextCompressor head tail omitted characters", "targets":[{"path":"gigaforge/firewall/compress/text_out.py","needle":"class TextCompressor:"}]}
+]

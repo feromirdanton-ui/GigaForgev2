@@ -1,0 +1,39 @@
+{
+  "schema": "gf-wave25-test-report-v1",
+  "offline_full": {
+    "passed": 562,
+    "failed": 0,
+    "seconds": 304.24,
+    "note": "Final runtime sources; collected before four additional tests were appended."
+  },
+  "offline_final_causality": {
+    "passed": 24,
+    "failed": 0,
+    "seconds": 40.5,
+    "note": "Includes 20 from full run and four additional tests (CLI, process interruption, late drift, regression flip)."
+  },
+  "offline_unique_verified": 566,
+  "native_full": {
+    "passed": 178,
+    "skipped": 1,
+    "failed": 0,
+    "seconds": 102.12,
+    "note": "CI native integration selection; absent LangGraph reference backend."
+  },
+  "native_target": {
+    "passed": 10,
+    "skipped": 1,
+    "seconds": 4.48
+  },
+  "new_tests": {
+    "offline": 24,
+    "integration": 0
+  },
+  "compileall": "passed",
+  "live_llm": false,
+  "official_swe_bench": false,
+  "dependencies_added": 0,
+  "baseline_archive_sha256": "b89b3c81b34a6d10a7e04f006cba0cca45e7220355b8b64c135973617db38389",
+  "causality_sha256": "48134b9d123427fd3bfc44f3d0bc18650f1b197886bfe61748c0b0800f6c1312",
+  "benchmark_sha256": "df8dcb2abb451bcb53d3ae34a777fa9894d05fa18f7e298aa53870aacc8a1baf"
+}

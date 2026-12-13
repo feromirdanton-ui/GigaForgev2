@@ -1,0 +1,3 @@
+#include "CompactFiberMesh.h"
+#include <fstream>
+int main(int argc,char**argv){if(argc!=2)return 1;auto m=gf::compactMesh(gf::fixture(),gf::Config{});std::ofstream f(argv[1],std::ios::binary);uint32_t counts[]={uint32_t(m.vertices.size()),uint32_t(m.indexCount()),m.narrow()?2u:4u};f.write(reinterpret_cast<const char*>(counts),12);f.write(reinterpret_cast<const char*>(m.vertices.data()),m.vertices.size()*44);if(m.narrow())f.write(reinterpret_cast<const char*>(m.shortIndices.data()),m.indexCount()*2);else f.write(reinterpret_cast<const char*>(m.longIndices.data()),m.indexCount()*4);return f?0:1;}

@@ -183,13 +183,15 @@ def test_read_only_flag_is_included_in_the_langgraph_opening_prompt(
     runner = object.__new__(ReActRunner)
     runner.ctx = ctx
     runner._registry = ToolRegistry()
+    runner._registry.install_defaults(sandbox=None)
     runner._max_steps = 5
 
     prompt = runner.compose_initial_prompt(
         "Plan a change", SimpleNamespace(serialize_prefix=lambda: {})
     )
 
-    assert "only grep, read_file, read_structure, and web_search are allowed" in prompt
+    assert "Read-only planning episode: allowed repository tools:" in prompt
+    assert all(name in prompt for name in ("grep", "read_file", "read_structure", "web_search"))
     assert "repl, and run_tests are rejected" in prompt
 
 
@@ -203,3 +205,23 @@ def test_repl_does_not_execute_during_read_only_planning(tmp_path: Path) -> None
 
     assert "disabled during read-only planning" in result
     assert not (tmp_path / ".gigaforge_repl").exists()
+
+
+def test_context_tools_registry_and_read_only_policy(tmp_path, monkeypatch):
+    from gigaforge.agents.react import ToolRegistry, _kind_for_tool
+    monkeypatch.setenv("GIGAFORGE_CONTEXT_TOOLS", "on")
+    registry = ToolRegistry()
+    registry.install_defaults(sandbox=None)
+    ctx = _ctx(tmp_path)
+    ctx.allow_file_writes = False
+    (tmp_path / "a.py").write_text("def frobnicator():\n    return 17\n")
+    for name in ("search_context", "read_range"):
+        assert registry.get(name) is not None
+        assert read_only_tool_error(name, ctx) is None
+        assert _kind_for_tool(name) == "text"
+    result = asyncio.run(registry.get("read_range").run('{"path":"a.py","start":2,"end":2}', ctx=ctx))
+    assert "return 17" in result and not ctx.read_files
+    monkeypatch.setenv("GIGAFORGE_CONTEXT_TOOLS", "off")
+    baseline = ToolRegistry()
+    baseline.install_defaults(sandbox=None)
+    assert baseline.get("read_range") is None and baseline.get("search_context") is None

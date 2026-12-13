@@ -1,0 +1,51 @@
+{
+  "schema": "gf-wave24-test-report-v1",
+  "offline_intermediate": {
+    "passed": 539,
+    "failed": 1,
+    "seconds": 252.55,
+    "collected": 540,
+    "note": "During this run the hypothesis source changed to add witness coordinates; Apex correctly refused to grade test_false_self_assessment_independently_rejected (runtime source changed after admission)."
+  },
+  "offline_isolated_retest": {
+    "test": "test_false_self_assessment_independently_rejected",
+    "passed": 1,
+    "seconds": 3.6,
+    "note": "On unchanged final Python sources."
+  },
+  "offline_final_affected": {
+    "passed": 143,
+    "seconds": 13.39
+  },
+  "offline_new_and_apex_pin": {
+    "passed": 49,
+    "deselected": 45,
+    "seconds": 0.28
+  },
+  "offline_unique_verified": 542,
+  "native_intermediate": {
+    "passed": 171,
+    "skipped": 1,
+    "seconds": 99.68,
+    "note": "Includes five new integration tests, excludes five prior workspace scenarios; run started before final witness coordinates."
+  },
+  "native_final_target": {
+    "passed": 12,
+    "seconds": 0.36,
+    "note": "All seven new integration tests plus five prior workspace scenarios; final source."
+  },
+  "native_unique_verified": 178,
+  "new_tests": {
+    "offline": 49,
+    "integration": 7
+  },
+  "historical_genome_sha256": {
+    "wave23": "8e30ec6c806c712a359408dfed2597c41a8ecacc9866cb8c76c32be21d8212b3",
+    "wave24": "8e30ec6c806c712a359408dfed2597c41a8ecacc9866cb8c76c32be21d8212b3"
+  },
+  "hypothesis_sha256": "4c6683d8ce219532616b28dc116c255392c19943c45b8d3287e49fd07c4adb92",
+  "compileall": "passed",
+  "live_llm": false,
+  "official_swe_bench": false,
+  "dependencies_added": 0
+}
