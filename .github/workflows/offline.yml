@@ -1,0 +1,58 @@
+name: Offline regression checks
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.suite }} / Linux x64 / Python 3.12.16
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [default, qt]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.suite == 'default'
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - name: Install headless Qt runtime libraries
+        if: matrix.suite == 'qt'
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 fonts-dejavu-core
+      - name: Install checked wheels in a clean environment
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          python -I -m venv "$RUNNER_TEMP/ci"
+          source "$RUNNER_TEMP/ci/bin/activate"
+          locks=(-r ci/offline.lock)
+          if [[ "$SUITE" == qt ]]; then
+            locks+=(-r ci/qt.lock)
+          fi
+          python -I -m pip install --only-binary=:all: --require-hashes "${locks[@]}"
+          python -I -m pip check
+      - name: Run the local regression command
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: '"$RUNNER_TEMP/ci/bin/python" -I scripts/check_offline.py --suite "$SUITE"'
